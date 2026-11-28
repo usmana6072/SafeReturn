@@ -31,7 +31,7 @@ export function ShopProductCard({ product, ur, shopPath }: { product: CatalogPro
   const href = shopPath + "/" + encodeURIComponent(product.variants[0].sku);
   return <article className="shop-card"><Link href={href} prefetch={false} aria-label={(ur ? "تفصیلات دیکھیں، " : "View details for ") + product.name}><ShopImage product={product}/></Link>
     <div className="shop-card-content"><span className="shop-category">{product.category.name}</span><h2><Link href={href} prefetch={false}>{product.name}</Link></h2>
-      {product.description && <p className="shop-summary">{product.description}</p>}
+      {product.description && <div className="shop-summary rich-description" dangerouslySetInnerHTML={{ __html: product.description }} />}
       <div className="shop-price"><strong><bdi>{product.variants[0].currency_code} {shopPrice(product).toFixed(2)}</bdi></strong><small>{ur ? "فی کاپی" : "per copy"}</small></div>
       <p className="shop-options">{product.variants.length} {ur ? "سائز کے اختیارات" : product.variants.length === 1 ? "size option" : "size options"}{product.qr_type && <> · {product.qr_type === "ice" ? (ur ? "ہنگامی QR" : "Emergency QR") : (ur ? "گمشدہ QR" : "Lost QR")}</>}</p>
       <Link className="shop-primary" href={href + (canOrder(product) ? "#order" : "")} prefetch={false}>{canOrder(product) ? (ur ? "اپنی پسند کا آرڈر" : "Customize & Order") : (ur ? "تفصیلات دیکھیں" : "View Details")}<CustomerIcon name="arrow"/></Link>

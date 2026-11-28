@@ -62,7 +62,7 @@ export async function ShopProductPage({
           </div>
           <span className="shop-category">{product.category.name}</span>
           <h1 className="shop-product-title">{product.name}</h1>
-          {product.description && <p className="shop-description">{product.description}</p>}
+          {product.description && <div className="shop-description rich-description" dangerouslySetInnerHTML={{ __html: product.description }} />}
           <p className="shop-model-note">
             {product.commerce_model === "single_qr"
               ? (ur ? "اس آئٹم کی تمام کاپیاں ایک QR پروفائل استعمال کرتی ہیں۔" : "Every copy of this item uses the same QR profile.")

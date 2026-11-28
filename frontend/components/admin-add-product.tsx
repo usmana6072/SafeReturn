@@ -7,6 +7,7 @@ import { AdminConfirmDialog } from './admin-confirm-dialog';
 import { ProductCategories, ProductAssets, ProductVariants } from './admin-product-controls';
 import { productRequest, productError, intentKeys, ProductApiError } from '../lib/admin-products-client';
 import { productBody, uuid, type Product, type ProductBody, type Category } from '../lib/admin-products-contract';
+import { descriptionEditorValue, sanitizeProductDescriptionHtml } from '../lib/product-description-html';
 export const productInput = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm focus:outline-[#0A756E]';
 export const productButton = 'rounded-lg bg-[#0A756E] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
 const blank: ProductBody = { name: '', slug: '', description: null, category_id: null, qr_type: 'lost', price_per_copy: '', max_order_copies: 100, lifecycle_status: 'draft', is_featured: false, featured_sort_order: 0 };
@@ -26,6 +27,7 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
 }) {
     const router = useRouter(), [product, setProduct] = useState<Product | null>(null), [form, setForm] = useState<ProductBody>({ ...blank }), [categories, setCategories] = useState<Category[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState(''), [editing, setEditing] = useState(!productId || initialEdit), [busy, setBusy] = useState(false), [conflict, setConflict] = useState(false), [confirm, setConfirm] = useState(false);
     const base = useRef<ProductBody>({ ...blank }), keys = useRef(intentKeys()), running = useRef(false);
+    const descriptionRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
@@ -57,6 +59,10 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
         } })();
         return () => controller.abort();
     }, [productId, ur]);
+    useEffect(() => {
+        const editor = descriptionRef.current;
+        if (editor && document.activeElement !== editor) editor.innerHTML = descriptionEditorValue(form.description);
+    }, [form.description]);
     const field = <K extends keyof ProductBody>(key: K, value: ProductBody[K]) => setForm(old => ({ ...old, [key]: value }));
     const stickerCategory = categories.find(c => c.slug === 'qr-stickers' && c.is_active);
     async function refresh(keep = false) { if (!productId)
@@ -79,7 +85,7 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
             return;
         let body: ProductBody;
         try {
-            body = productBody(form, !productId);
+            body = productBody({ ...form, description: form.description ? sanitizeProductDescriptionHtml(form.description) : null }, !productId);
         }
         catch {
             setError(ur ? 'درست فیلڈز اور PKR قیمت درج کریں۔' : 'Enter valid fields and a decimal PKR price. Slug requires 2–100 lowercase letters, digits or hyphens.');
@@ -140,7 +146,11 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
  <div className="md:col-span-2 flex flex-wrap gap-3 items-center"><h2 className="font-semibold text-slate-900">{product?.name || 'Product information'}</h2><AdminStatusBadge label={product?.lifecycle_status ?? 'draft'} variant={product?.lifecycle_status === 'published' ? 'success' : 'warning'}/></div>
  <label className="text-sm">Product name<input className={productInput} required maxLength={160} value={form.name} onChange={e => field('name', e.target.value)}/></label>
  <label className="text-sm">Slug<input className={productInput} required minLength={2} maxLength={100} pattern="[a-z0-9][a-z0-9\-]+" value={form.slug} onChange={e => field('slug', e.target.value)}/></label>
- <label className="text-sm md:col-span-2">Description<textarea aria-label="Description" className={productInput} maxLength={4000} value={form.description ?? ''} onChange={e => field('description', e.target.value || null)}/></label>
+ <div className="text-sm md:col-span-2"><span className="block mb-1">Description</span><div className="description-toolbar" role="toolbar" aria-label="Description formatting">
+ {([['Bold','bold'],['Italic','italic'],['Underline','underline'],['Bulleted list','insertUnorderedList'],['Numbered list','insertOrderedList'],['Undo','undo'],['Redo','redo']] as const).map(([label, command]) => <button key={command} type="button" onMouseDown={e => e.preventDefault()} onClick={() => { descriptionRef.current?.focus(); document.execCommand(command); if (descriptionRef.current) field('description', sanitizeProductDescriptionHtml(descriptionRef.current.innerHTML) || null); }}>{label}</button>)}
+ <label>Heading<select aria-label="Description heading" defaultValue="p" onChange={e => { descriptionRef.current?.focus(); document.execCommand('formatBlock', false, e.target.value); if (descriptionRef.current) field('description', sanitizeProductDescriptionHtml(descriptionRef.current.innerHTML) || null); }}><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="h4">Heading 4</option></select></label>
+ <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { const href = window.prompt('Link URL (https://, http://, or mailto:)'); if (!href) return; descriptionRef.current?.focus(); document.execCommand('createLink', false, href); if (descriptionRef.current) field('description', sanitizeProductDescriptionHtml(descriptionRef.current.innerHTML) || null); }}>Link</button>
+ </div><div ref={descriptionRef} aria-label="Description" role="textbox" aria-multiline="true" contentEditable={!busy && editing} suppressContentEditableWarning className="description-editor" data-placeholder="Describe the product. Select text to format it." onInput={e => field('description', sanitizeProductDescriptionHtml(e.currentTarget.innerHTML) || null)} /></div>
  <div className="text-sm"><label>Category<select aria-label="Category" className={productInput} value={form.category_id ?? ''} onChange={e => field('category_id', e.target.value || null)}><option value="">Unassigned</option>{categories.map(c => <option key={c.id} value={c.id} disabled={!c.is_active || c.slug !== 'qr-stickers'}>{c.name} — {c.slug}{!c.is_active ? ' (inactive)' : c.slug !== 'qr-stickers' ? ' (publishing unavailable)' : ''}</option>)}</select></label>{stickerCategory ? <><p className="text-xs text-slate-500 mt-1">Only the active qr-stickers category can be published. Product slug is separate.</p>{form.category_id !== stickerCategory.id && <button type="button" className="underline mt-1" onClick={() => { field('category_id', stickerCategory.id); setError(''); }}>Use QR Stickers category</button>}</> : <p role="status" className="text-xs text-amber-800 mt-1">No active qr-stickers category is available. In Manage categories below, edit the existing qr-stickers category and check Active category, or create it if missing. Save the category, then save this product.</p>}</div>
  {product?.commerce_model === 'legacy_pair' && <p role="status" className="md:col-span-2 text-sm">This is a legacy QR-pair product. To sell an independent Lost or Emergency QR, <Link href="/admin/products/new" className="underline">create a new product</Link>. This record cannot be converted.</p>}
  <label className="text-sm">QR type<select aria-label="QR type" className={productInput} required={!productId} disabled={product?.commerce_model === 'legacy_pair' || product?.lifecycle_status === 'published' || product?.lifecycle_status === 'archived'} value={form.qr_type ?? ''} onChange={e => field('qr_type', (e.target.value || null) as ProductBody['qr_type'])}><option value="">Unspecified (legacy)</option><option value="lost">Lost</option><option value="ice">Emergency (ICE)</option></select></label>
