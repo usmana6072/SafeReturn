@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import AccessError, Authenticated, require_staff
 from app.core.profile_crypto import ProfileCryptoUnavailable, decrypt, encrypt
+from app.core.product_description import sanitize_product_description
 from app.db.runtime import api_transaction
 
 
@@ -91,6 +92,11 @@ class ProductRequest(Closed):
     price_per_copy: Decimal = Field(ge=0, le=Decimal("9999999999.99"), decimal_places=2, allow_inf_nan=False)
     max_order_copies: int = Field(default=100, ge=1, le=100, strict=True)
     qr_type: Literal["lost", "ice"] | None = None
+
+    @field_validator("description")
+    @classmethod
+    def safe_description(cls, value):
+        return sanitize_product_description(value)
 
     @field_validator("price_per_copy", mode="before")
     @classmethod
@@ -161,6 +167,8 @@ def public_catalog(request, response, sku=None):
             ).scalar_one()
             or []
         )
+        for product in items:
+            product["description"] = sanitize_product_description(product.get("description"))
         # Explain blocked purchases without exposing account details or granting
         # public callers access to release/configuration writes.
         if any(p.get("commerce_model") == "single_qr" for p in items):
@@ -544,6 +552,7 @@ def admin_products(
     items = []
     for row in rows[:limit]:
         item = dict(row)
+        item["description"] = sanitize_product_description(item.get("description"))
         for key, table in (
             ("variants", "product_variants"),
             ("images", "product_images"),
@@ -574,6 +583,7 @@ def admin_product_detail(product_id: UUID, context: Authenticated):
     if row is None:
         raise AccessError(404)
     item = dict(row)
+    item["description"] = sanitize_product_description(item.get("description"))
     for key, table in (("variants", "product_variants"), ("images", "product_images")):
         item[key] = [dict(r) for r in context.session.execute(text(f"SELECT * FROM public.{table} WHERE product_id=:id ORDER BY id"), {"id": product_id}).mappings()]
     for variant in item["variants"]:
