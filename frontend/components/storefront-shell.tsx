@@ -21,7 +21,7 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
       <header className="site-header storefront-header">
         <div className="home-container header-inner">
           <Link className="brand home-brand" href="/" aria-label="SafeReturn" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
-            <img src="/brand/safereturn_logo.svg" alt="" width="34" height="34" style={{ flexShrink: 0 }} />
+            <img src="/icon-192.png" alt="" width="34" height="34" style={{ flexShrink: 0 }} />
             <bdi style={{ whiteSpace: "nowrap" }}>SafeReturn</bdi>
           </Link>
           <nav className="desktop-nav" aria-label={ur ? "دکان مینو" : "Store menu"}>
@@ -59,7 +59,7 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
         <div className="home-container storefront-footer-inner">
           <div className="storefront-footer-brand">
             <Link className="brand home-brand" href="/">
-              <img src="/brand/safereturn_logo.svg" width="28" height="28" alt="" />
+              <img src="/icon-192.png" width="28" height="28" alt="" />
               <bdi>SafeReturn</bdi>
             </Link>
             <small>{ur ? "محفوظ QR کوڈز سامان اور رابطے کے لیے" : "Connected QR identities for what matters."}</small>
