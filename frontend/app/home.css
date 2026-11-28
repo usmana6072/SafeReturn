@@ -77,6 +77,8 @@
 .home-profile-note{display:flex;align-items:start;gap:.5rem;color:#74635d;font-size:.8125rem;line-height:1.7;margin:1.25rem 0 0}
 .home-profile-note svg{width:16px;height:16px;margin-top:3px}
 .home-collection{background:#fffdfb;padding-block:68px;border-bottom:1px solid var(--home-line);scroll-margin-top:90px}
+.home-carry-section{padding-block:56px 68px}
+.home-carry-image{display:block;width:100%;height:auto;max-width:1200px;margin-inline:auto}
 .home-page .catalog-controls{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8rem;gap:1rem}
 .home-carousel-buttons{display:flex;gap:.5rem}
 .home-page .catalog-controls button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;border:1px solid var(--home-line);border-radius:50%;background:white;color:var(--home-green);cursor:pointer;box-shadow:none;font-size:1.1rem}

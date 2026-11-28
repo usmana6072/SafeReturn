@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import { changeLanguage } from "./actions";
 import { getLanguage, messages } from "../lib/i18n";
 import { HomeIcon, HomeVisual, DecorativeQr } from "../components/home-visual";
@@ -6,6 +7,8 @@ import { HomeMenu } from "../components/home-menu";
 import { FeaturedProductsSection } from "../components/featured-products-section";
 import { ProductsSkeleton } from "../components/products-skeleton";
 import "./home.css";
+
+const HOME_USE_CASES_IMAGE_URL = "https://res.cloudinary.com/wur4yjvt/image/upload/v1795878502/Gemini_Generated_Image_ith8rjith8rjith8.jpg";
 
 export default async function Home() {
   const language = await getLanguage(),
@@ -145,6 +148,24 @@ export default async function Home() {
               <FeaturedProductsSection language={language} emptyText={t.catalogEmpty} />
             </Suspense>
           </div>
+        </section>
+
+        <section className="home-container home-carry-section" aria-labelledby="home-carry-title">
+          <div className="home-section-head">
+            <div>
+              <h2 id="home-carry-title">Made for the things you carry</h2>
+            </div>
+            <p>From everyday belongings to travel essentials, SafeReturn helps keep you connected when it matters.</p>
+          </div>
+          <Image
+            className="home-carry-image"
+            src={HOME_USE_CASES_IMAGE_URL}
+            alt="SafeReturn QR stickers shown on everyday belongings, bags, helmets, and cars."
+            width={1264}
+            height={843}
+            sizes="(max-width: 499px) calc(100vw - 32px), (max-width: 1240px) calc(100vw - 40px), 1200px"
+            loading="lazy"
+          />
         </section>
 
         <section className="home-container home-how" id="how-it-works">

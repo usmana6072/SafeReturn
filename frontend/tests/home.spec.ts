@@ -11,6 +11,31 @@ test("homepage renders honest catalog state and expandable FAQ", async ({ page }
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
 
+test("carry use-case section is placed after products and its image stays responsive", async ({ page }) => {
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const section = page.locator(".home-carry-section");
+    const image = section.locator("img");
+    await expect(section.getByRole("heading", { name: "Made for the things you carry" })).toBeVisible();
+    await expect(image).toHaveAttribute("alt", "SafeReturn QR stickers shown on everyday belongings, bags, helmets, and cars.");
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect(await page.locator("#stickers").evaluate(el => el.nextElementSibling?.classList.contains("home-carry-section"))).toBe(true);
+    expect(await section.evaluate(el => el.nextElementSibling?.id)).toBe("how-it-works");
+    const dimensions = await image.evaluate((el: HTMLImageElement) => ({
+      width: el.naturalWidth,
+      height: el.naturalHeight,
+      renderedWidth: el.getBoundingClientRect().width,
+      sectionRight: el.closest(".home-carry-section")!.getBoundingClientRect().right,
+    }));
+    expect(Math.abs(dimensions.width / dimensions.height - 1264 / 843)).toBeLessThan(0.01);
+    expect(dimensions.renderedWidth).toBeLessThanOrEqual(1200);
+    expect(dimensions.sectionRight).toBeLessThanOrEqual(width + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test("homepage desktop Shop navigation opens the public shop", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto("/");
