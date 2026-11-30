@@ -42,7 +42,7 @@ class Content(Closed):
     logo_mm: Millimeters
     min_pitch_mm: Millimeters
     font_pt: Millimeters
-    header: str = Field(min_length=1, max_length=50)
+    header: str = Field(max_length=50)
     english_lines: list[Line] = Field(default_factory=list, max_length=4)
     urdu_lines: list[Line] = Field(default_factory=list, max_length=4)
     asset_set_id: UUID
@@ -60,7 +60,7 @@ class Content(Closed):
     @field_validator("header")
     @classmethod
     def header_text(cls, value):
-        return plain(value)
+        return plain(value) if value else value
 
     @field_validator("english_lines", "urdu_lines")
     @classmethod
@@ -69,6 +69,8 @@ class Content(Closed):
 
     @model_validator(mode="after")
     def geometry(self):
+        if self.preset != "qr-only-v3" and not self.header:
+            raise ValueError("Header required for fixed footer presets")
         if self.material_codes != sorted(set(self.material_codes)):
             raise ValueError("Unique sorted material codes required")
         if any(re.search(r"[A-Za-z0-9]", line) for line in self.urdu_lines):
@@ -90,14 +92,24 @@ class Content(Closed):
             line_count = len(self.english_lines) + len(self.urdu_lines)
             caption_height = Decimal(self.font_pt) * line_count / Decimal("2.8346456693")
             caption_gap = Decimal("0.20") if line_count else Decimal(0)
+            language_gap = (
+                Decimal("0.60") if self.english_lines and self.urdu_lines else Decimal(0)
+            )
+            header_clearance = (
+                Decimal("0.50")
+                + Decimal(self.font_pt) * Decimal("1.05") / Decimal("2.8346456693")
+                if self.header
+                else Decimal("0.50")
+            )
             if (
                 Decimal(self.width_mm) < 25
                 or Decimal(self.height_mm) < 20
                 or Decimal(self.symbol_mm) < 15
                 or Decimal(self.qr_x_mm) < Decimal("0.50")
-                or Decimal(self.qr_y_mm) < Decimal("0.30") + caption_gap + caption_height
+                or Decimal(self.qr_y_mm)
+                < Decimal("0.30") + caption_gap + caption_height + language_gap
                 or Decimal(self.qr_x_mm) + Decimal(self.symbol_mm) > Decimal(self.width_mm) - Decimal("0.50")
-                or Decimal(self.qr_y_mm) + Decimal(self.symbol_mm) > Decimal(self.height_mm) - Decimal("0.50")
+                or Decimal(self.qr_y_mm) + Decimal(self.symbol_mm) > Decimal(self.height_mm) - header_clearance
                 or Decimal(self.font_pt) < Decimal("4.50")
                 or Decimal(self.min_pitch_mm) < Decimal("0.30")
                 or Decimal(self.logo_mm) > min(Decimal("6.00"), Decimal(self.symbol_mm) * Decimal("0.15"))
