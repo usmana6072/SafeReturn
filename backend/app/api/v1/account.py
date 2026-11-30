@@ -45,7 +45,7 @@ STAFF_CAPABILITIES = {
     "fulfillment.manage": frozenset({"operations"}),
     "support.manage": frozenset({"support"}),
     "notifications.manage": frozenset({"operations", "security_admin"}),
-    "printing.manage": frozenset({"operations"}),
+    "printing.manage": frozenset({"owner", "operations"}),
 }
 
 
