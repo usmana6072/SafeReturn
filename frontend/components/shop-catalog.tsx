@@ -24,6 +24,57 @@ export function ShopImage({ product }: { product: CatalogProduct }) {
   return <div className="shop-image">{image && !failed ? <img src={image.url} alt={image.alt_text || product.name} width="600" height="450" loading="lazy" onError={() => setFailed(true)}/>
     : <div className="shop-image-fallback"><CustomerIcon name="tag"/><span>{product.name}</span></div>}</div>;
 }
+export function ShopImageGallery({ product, ur }: { product: CatalogProduct; ur: boolean }) {
+  const images = product.images;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set());
+  const [hydrated, setHydrated] = useState(false);
+  const mainImageRef = useRef<HTMLImageElement>(null);
+  const image = images[selectedIndex];
+  const failed = image ? failedImages.has(image.url) : false;
+  const loaded = image ? loadedImages.has(image.url) : false;
+  const markFailed = (url: string) => setFailedImages(current => new Set(current).add(url));
+  const markLoaded = (url: string) => setLoadedImages(current => new Set(current).add(url));
+  const move = (step: number) => setSelectedIndex(current => (current + step + images.length) % images.length);
+  const imageLabel = (index: number) => images[index]?.alt_text || product.name;
+  useEffect(() => setHydrated(true), []);
+  useEffect(() => {
+    const element = mainImageRef.current;
+    if (!element || !image || failed) return;
+    const markImageLoaded = () => markLoaded(image.url);
+    const markImageFailed = () => markFailed(image.url);
+    element.addEventListener("load", markImageLoaded);
+    element.addEventListener("error", markImageFailed);
+    if (element.complete) {
+      if (element.naturalWidth === 0) markImageFailed();
+      else markImageLoaded();
+    } else void element.decode().then(markImageLoaded).catch(markImageFailed);
+    return () => {
+      element.removeEventListener("load", markImageLoaded);
+      element.removeEventListener("error", markImageFailed);
+    };
+  }, [failed, image?.url]);
+  return <div className="shop-image-gallery" role="group" aria-roledescription="carousel" aria-label={ur ? `${product.name} کی تصاویر` : `${product.name} images`}>
+    <div className="shop-gallery-stage">
+      {image && !failed ? <>
+        {hydrated && !loaded && <span className="shop-gallery-loading" role="status">{ur ? "تصویر لوڈ ہو رہی ہے…" : "Loading image…"}</span>}
+        <img ref={mainImageRef} key={`${selectedIndex}-${image.url}`} className={`shop-gallery-main-image${loaded ? " is-loaded" : ""}`} src={image.url} alt={imageLabel(selectedIndex)} width="600" height="450" loading="eager" decoding="async" onLoad={() => markLoaded(image.url)} onError={() => markFailed(image.url)}/>
+      </>
+        : <div className="shop-image-fallback shop-gallery-fallback"><CustomerIcon name="tag"/><span>{product.name}</span>{images.length > 0 && <small>{ur ? "تصویر دستیاب نہیں" : "Image unavailable"}</small>}</div>}
+      {images.length > 1 && <>
+        <button type="button" className="shop-gallery-control shop-gallery-previous" aria-label={ur ? "پچھلی تصویر" : "Previous image"} onClick={() => move(-1)}><span aria-hidden="true">‹</span></button>
+        <button type="button" className="shop-gallery-control shop-gallery-next" aria-label={ur ? "اگلی تصویر" : "Next image"} onClick={() => move(1)}><span aria-hidden="true">›</span></button>
+        <span className="shop-gallery-counter" aria-live="polite">{selectedIndex + 1} / {images.length}</span>
+      </>}
+    </div>
+    {images.length > 1 && <div className="shop-gallery-thumbnails" role="group" aria-label={ur ? "تصویر منتخب کریں" : "Choose an image"}>
+      {images.map((item, index) => <button key={`${item.url}-${index}`} type="button" className="shop-gallery-thumbnail" aria-label={ur ? `تصویر ${index + 1}: ${imageLabel(index)}` : `Image ${index + 1}: ${imageLabel(index)}`} aria-pressed={index === selectedIndex} onClick={() => setSelectedIndex(index)}>
+        {failedImages.has(item.url) ? <span className="shop-gallery-thumb-fallback" aria-hidden="true"><CustomerIcon name="tag"/></span> : <img src={item.url} alt="" width="96" height="72" loading="lazy" onError={() => markFailed(item.url)}/>}
+      </button>)}
+    </div>}
+  </div>;
+}
 export function shopPrice(product: CatalogProduct) {
   return Number(product.price_per_copy);
 }
