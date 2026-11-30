@@ -1,6 +1,7 @@
 """Small allowlist sanitizer for customer-facing product descriptions."""
 
-from html import escape
+import re
+from html import escape, unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -50,6 +51,10 @@ class _DescriptionSanitizer(HTMLParser):
 def sanitize_product_description(value: str | None) -> str | None:
     if value is None:
         return None
+    # The previous editor stored pasted source as escaped text. Recover only
+    # recognizable escaped HTML, then pass it through the same strict allowlist.
+    if re.search(r"&lt;/?(?:p|div|h[1-4]|strong|b|em|i|u|ul|ol|li|br|a|blockquote)\b", value, re.IGNORECASE) and "&gt;" in value.lower():
+        value = unescape(value)
     parser = _DescriptionSanitizer()
     parser.feed(value[:4000])
     return parser.finish()

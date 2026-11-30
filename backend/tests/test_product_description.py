@@ -26,3 +26,14 @@ def test_description_removes_executable_markup_and_attributes():
 def test_description_keeps_legacy_plain_text_readable():
     assert sanitize_product_description("Legacy product description") == "Legacy product description"
     assert sanitize_product_description("A < B & C") == "A &lt; B &amp; C"
+
+
+def test_description_recovers_escaped_html_source_and_still_sanitizes_it():
+    result = sanitize_product_description(
+        "&lt;div style=&quot;color:red&quot;&gt;"
+        "&lt;h2 onclick=&quot;bad()&quot;&gt;SafeReturn&lt;/h2&gt;"
+        "&lt;p&gt;A &lt;strong&gt;formatted&lt;/strong&gt; description&lt;/p&gt;"
+        "&lt;script&gt;bad()&lt;/script&gt;&lt;/div&gt;"
+    )
+    assert result == "<h2>SafeReturn</h2><p>A <strong>formatted</strong> description</p>bad()"
+    assert "onclick" not in result and "<script" not in result and "style=" not in result
