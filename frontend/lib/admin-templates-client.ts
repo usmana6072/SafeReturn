@@ -11,7 +11,7 @@ export function templateError(e: unknown, ur = false) {
             width_mm: 'Sticker width must be at least 25 mm for the compact preset and 30 mm for legacy footer templates (maximum 190 mm).',
             height_mm: 'Sticker height must be at least 20 mm for the compact preset and 50 mm for legacy footer templates (maximum 270 mm).',
             qr_x_mm: 'Position the QR so it fits inside the sticker with its required side margin (0.5 mm compact, 4 mm legacy).',
-            qr_y_mm: 'Position the QR to leave room for captions below and an optional heading above.',
+            qr_y_mm: 'Position the QR to leave room for captions below and at least 12 pt of space for the auto-sized SafeReturn banner above.',
             logo_mm: 'Logo must be at most 6 mm and no more than 15% of the QR size.',
             min_pitch_mm: 'Minimum QR module pitch must be at least 0.30 mm.',
             font_pt: 'Text size must be 4.5–14 pt for the compact preset and 8–14 pt for legacy footer templates.',

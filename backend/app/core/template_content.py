@@ -7,7 +7,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.print_render import Template, digest
+from app.core.print_render import (
+    COMPACT_BANNER_CLEARANCE_MM,
+    COMPACT_BANNER_TEXT,
+    Template,
+    digest,
+)
 
 
 class Closed(BaseModel):
@@ -33,7 +38,7 @@ def plain(value: str) -> str:
 class Content(Closed):
     schema_version: Literal[1]
     renderer: Literal["safereturn-vector-v1"]
-    preset: Literal["fixed-footer-v1", "fixed-footer-v2", "qr-only-v3"]
+    preset: Literal["fixed-footer-v1", "fixed-footer-v2", "qr-only-v3", "qr-only-v4"]
     symbol_mm: Millimeters
     width_mm: Millimeters
     height_mm: Millimeters
@@ -69,8 +74,10 @@ class Content(Closed):
 
     @model_validator(mode="after")
     def geometry(self):
-        if self.preset != "qr-only-v3" and not self.header:
+        if self.preset not in {"qr-only-v3", "qr-only-v4"} and not self.header:
             raise ValueError("Header required for fixed footer presets")
+        if self.preset == "qr-only-v4" and self.header != COMPACT_BANNER_TEXT:
+            raise ValueError("Compact banner heading must be SafeReturn")
         if self.material_codes != sorted(set(self.material_codes)):
             raise ValueError("Unique sorted material codes required")
         if any(re.search(r"[A-Za-z0-9]", line) for line in self.urdu_lines):
@@ -88,7 +95,7 @@ class Content(Closed):
             if not Decimal(0) < Decimal(getattr(self, name)) <= Decimal(270):
                 raise ValueError("Invalid geometry bound")
         t = self.renderer_template("validation", 1, "lost")
-        if self.preset == "qr-only-v3":
+        if self.preset in {"qr-only-v3", "qr-only-v4"}:
             line_count = len(self.english_lines) + len(self.urdu_lines)
             caption_height = Decimal(self.font_pt) * line_count / Decimal("2.8346456693")
             caption_gap = Decimal("0.20") if line_count else Decimal(0)
@@ -96,7 +103,9 @@ class Content(Closed):
                 Decimal("0.60") if self.english_lines and self.urdu_lines else Decimal(0)
             )
             header_clearance = (
-                Decimal("0.50")
+                Decimal(str(COMPACT_BANNER_CLEARANCE_MM))
+                if self.preset == "qr-only-v4"
+                else Decimal("0.50")
                 + Decimal(self.font_pt) * Decimal("1.05") / Decimal("2.8346456693")
                 if self.header
                 else Decimal("0.50")
@@ -142,7 +151,7 @@ class Content(Closed):
         return Template.model_validate(
             {"key": key, "version": version, "tag_type": purpose}
             | {name: getattr(self, name) for name in fields}
-            | {"top_clearance_mm": 0.5 if self.preset == "qr-only-v3" else 8 if self.preset == "fixed-footer-v2" else 12}
+            | {"top_clearance_mm": (COMPACT_BANNER_CLEARANCE_MM if self.preset == "qr-only-v4" else 0.5 if self.preset == "qr-only-v3" else 8 if self.preset == "fixed-footer-v2" else 12)}
         )
 
     def fingerprint(self, key, version, purpose, assets):
