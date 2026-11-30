@@ -46,6 +46,9 @@ STAFF_CAPABILITIES = {
     "support.manage": frozenset({"support"}),
     "notifications.manage": frozenset({"operations", "security_admin"}),
     "printing.manage": frozenset({"owner", "operations"}),
+    "template_qa.review": frozenset(
+        {"owner", "operations", "security_admin", "superadmin", "template_qa"}
+    ),
 }
 
 

@@ -14,8 +14,8 @@ export default async function Page() {
   const ur = language === "ur";
 
   return (
-    <AdminPage path="/admin/template-qa">
-      {(security) => security.roles.some(role => ['operations','security_admin','superadmin'].includes(role)) ? <AdminPageContainer>
+    <AdminPage path="/admin/template-qa" capability="template_qa.review">
+      {(security) => security.roles.some(role => ['owner','operations','security_admin','superadmin','template_qa'].includes(role)) ? <AdminPageContainer>
         <TemplateQA ur={ur} />
       </AdminPageContainer> : <AdminNotice ur={ur} denied/>}
     </AdminPage>

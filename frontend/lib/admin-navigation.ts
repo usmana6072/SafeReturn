@@ -31,7 +31,7 @@ export interface AdminNavigationItem {
 }
 
 export const ALL_ADMIN_MODULES: AdminNavigationItem[] = [
-  { id: "template_qa", path: "/admin/template-qa", labelEn: "Template QA", labelUr: "سانچے کا معیار", section: "catalog", icon: "printer", capability: "printing.manage", descriptionEn: "Inspect submitted revisions and rendered previews.", descriptionUr: "سانچوں کا جائزہ۔" },
+  { id: "template_qa", path: "/admin/template-qa", labelEn: "Template QA", labelUr: "سانچے کا معیار", section: "catalog", icon: "printer", capability: "template_qa.review", descriptionEn: "Inspect submitted revisions and rendered previews.", descriptionUr: "سانچوں کا جائزہ۔" },
   {
     id: "overview",
     path: "/admin",

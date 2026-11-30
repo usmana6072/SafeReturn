@@ -309,10 +309,16 @@ class RetiredTemplateReceipt(Closed):
     result: RetiredTemplateResult
 
 
-def guard(context, request, *, write=False, draft=False):
+def guard(context, request, *, write=False, draft=False, qa_review=False):
     require_staff(
         context,
-        *(["operations"] if write else ["operations", "security_admin", "superadmin"]),
+        *(
+            ["operations", "template_qa"]
+            if write and qa_review
+            else ["operations"]
+            if write
+            else ["operations", "security_admin", "superadmin", "template_qa"]
+        ),
     )
     if write:
         recent_template_auth(context)
@@ -335,7 +341,8 @@ def match(request):
 
 def command(context, request, action, body, *, prepare=None, **ids):
     draft_action = action in {"create", "revision", "edit"}
-    guard(context, request, write=True, draft=draft_action)
+    qa_review = action == "manual_review_decide"
+    guard(context, request, write=True, draft=draft_action, qa_review=qa_review)
     payload = body.model_dump(mode="json") | ids
     if action != "create":
         payload["expected"] = match(request)
@@ -389,6 +396,7 @@ def command(context, request, action, body, *, prepare=None, **ids):
                 request,
                 write=True,
                 draft=draft_action,
+                qa_review=qa_review,
             )
             return json.loads(
                 decrypt(
@@ -628,7 +636,12 @@ def preview(
     context: Authenticated,
 ):
     data, fingerprint, _ = proof(
-        context, request, template_id, revision_id, body.expected_revision
+        context,
+        request,
+        template_id,
+        revision_id,
+        body.expected_revision,
+        qa_review=True,
     )
     return Response(
         data,
@@ -642,8 +655,10 @@ def preview(
     )
 
 
-def proof(context, request, template_id, revision_id, expected, *, draft=True):
-    guard(context, request, write=True, draft=draft)
+def proof(
+    context, request, template_id, revision_id, expected, *, draft=True, qa_review=False
+):
+    guard(context, request, write=True, draft=draft, qa_review=qa_review)
     if match(request) != expected:
         fail(412, "VERSION_MISMATCH")
     keys = request.headers.getlist("idempotency-key")
@@ -673,7 +688,13 @@ def proof(context, request, template_id, revision_id, expected, *, draft=True):
         request.app.state.database, context.principal.user_id
     ) as session:
         admitted_context = authorize(session, context.principal)
-        guard(admitted_context, request, write=True, draft=draft)
+        guard(
+            admitted_context,
+            request,
+            write=True,
+            draft=draft,
+            qa_review=qa_review,
+        )
         admission = session.execute(
             text("SELECT public.sr_template_preview_admit(:sid,:amr,:k,:h)"),
             {
@@ -939,8 +960,8 @@ def qa_status(template_id: UUID, revision_id: UUID, request: Request, context: A
 
 @router.post("/admin/print-templates/{template_id}/revisions/{revision_id}/qa-decision", operation_id="API-312", response_model=QADecisionReceipt)
 def qa_decision(template_id: UUID, revision_id: UUID, body: QADecision, request: Request, context: Authenticated):
-    require_staff(context, "operations")
-    guard(context, request, write=True)
+    require_staff(context, "operations", "template_qa")
+    guard(context, request, write=True, qa_review=True)
     web_origin = canonical_web_origin(
         request.app.state.settings.print_template_web_origin
     )

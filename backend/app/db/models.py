@@ -90,7 +90,7 @@ class StaffRole(Identity, Base):
     reason: Mapped[str | None] = mapped_column(Text)
     __table_args__ = (
         CheckConstraint(
-            "role IN ('owner','support','operations','finance','security_admin','superadmin')",
+            "role IN ('owner','support','operations','finance','security_admin','superadmin','template_qa')",
             name="role",
         ),
         Index(
