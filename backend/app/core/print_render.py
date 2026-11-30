@@ -121,7 +121,7 @@ class Template(Closed):
     tag_type: Literal["lost", "ice"]
     preset: Literal["fixed-footer-v1", "fixed-footer-v2", "qr-only-v3", "qr-only-v4"] = "fixed-footer-v1"
     symbol_mm: float = Field(ge=15, le=100)
-    width_mm: float = Field(ge=25, le=190)
+    width_mm: float = Field(ge=20, le=190)
     height_mm: float = Field(ge=20, le=270)
     qr_x_mm: float = Field(ge=0.5)
     qr_y_mm: float = Field(ge=0.3)

@@ -8,7 +8,7 @@ export function templateError(e: unknown, ur = false) {
     if (e instanceof TemplateValidation) {
         const geometry: Record<string, string> = {
             symbol_mm: 'QR size must be 15–100 mm for the compact preset; legacy footer templates require at least 20 mm.',
-            width_mm: 'Sticker width must be at least 25 mm for the compact preset and 30 mm for legacy footer templates (maximum 190 mm).',
+            width_mm: 'Sticker width must be at least 20 mm for the compact preset and 30 mm for legacy footer templates (maximum 190 mm).',
             height_mm: 'Sticker height must be at least 20 mm for the compact preset and 50 mm for legacy footer templates (maximum 270 mm).',
             qr_x_mm: 'Position the QR so it fits inside the sticker with its required side margin (0.5 mm compact, 4 mm legacy).',
             qr_y_mm: 'Position the QR to leave room for captions below and at least 12 pt of space for the auto-sized SafeReturn banner above.',

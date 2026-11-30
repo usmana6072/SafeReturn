@@ -111,7 +111,7 @@ class Content(Closed):
                 else Decimal("0.50")
             )
             if (
-                Decimal(self.width_mm) < 25
+                Decimal(self.width_mm) < 20
                 or Decimal(self.height_mm) < 20
                 or Decimal(self.symbol_mm) < 15
                 or Decimal(self.qr_x_mm) < Decimal("0.50")

@@ -386,7 +386,7 @@ def test_compact_minimum_sticker_and_independent_captions(english, urdu):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"width_mm": "24.99"}, {"width_mm": "191.00"}, {"height_mm": "19.99"},
+        {"width_mm": "19.99"}, {"width_mm": "191.00"}, {"height_mm": "19.99"},
         {"height_mm": "271.00"}, {"symbol_mm": "14.99"}, {"symbol_mm": "101.00"},
         {"symbol_mm": "16.00"}, {"qr_x_mm": "9.51"}, {"qr_y_mm": "4.02"},
         {"qr_x_mm": "bad"}, {"width_mm": ""}, {"height_mm": "-1.00"},
