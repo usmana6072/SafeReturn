@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getCatalog, getProduct } from "../lib/catalog";
 import { getLanguage } from "../lib/i18n";
 import { KitConfigurator } from "./checkout";
-import { ShopCartLink, ShopCatalog, ShopImage, ShopRetry } from "./shop-catalog";
+import { ShopCartLink, ShopCatalog, ShopImageGallery, ShopRetry } from "./shop-catalog";
 
 type ShopPathProps = { shopPath: string };
 
@@ -58,7 +58,7 @@ export async function ShopProductPage({
       <div className="shop-detail-grid">
         <div className="shop-product-story">
           <div className="shop-detail-image-wrap">
-            <ShopImage product={product} />
+            <ShopImageGallery key={product.product_id} product={product} ur={ur} />
           </div>
           <span className="shop-category">{product.category.name}</span>
           <h1 className="shop-product-title">{product.name}</h1>

@@ -10,6 +10,7 @@
     "test": "playwright test",
     "test:catalog-admin": "playwright test --config playwright.catalog.config.ts",
     "test:catalog-relay": "node scripts/test-product-admin-relay.cjs",
+    "test:shop-gallery": "node scripts/test-shop-gallery.cjs",
     "test:item-checkout": "playwright test --config playwright.item-checkout.config.ts",
     "test:item-contracts": "node scripts/test-item-checkout.cjs",
     "test:allocation": "playwright test --config playwright.allocation.config.ts",
