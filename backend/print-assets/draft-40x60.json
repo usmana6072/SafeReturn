@@ -6,11 +6,11 @@
   "width_mm": "25.00",
   "height_mm": "20.00",
   "qr_x_mm": "5.00",
-  "qr_y_mm": "4.26",
+  "qr_y_mm": "4.50",
   "logo_mm": "2.00",
   "min_pitch_mm": "0.30",
-  "font_pt": "5.00",
-  "header": "SafeReturn",
+  "font_pt": "4.50",
+  "header": "",
   "english_lines": [
     "SCAN TO CONTACT OWNER"
   ],
