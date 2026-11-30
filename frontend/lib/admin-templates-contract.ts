@@ -14,7 +14,7 @@ export type TemplateRecord = {
 export type Design = {
     schema_version: 1;
     renderer: 'safereturn-vector-v1';
-    preset: 'fixed-footer-v1' | 'fixed-footer-v2' | 'qr-only-v3';
+    preset: 'fixed-footer-v1' | 'fixed-footer-v2' | 'qr-only-v3' | 'qr-only-v4';
     symbol_mm: string;
     width_mm: string;
     height_mm: string;
@@ -92,7 +92,7 @@ export function cursor(v: unknown): string | null { if (v === null)
 export function design(v: unknown): Design {
     const o = object(v), dims = ['symbol_mm', 'width_mm', 'height_mm', 'qr_x_mm', 'qr_y_mm', 'logo_mm', 'min_pitch_mm', 'font_pt'];
     exact(o, ['schema_version', 'renderer', 'preset', ...dims, 'header', 'english_lines', 'urdu_lines', 'asset_set_id', 'material_codes']);
-    if (o.schema_version !== 1 || o.renderer !== 'safereturn-vector-v1' || !['fixed-footer-v1', 'fixed-footer-v2', 'qr-only-v3'].includes(String(o.preset)))
+    if (o.schema_version !== 1 || o.renderer !== 'safereturn-vector-v1' || !['fixed-footer-v1', 'fixed-footer-v2', 'qr-only-v3', 'qr-only-v4'].includes(String(o.preset)))
         bad('renderer');
     const n: Record<string, number> = {};
     for (const key of dims) {
@@ -102,7 +102,8 @@ export function design(v: unknown): Design {
         if (n[key] <= 0 || n[key] > 270)
             bad(key);
     }
-    const compact = o.preset === 'qr-only-v3';
+    const compact = o.preset === 'qr-only-v3' || o.preset === 'qr-only-v4';
+    const compactBanner = o.preset === 'qr-only-v4';
     if (n.symbol_mm < (compact ? 15 : 20) || n.symbol_mm > 100) bad('symbol_mm');
     if (n.width_mm < (compact ? 25 : 30) || n.width_mm > 190) bad('width_mm');
     if (n.height_mm < (compact ? 20 : 50) || n.height_mm > 270) bad('height_mm');
@@ -121,7 +122,9 @@ export function design(v: unknown): Design {
     if (compact) {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 0.5) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - 0.5) bad('qr_y_mm');
-        if (typeof o.header === 'string' && o.header && n.height_mm - n.qr_y_mm - n.symbol_mm < 0.5 + 1.05 * n.font_pt / 2.8346456693) bad('qr_y_mm');
+        if (compactBanner && o.header !== 'SafeReturn') bad('header');
+        if (compactBanner && n.height_mm - n.qr_y_mm - n.symbol_mm < 1 + 1.4 * 12 / 2.8346456693) bad('qr_y_mm');
+        if (!compactBanner && typeof o.header === 'string' && o.header && n.height_mm - n.qr_y_mm - n.symbol_mm < 0.5 + 1.05 * n.font_pt / 2.8346456693) bad('qr_y_mm');
     } else {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 4) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - (o.preset === 'fixed-footer-v2' ? 8 : 12)) bad('qr_y_mm');

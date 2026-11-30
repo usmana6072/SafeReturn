@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import math
 import re
 import threading
 from pathlib import Path, PurePosixPath
@@ -27,6 +28,18 @@ from app.core.public_site import (
     PUBLIC_WEB_ORIGIN,
     canonical_web_origin,
 )
+
+COMPACT_BANNER_MIN_FONT_PT = 12.0
+COMPACT_BANNER_MAX_FONT_PT = 24.0
+COMPACT_BANNER_SCALE = 1.4
+COMPACT_BANNER_GAP_MM = 0.5
+COMPACT_BANNER_TOP_MM = 0.5
+COMPACT_BANNER_CLEARANCE_MM = (
+    COMPACT_BANNER_GAP_MM
+    + COMPACT_BANNER_TOP_MM
+    + COMPACT_BANNER_SCALE * COMPACT_BANNER_MIN_FONT_PT / 2.8346456693
+)
+COMPACT_BANNER_TEXT = "SafeReturn"
 
 
 class OutlinePen(BasePen):
@@ -106,7 +119,7 @@ class Template(Closed):
     key: str = Field(pattern=r"^[a-zA-Z0-9._-]{3,80}$")
     version: int = Field(ge=1)
     tag_type: Literal["lost", "ice"]
-    preset: Literal["fixed-footer-v1", "fixed-footer-v2", "qr-only-v3"] = "fixed-footer-v1"
+    preset: Literal["fixed-footer-v1", "fixed-footer-v2", "qr-only-v3", "qr-only-v4"] = "fixed-footer-v1"
     symbol_mm: float = Field(ge=15, le=100)
     width_mm: float = Field(ge=25, le=190)
     height_mm: float = Field(ge=20, le=270)
@@ -122,14 +135,19 @@ class Template(Closed):
 
     @model_validator(mode="after")
     def geometry(self):
-        if self.preset == "qr-only-v3":
+        if self.preset in {"qr-only-v3", "qr-only-v4"}:
             if self.qr_x_mm + self.symbol_mm > self.width_mm - 0.5:
                 raise ValueError("QR side margin")
             if self.qr_y_mm + self.symbol_mm > self.height_mm - 0.5:
                 raise ValueError("QR top margin")
             if self.logo_mm > min(6, self.symbol_mm * 0.15):
                 raise ValueError("QR center logo size")
-            if self.header and self.height_mm - self.qr_y_mm - self.symbol_mm < (
+            if self.preset == "qr-only-v4":
+                if self.header != COMPACT_BANNER_TEXT:
+                    raise ValueError("Compact banner heading")
+                if self.height_mm - self.qr_y_mm - self.symbol_mm < COMPACT_BANNER_CLEARANCE_MM:
+                    raise ValueError("Header layout")
+            elif self.header and self.height_mm - self.qr_y_mm - self.symbol_mm < (
                 0.5 + 1.05 * self.font_pt / 2.8346456693
             ):
                 raise ValueError("Header layout")
@@ -224,11 +242,17 @@ def load_bundle(settings):
                 raise ValueError()
             signatures.add(signature)
             top_clearance = t.get("top_clearance_mm", 12)
-            compact = t.get("preset", "fixed-footer-v1") == "qr-only-v3"
+            preset = t.get("preset", "fixed-footer-v1")
+            compact = preset in {"qr-only-v3", "qr-only-v4"}
+            required_top_clearance = (
+                COMPACT_BANNER_CLEARANCE_MM
+                if preset == "qr-only-v4"
+                else 0.5 if compact else top_clearance
+            )
             if (
                 t["qr_x_mm"] + t["symbol_mm"] > t["width_mm"] - (0.5 if compact else 4)
                 or t["qr_y_mm"] + t["symbol_mm"]
-                > t["height_mm"] - (0.5 if compact else top_clearance)
+                > t["height_mm"] - required_top_clearance
                 or t["logo_mm"] > t["symbol_mm"] * 0.15
             ):
                 raise ValueError()
@@ -331,6 +355,27 @@ def qr_symbol(url):
     return code
 
 
+def compact_banner_font_size(text, font_name, width_mm, top_space_mm):
+    """Fit the fixed compact banner heading to its available physical space."""
+    vertical_limit = (
+        (top_space_mm - COMPACT_BANNER_GAP_MM - COMPACT_BANNER_TOP_MM)
+        * 2.8346456693
+        / COMPACT_BANNER_SCALE
+    )
+    low = COMPACT_BANNER_MIN_FONT_PT
+    high = min(COMPACT_BANNER_MAX_FONT_PT, vertical_limit)
+    max_width = (width_mm - 4) * mm
+    if high < low or pdfmetrics.stringWidth(text, font_name, low) > max_width:
+        raise PrintUnavailable("header_layout")
+    for _ in range(24):
+        mid = (low + high) / 2
+        if pdfmetrics.stringWidth(text, font_name, mid) <= max_width:
+            low = mid
+        else:
+            high = mid
+    return math.floor(low * 100) / 100
+
+
 def checked_logo(data):
     root = etree.fromstring(
         data, etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
@@ -402,7 +447,9 @@ def render_pdf(manifest, *, asset_root=None):
                 c.setStrokeColorRGB(0.1, 0.15, 0.17)
                 c.setLineWidth(0.3)
                 c.rect(0, 0, width * mm, height * mm)
-                qr_only = t.get("preset", "fixed-footer-v1") == "qr-only-v3"
+                preset = t.get("preset", "fixed-footer-v1")
+                qr_only = preset in {"qr-only-v3", "qr-only-v4"}
+                compact_banner = preset == "qr-only-v4"
                 if not qr_only:
                     compact_header = t.get("top_clearance_mm", 12) == 8
                     c.setFillColorRGB(0.03, 0.22, 0.23) if t[
@@ -427,6 +474,34 @@ def render_pdf(manifest, *, asset_root=None):
                         width * mm / 2,
                         (height - (4.5 if compact_header else 6.5)) * mm,
                         t["header"],
+                    )
+                elif compact_banner:
+                    if t["header"] != COMPACT_BANNER_TEXT:
+                        raise PrintUnavailable("header_layout")
+                    header_font_pt = compact_banner_font_size(
+                        COMPACT_BANNER_TEXT,
+                        font_name,
+                        width,
+                        height - t["qr_y_mm"] - t["symbol_mm"],
+                    )
+                    banner_height = header_font_pt / mm * COMPACT_BANNER_SCALE
+                    banner_bottom = t["qr_y_mm"] + t["symbol_mm"] + COMPACT_BANNER_GAP_MM
+                    c.setFillColorRGB(0.03, 0.22, 0.23)
+                    c.rect(
+                        2 * mm,
+                        banner_bottom * mm,
+                        (width - 4) * mm,
+                        banner_height * mm,
+                        stroke=0,
+                        fill=1,
+                    )
+                    c.setFillColorRGB(1, 1, 1)
+                    c.setFont(font_name, header_font_pt)
+                    text_height = header_font_pt / mm * 0.75
+                    c.drawCentredString(
+                        width * mm / 2,
+                        (banner_bottom + (banner_height - text_height) / 2) * mm,
+                        COMPACT_BANNER_TEXT,
                     )
                 elif t["header"]:
                     c.setFillColorRGB(0.05, 0.08, 0.1)
