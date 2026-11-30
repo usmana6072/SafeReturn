@@ -1,5 +1,5 @@
-export const staffRoles = ["support", "operations", "finance", "security_admin", "superadmin"] as const;
-export const capabilities = ["orders.read", "inventory.manage", "users.manage", "catalog.manage", "payments.review", "fulfillment.manage", "printing.manage", "notifications.manage", "support.manage", "privacy.exports", "finance.mirror", "storage.metadata", "storage.holds", "audit.search"] as const;
+export const staffRoles = ["owner", "support", "operations", "finance", "security_admin", "superadmin", "template_qa"] as const;
+export const capabilities = ["orders.read", "inventory.manage", "users.manage", "catalog.manage", "payments.review", "fulfillment.manage", "printing.manage", "notifications.manage", "support.manage", "privacy.exports", "finance.mirror", "storage.metadata", "storage.holds", "audit.search", "template_qa.review"] as const;
 export type Capability = typeof capabilities[number];
 export type StaffSecurityState = { roles: string[]; mfa_verified: boolean; capabilities: Capability[] };
 export function parseStaffSecurity(value: unknown): StaffSecurityState {

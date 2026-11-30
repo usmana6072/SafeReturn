@@ -40,7 +40,7 @@ export async function templateRelay(request: NextRequest) {
         if (!session)
             return fail(401);
         const security = await staffState(session.token);
-        if (!security.mfa_verified || !security.roles.some(r => ['operations', 'security_admin', 'superadmin'].includes(r)))
+        if (!security.mfa_verified || !security.roles.some(r => ['owner', 'operations', 'security_admin', 'superadmin', 'template_qa'].includes(r)))
             return fail(403);
         let path: string, method: string, action: Action, body: unknown, key: string | undefined, version: number | undefined, query = new URLSearchParams();
         try {
@@ -64,7 +64,11 @@ export async function templateRelay(request: NextRequest) {
                 path = v.path;
                 method = v.method;
                 action = templateTarget(path, method);
-                if (!security.roles.includes('operations') || !security.capabilities.includes('printing.manage'))
+                const qaReviewer = ['preview', 'qa-decision'].includes(action)
+                    && security.roles.some(r => ['owner', 'template_qa'].includes(r))
+                    && security.capabilities.includes('template_qa.review');
+                const printOperator = security.roles.includes('operations') && security.capabilities.includes('printing.manage');
+                if (!qaReviewer && !printOperator)
                     return fail(403);
                 if (typeof v.key !== 'string' || !/^[A-Za-z0-9._:-]{8,160}$/.test(v.key))
                     throw Error();
