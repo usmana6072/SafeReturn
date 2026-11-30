@@ -116,7 +116,7 @@ class Template(Closed):
     logo_mm: float = Field(gt=0, le=6)
     min_pitch_mm: float = Field(ge=0.3)
     font_pt: float = Field(ge=4.5, le=14)
-    header: str = Field(min_length=1, max_length=50)
+    header: str = Field(max_length=50)
     english_lines: list[str] = Field(max_length=4)
     urdu_lines: list[str] = Field(max_length=4)
 
@@ -129,12 +129,19 @@ class Template(Closed):
                 raise ValueError("QR top margin")
             if self.logo_mm > min(6, self.symbol_mm * 0.15):
                 raise ValueError("QR center logo size")
+            if self.header and self.height_mm - self.qr_y_mm - self.symbol_mm < (
+                0.5 + 1.05 * self.font_pt / 2.8346456693
+            ):
+                raise ValueError("Header layout")
             line_count = len(self.english_lines) + len(self.urdu_lines)
             caption_height = line_count * self.font_pt / 2.8346456693
             caption_gap = 0.2 if line_count else 0
-            if self.qr_y_mm < 0.3 + caption_gap + caption_height:
+            language_gap = 0.6 if self.english_lines and self.urdu_lines else 0
+            if self.qr_y_mm < 0.3 + caption_gap + caption_height + language_gap:
                 raise ValueError("Caption layout")
         else:
+            if not self.header:
+                raise ValueError("Legacy fixed-footer heading required")
             if self.symbol_mm < 20 or self.width_mm < 30 or self.height_mm < 50:
                 raise ValueError("Legacy fixed-footer minimum dimensions")
             if self.qr_x_mm < 4 or self.qr_y_mm < 13 or self.font_pt < 8:
@@ -421,6 +428,16 @@ def render_pdf(manifest, *, asset_root=None):
                         (height - (4.5 if compact_header else 6.5)) * mm,
                         t["header"],
                     )
+                elif t["header"]:
+                    c.setFillColorRGB(0.05, 0.08, 0.1)
+                    c.setFont(font_name, t["font_pt"])
+                    if (
+                        pdfmetrics.stringWidth(t["header"], font_name, t["font_pt"])
+                        > (width - 1) * mm
+                    ):
+                        raise PrintUnavailable("header_overflow")
+                    header_y = height - 0.3 - t["font_pt"] / mm * 0.85
+                    c.drawCentredString(width * mm / 2, header_y * mm, t["header"])
                 qx = t["qr_x_mm"]
                 qy = t["qr_y_mm"]
                 size = t["symbol_mm"]
@@ -454,9 +471,17 @@ def render_pdf(manifest, *, asset_root=None):
                 # QR-only layouts skip the header block above, so set the
                 # configured caption font here for every preset.
                 c.setFont(font_name, t["font_pt"])
-                for text, rtl in [(s, False) for s in t["english_lines"]] + [
+                captions = [(s, False) for s in t["english_lines"]] + [
                     (s, True) for s in t["urdu_lines"]
-                ]:
+                ]
+                for index, (text, rtl) in enumerate(captions):
+                    if (
+                        qr_only
+                        and t["english_lines"]
+                        and t["urdu_lines"]
+                        and index == len(t["english_lines"])
+                    ):
+                        yy -= 0.6
                     if yy < (0.3 if qr_only else 4) or any(
                         ord(ch) not in font.face.charToGlyph
                         for ch in text

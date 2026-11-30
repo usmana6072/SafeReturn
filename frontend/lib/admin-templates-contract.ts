@@ -121,6 +121,7 @@ export function design(v: unknown): Design {
     if (compact) {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 0.5) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - 0.5) bad('qr_y_mm');
+        if (typeof o.header === 'string' && o.header && n.height_mm - n.qr_y_mm - n.symbol_mm < 0.5 + 1.05 * n.font_pt / 2.8346456693) bad('qr_y_mm');
     } else {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 4) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - (o.preset === 'fixed-footer-v2' ? 8 : 12)) bad('qr_y_mm');
@@ -128,12 +129,13 @@ export function design(v: unknown): Design {
     if (n.logo_mm > n.symbol_mm * 0.15) bad('logo_mm');
     const captionCount = (o.english_lines as string[]).length + (o.urdu_lines as string[]).length;
     if (compact) {
-        if (n.qr_y_mm < 0.3 + (captionCount ? 0.2 : 0) + captionCount * n.font_pt / 2.8346456693) bad('caption_layout');
+        const languageGap = (o.english_lines as string[]).length && (o.urdu_lines as string[]).length ? 0.6 : 0;
+        if (n.qr_y_mm < 0.3 + (captionCount ? 0.2 : 0) + captionCount * n.font_pt / 2.8346456693 + languageGap) bad('caption_layout');
     } else if (captionCount && n.qr_y_mm - 4 - n.font_pt * 1.5 / 2.8346456693 * (captionCount - 1) < 4) bad('caption_layout');
     if (!Array.isArray(o.material_codes) || o.material_codes.length < 1 || o.material_codes.length > 10 || o.material_codes.some(v => typeof v !== 'string' || !(/^[a-z0-9_-]{1,40}$/.test(v))) || JSON.stringify(o.material_codes) !== JSON.stringify([...new Set(o.material_codes)].sort()))
         bad('material_codes');
     uuid(o.asset_set_id);
-    plain(o.header, 'header', 50);
+    plain(o.header, 'header', 50, compact ? 0 : 1);
     return { ...o } as unknown as Design;
 }
 export function createBody(v: unknown) { const o = object(v); exact(o, ['key', 'name', 'purpose']); const key = text(o.key, 'key', 80, 3); if (!/^[A-Za-z0-9._-]+$/.test(key))
