@@ -7,7 +7,7 @@ import { validateOrigin } from './transport';
 import { object, templateTarget, templateBody, templateQuery, templateResult, positive, type Action } from '../admin-templates-contract';
 import { parseResult as productResult } from '../admin-products-contract';
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
-const codes = new Set(['PREVIEW_TIMEOUT', 'PREVIEW_BUSY', 'PREVIEW_WORKER_FAILED','AUTH_REQUIRED', 'FORBIDDEN', 'REAUTH_REQUIRED', 'NOT_FOUND', 'CONFLICT', 'IDEMPOTENCY_KEY_REUSED', 'VERSION_MISMATCH', 'FILE_TOO_LARGE', 'VALIDATION_ERROR', 'RATE_LIMITED', 'PROVIDER_UNAVAILABLE', 'TEMPLATE_MANAGEMENT_DISABLED', 'TEMPLATE_ASSETS_UNAVAILABLE', 'PREVIEW_ISOLATION_UNAVAILABLE', 'TEMPLATE_ORIGIN_MISMATCH']);
+const codes = new Set(['PREVIEW_TIMEOUT', 'PREVIEW_BUSY', 'PREVIEW_WORKER_FAILED', 'PREVIEW_LAYOUT_INVALID','AUTH_REQUIRED', 'FORBIDDEN', 'REAUTH_REQUIRED', 'NOT_FOUND', 'CONFLICT', 'IDEMPOTENCY_KEY_REUSED', 'VERSION_MISMATCH', 'FILE_TOO_LARGE', 'VALIDATION_ERROR', 'RATE_LIMITED', 'PROVIDER_UNAVAILABLE', 'TEMPLATE_MANAGEMENT_DISABLED', 'TEMPLATE_ASSETS_UNAVAILABLE', 'PREVIEW_ISOLATION_UNAVAILABLE', 'TEMPLATE_ORIGIN_MISMATCH']);
 async function bytes(message: Request | Response, max: number) { const reader = message.body?.getReader(); if (!reader)
     throw Error(); let size = 0; const parts: Uint8Array[] = []; try {
     for (;;) {
@@ -89,7 +89,7 @@ export async function templateRelay(request: NextRequest) {
         catch (e) {
             return fail(e instanceof Error && e.message === 'size' ? 413 : 422);
         }
-        // No auth_time is synthesized: backend requires a genuine recent authentication (1200s).
+        // No auth_time is synthesized: backend requires genuine authentication within 216000s.
         const response = await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '') + '/api/v1' + path + (query.size ? '?' + query : ''), { method, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(action === 'preview' || action === 'submit' ? 75000 : 10000), headers: { Authorization: `Bearer ${session.token}`, Accept: action === 'preview' ? 'application/pdf' : 'application/json', ...(method !== 'GET' ? { 'Content-Type': 'application/json', Origin: origin, 'Idempotency-Key': key! } : {}), ...(version ? { 'If-Match': `"${version}"` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
         if (!response.ok) {
             const status = [400, 401, 403, 404, 409, 412, 413, 422, 429].includes(response.status) ? response.status : 503;
