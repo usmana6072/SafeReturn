@@ -17,7 +17,7 @@ export function parseTemplateChoices(value: unknown): TemplateChoices {
       || !Number.isInteger(item.template_version) || item.template_version < 1 || item.template_version > 100000) throw new Error('unavailable');
     if (Object.hasOwn(item, 'name') && (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 100
       || !validMm(item.width_mm) || !validMm(item.height_mm) || !validMm(item.symbol_mm)
-      || Number(item.width_mm) < 25 || Number(item.width_mm) > 190 || Number(item.height_mm) < 20 || Number(item.height_mm) > 270 || Number(item.symbol_mm) < 15 || Number(item.symbol_mm) > 100
+      || Number(item.width_mm) < 20 || Number(item.width_mm) > 190 || Number(item.height_mm) < 20 || Number(item.height_mm) > 270 || Number(item.symbol_mm) < 15 || Number(item.symbol_mm) > 100
       || typeof item.english_caption !== 'boolean' || typeof item.urdu_caption !== 'boolean')) throw new Error('unavailable');
     const previous = items.at(-1);
     if (previous && (previous.template_key > item.template_key || previous.template_key === item.template_key && previous.template_version >= item.template_version)) throw new Error('unavailable');

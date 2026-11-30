@@ -105,7 +105,7 @@ export function design(v: unknown): Design {
     const compact = o.preset === 'qr-only-v3' || o.preset === 'qr-only-v4';
     const compactBanner = o.preset === 'qr-only-v4';
     if (n.symbol_mm < (compact ? 15 : 20) || n.symbol_mm > 100) bad('symbol_mm');
-    if (n.width_mm < (compact ? 25 : 30) || n.width_mm > 190) bad('width_mm');
+    if (n.width_mm < (compact ? 20 : 30) || n.width_mm > 190) bad('width_mm');
     if (n.height_mm < (compact ? 20 : 50) || n.height_mm > 270) bad('height_mm');
     if (n.qr_x_mm < (compact ? 0.5 : 4)) bad('qr_x_mm');
     if (n.qr_y_mm < (compact ? 0.3 : 13)) bad('qr_y_mm');
