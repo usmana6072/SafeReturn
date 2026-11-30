@@ -313,11 +313,11 @@ def guard(context, request, *, write=False, draft=False, qa_review=False):
     require_staff(
         context,
         *(
-            ["operations", "template_qa"]
+            ["owner", "operations", "template_qa"]
             if write and qa_review
             else ["operations"]
             if write
-            else ["operations", "security_admin", "superadmin", "template_qa"]
+            else ["owner", "operations", "security_admin", "superadmin", "template_qa"]
         ),
     )
     if write:
@@ -515,6 +515,7 @@ def cursor(request, context, scope, value=None):
     "/admin/print-templates", operation_id="API-300", response_model=TemplateList
 )
 def listing(request: Request, context: Authenticated):
+    require_staff(context, "owner", "operations", "security_admin", "superadmin", "template_qa")
     guard(context, request)
     query(request, {"purpose", "status", "limit", "cursor"})
     p = dict(request.query_params)
@@ -940,6 +941,7 @@ def review_available(context):
 def qa_status(
     template_id: UUID, revision_id: UUID, request: Request, context: Authenticated
 ):
+    require_staff(context, "owner", "operations", "security_admin", "superadmin", "template_qa")
     from app.db.template_registry import RegistryRepository
 
     guard(context, request)
@@ -964,6 +966,7 @@ def qa_decision(
     request: Request,
     context: Authenticated,
 ):
+    require_staff(context, "owner", "operations", "template_qa")
     guard(context, request, write=True, qa_review=True)
     web_origin = canonical_web_origin(
         request.app.state.settings.print_template_web_origin
