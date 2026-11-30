@@ -65,7 +65,7 @@ export async function templateRelay(request: NextRequest) {
                 method = v.method;
                 action = templateTarget(path, method);
                 const qaReviewer = ['preview', 'qa-decision'].includes(action)
-                    && security.roles.includes('template_qa')
+                    && security.roles.some(r => ['owner', 'operations', 'template_qa'].includes(r))
                     && security.capabilities.includes('template_qa.review');
                 const printOperator = security.roles.includes('operations') && security.capabilities.includes('printing.manage');
                 if (!qaReviewer && !printOperator)
