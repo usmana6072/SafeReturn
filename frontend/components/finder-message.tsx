@@ -106,6 +106,7 @@ export function FinderMessageForm({
       onReset={(event) => event.preventDefault()}
       className="public-action finder-form"
       data-finder-message
+      aria-busy={pending || locationPending}
     >
       <h2>
         {ur ? "مالک کو محفوظ پیغام بھیجیں" : "Send the owner a secure message"}
@@ -215,7 +216,9 @@ export function FinderMessageForm({
       )}
       {state.status === "invalid_contact" && <p role="alert" className="form-notice">{ur ? "درست ای میل یا ملکی کوڈ کے ساتھ فون نمبر درج کریں، پیغام اور رضامندی بھی چیک کریں۔" : "Enter a valid email or phone number with country code, and check your message and consent."}</p>}
       <button
-        className="button secondary"
+        type="submit"
+        className="button finder-send"
+        aria-live="polite"
         disabled={pending || locationPending || !proof}
       >
         {pending

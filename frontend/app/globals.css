@@ -330,3 +330,22 @@ main:focus{outline:0}.customer-nav a,.customer-nav button,.mobile-menu summary{m
   font-size: 15px;
   line-height: 1.6;
 }
+
+/* Shared button and auth-link feedback. */
+.button{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.button:active:not(:disabled){transform:translateY(1px)}
+.button:disabled{cursor:not-allowed}
+.text-link{font-weight:650;text-underline-offset:3px;transition:color .18s ease}
+.auth-switch{margin-block:24px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-weight:550}
+.auth-switch .text-link{margin-inline-start:4px}
+.finder-form .finder-send{min-width:min(100%,220px);min-height:50px;padding:12px 22px;border-radius:10px;justify-self:start;font-size:15px;box-shadow:0 4px 12px rgba(134,68,49,.16)}
+.finder-form .finder-send:disabled{background:#eee8e4;border-color:#ddd1c9;color:#74635d;opacity:1;box-shadow:none;cursor:not-allowed}
+.finder-form .finder-send:focus-visible{outline:3px solid var(--teal);outline-offset:3px;box-shadow:0 0 0 6px rgba(134,68,49,.14)}
+@media(hover:hover) and (pointer:fine){
+ .button:hover:not(:disabled){background:var(--teal-hover,#6c3526);border-color:var(--teal-hover,#6c3526);box-shadow:0 5px 14px rgba(134,68,49,.22);transform:translateY(-1px)}
+ .button.secondary:hover:not(:disabled){background:var(--soft);border-color:#c79e8e;color:#6c3526}
+ .text-link:hover{color:var(--teal-hover,#6c3526)}
+ .finder-form .finder-send:hover:not(:disabled){background:var(--teal-hover,#6c3526);border-color:var(--teal-hover,#6c3526);box-shadow:0 7px 17px rgba(134,68,49,.28);transform:translateY(-2px)}
+}
+.finder-form .finder-send:active:not(:disabled){transform:translateY(1px);box-shadow:0 2px 7px rgba(134,68,49,.16)}
+@media(prefers-reduced-motion:reduce){.button,.text-link{transition:none!important}.button:active:not(:disabled){transform:none}}

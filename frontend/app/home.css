@@ -193,3 +193,38 @@ html[dir=rtl] .home-page .home-button>svg:last-child,html[dir=rtl] .home-text-li
 .skeleton-button.primary{background:linear-gradient(90deg,#d4a99b 0%,#e2b9ac 50%,#d4a99b 100%)}
 @media(prefers-reduced-motion:reduce){.skeleton-shimmer,.skeleton-line,.skeleton-button{animation:none!important;background:#f0e2d5!important}}
 
+/* Consistent interaction feedback for homepage links, controls, and product cards. */
+.home-page :is(.home-button,.catalog-controls button,.home-product-actions .button,.language-button,.home-menu-shop){transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.home-page .desktop-nav a:not(.home-auth-link):not(.home-signup-link),.home-footer nav a,.home-text-link{transition:color .2s ease}
+.home-page .desktop-nav a:not(.home-auth-link):not(.home-signup-link){position:relative}
+.home-page .desktop-nav a:not(.home-auth-link):not(.home-signup-link)::after{content:"";position:absolute;inset-inline:0;inset-block-end:5px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left center;transition:transform .2s ease}
+.home-page .home-product{transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
+.home-page .home-product-image img{transition:transform .22s ease}
+.home-page .home-faq-list details{transition:border-color .2s ease,background-color .2s ease,box-shadow .2s ease}
+.home-page .home-faq-list summary>span{transition:transform .2s ease,background-color .2s ease}
+.home-page .home-auth-link,.home-page .home-signup-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:.45rem .9rem;border:1px solid #d5b9ab;border-radius:999px;font-weight:650;color:#6c3526;white-space:nowrap}
+.home-page .home-signup-link{background:#864431;border-color:#864431;color:white;box-shadow:0 3px 10px rgba(134,68,49,.16)}
+.home-page .mobile-menu nav a.home-auth-link,.home-page .mobile-menu nav a.home-signup-link{justify-content:center;min-height:46px;margin-top:.35rem;padding:.65rem 1rem}
+.home-page .mobile-menu nav a.home-auth-link{border:1px solid #d5b9ab;background:#fff;color:#6c3526}
+.home-page .mobile-menu nav a.home-signup-link{border:1px solid #864431;background:#864431;color:#fff}
+@media(hover:hover) and (pointer:fine){
+ .home-page .desktop-nav a:not(.home-auth-link):not(.home-signup-link):hover::after{transform:scaleX(1)}
+ .home-page .home-auth-link:hover{background:#f3e7db;border-color:#c79e8e;color:#6c3526}
+ .home-page .home-signup-link:hover{background:#6c3526;border-color:#6c3526;box-shadow:0 6px 16px rgba(134,68,49,.25);transform:translateY(-1px)}
+ .home-page .home-primary:hover{transform:translateY(-2px)}
+ .home-page .home-secondary:hover{border-color:#d5b9ab;color:#6c3526;box-shadow:0 4px 12px rgba(53,37,37,.08)}
+ .home-page .home-product:hover{border-color:#c99f8e;box-shadow:0 12px 28px rgba(53,37,37,.1);transform:translateY(-3px)}
+ .home-page .home-product:hover .home-product-image img{transform:scale(1.03)}
+ .home-page .home-product-actions .button:not(:disabled):hover{background:#6c3526;border-color:#6c3526;box-shadow:0 4px 12px rgba(134,68,49,.2);transform:translateY(-1px)}
+ .home-page .home-product-actions .button.secondary:not(:disabled):hover{background:#f3e7db;border-color:#c79e8e;color:#6c3526}
+ .home-page .catalog-controls button:not(:disabled):hover{background:#f3e7db;border-color:#c99f8e;box-shadow:0 3px 10px rgba(53,37,37,.08)}
+ .home-page .home-faq-list details:hover{border-color:#c99f8e;box-shadow:0 4px 14px rgba(53,37,37,.06)}
+ .home-page .home-faq-list details:hover summary>span{background:#f3e7db}
+ .home-page .mobile-menu nav a:not(.home-auth-link):not(.home-signup-link):hover{background:#f3e7db}
+ .home-page .home-closing .home-button:hover{box-shadow:0 5px 15px rgba(53,37,37,.14);transform:translateY(-2px)}
+}
+.home-page :is(.home-button,.home-auth-link,.home-signup-link,.catalog-controls button,.home-product-actions .button):active{transform:translateY(1px)}
+.home-page .home-auth-link:focus-visible,.home-page .home-signup-link:focus-visible{outline-color:#864431;outline-offset:3px}
+.home-page .catalog-controls button:disabled{box-shadow:none;transform:none}
+@media(prefers-reduced-motion:reduce){.home-page :is(.home-button,.home-auth-link,.home-signup-link,.catalog-controls button,.home-product-actions .button,.home-product,.home-product-image img,.home-faq-list details,.home-faq-list summary>span,.desktop-nav a::after){transition:none!important}.home-page .home-product:hover{transform:none}}
+

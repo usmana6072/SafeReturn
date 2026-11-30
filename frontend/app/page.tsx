@@ -20,7 +20,8 @@ export default async function Home() {
       <a href="#stickers">{t.products}</a>
       <a href="#how-it-works">{t.how}</a>
       <a href="#faq">{t.help}</a>
-      <a href="/login">{h.login}</a>
+      <a className="home-auth-link" href="/login">{h.login}</a>
+      <a className="home-signup-link" href="/signup">{ur ? "اکاؤنٹ بنائیں" : "Sign up"}</a>
     </>
   );
 
@@ -40,7 +41,8 @@ export default async function Home() {
             <a href="/shop">{h.navShop}</a>
             <a href="#how-it-works">{t.how}</a>
             <a href="#faq">{t.help}</a>
-            <a href="/login">{h.login}</a>
+            <a className="home-auth-link" href="/login">{h.login}</a>
+            <a className="home-signup-link" href="/signup">{ur ? "اکاؤنٹ بنائیں" : "Sign up"}</a>
           </nav>
           <form action={changeLanguage}>
             <input type="hidden" name="language" value={ur ? "en" : "ur"} />

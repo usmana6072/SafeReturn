@@ -50,7 +50,7 @@ export function IdentityForm({ mode, ur, returnTo }: { mode: "login" | "signup";
     </form>
     {!signup && <p><Link className="text-link" href="/auth/forgot-password">{ur ? "پاس ورڈ بھول گئے؟" : "Forgot password?"}</Link></p>}
     {state.status === "confirmation" && <p><Link className="text-link" href="/auth/verify-email">{ur ? "تصدیق میں مدد" : "Confirmation help"}</Link></p>}
-    <p>{signup ? (ur ? "پہلے سے اکاؤنٹ ہے؟ " : "Already have an account? ")
+    <p className="auth-switch">{signup ? (ur ? "پہلے سے اکاؤنٹ ہے؟ " : "Already have an account? ")
       : (ur ? "نیا اکاؤنٹ؟ " : "New to SafeReturn? ")}
       <Link className="text-link" href={signup ? (returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login") : (returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup")}>
         {signup ? (ur ? "لاگ اِن" : "Log in") : (ur ? "اکاؤنٹ بنائیں" : "Create an account")}</Link></p>
