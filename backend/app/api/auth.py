@@ -149,7 +149,15 @@ def require_verified_account(context: AuthContext):
 
 
 STAFF_ROLES = frozenset(
-    {"owner", "support", "operations", "finance", "security_admin", "superadmin"}
+    {
+        "owner",
+        "support",
+        "operations",
+        "finance",
+        "security_admin",
+        "superadmin",
+        "template_qa",
+    }
 )
 
 
