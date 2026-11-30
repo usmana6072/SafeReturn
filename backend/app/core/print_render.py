@@ -451,6 +451,9 @@ def render_pdf(manifest, *, asset_root=None):
                 leading = t["font_pt"] / mm * (1 if qr_only else 1.5)
                 yy = qy - (0.2 + t["font_pt"] / mm * 0.85 if qr_only else 4)
                 c.setFillColorRGB(0.05, 0.08, 0.1)
+                # QR-only layouts skip the header block above, so set the
+                # configured caption font here for every preset.
+                c.setFont(font_name, t["font_pt"])
                 for text, rtl in [(s, False) for s in t["english_lines"]] + [
                     (s, True) for s in t["urdu_lines"]
                 ]:
