@@ -96,7 +96,7 @@ export function TemplateQA({ ur = false }: { ur?: boolean }) {
                 <p className="break-all">Template: {selected.template.template_id}<br/>Revision: {selected.revision.revision_id}<br/>Row version: {current?.revision_row_version ?? selected.revision.row_version}<br/>Submitted fingerprint: {selected.revision.fingerprint_sha256}</p>
                 <Link prefetch={false} href={'/admin/templates/' + selected.template.template_id}>Open template details</Link>
                 <details><summary>Revision design metadata</summary><pre className="overflow-auto text-xs">{JSON.stringify(selected.revision.content, null, 2)}</pre></details>
-                <button disabled={busy || !authenticatedRoles.includes('operations')} onClick={() => void generate()}>Get PDF for printing</button>
+                <button disabled={busy || !authenticatedRoles.some(role => ['owner','operations','template_qa'].includes(role))} onClick={() => void generate()}>Get PDF for printing</button>
                 {preview && <div className="break-all"><a href={preview.url} target="_blank" rel="noreferrer">Open PDF to print</a><p>Backend fingerprint: {preview.fingerprint}<br/>PDF size: {preview.bytes} bytes</p></div>}
                 <p>Clicking Approve QA confirms that you printed and checked this PDF, and publishes this exact revision. No evidence upload is required.</p>
                 <details><summary>Add a note (optional)</summary><label className="block">Review note<textarea className="block w-full border rounded p-2" maxLength={500} value={note} onChange={e => setNote(e.target.value)}/></label></details>
