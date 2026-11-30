@@ -5,7 +5,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "0067_auto_sized_compact_banner"
-down_revision = "0066_compact_header_caption_spacing"
+down_revision = "0066_compact_hdr_gap"
 branch_labels = None
 depends_on = None
 
