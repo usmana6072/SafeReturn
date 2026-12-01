@@ -101,7 +101,7 @@ def test_legacy_edit_cannot_silently_convert_identity_model(context, monkeypatch
     assert error.value.detail["code"] == "LEGACY_PRODUCT_TYPE"
 
 
-def publication(context, monkeypatch, *, eligible=True, image=True, duplicate=False):
+def publication(context, monkeypatch, *, eligible=True, image=True):
     ctx, req = context
     variant = {
         "id": uuid4(),
@@ -111,7 +111,7 @@ def publication(context, monkeypatch, *, eligible=True, image=True, duplicate=Fa
         "template_key": "approved",
         "template_version": 1,
     }
-    variants = [variant, {**variant, "id": uuid4()}] if duplicate else [variant]
+    variants = [variant]
     queries = []
 
     def execute(sql, params=None):
@@ -151,20 +151,17 @@ def test_publication_requires_matching_type_approval_and_main_image(
 
 
 @pytest.mark.parametrize(
-    "eligible,image,duplicate,code",
+    "eligible,image,code",
     [
-        (None, True, False, "QR_TYPE_TEMPLATE_APPROVAL_REQUIRED"),
-        (False, True, False, "QR_TYPE_TEMPLATE_APPROVAL_REQUIRED"),
-        (True, False, False, "VERIFIED_PUBLIC_IMAGE_REQUIRED"),
-        (True, True, True, "DUPLICATE_SIZE"),
+        (None, True, "QR_TYPE_TEMPLATE_APPROVAL_REQUIRED"),
+        (False, True, "QR_TYPE_TEMPLATE_APPROVAL_REQUIRED"),
+        (True, False, "VERIFIED_PUBLIC_IMAGE_REQUIRED"),
     ],
 )
 def test_publication_cannot_bypass_approval_with_configured_key(
-    context, monkeypatch, eligible, image, duplicate, code
+    context, monkeypatch, eligible, image, code
 ):
-    ctx, req, product, _, _ = publication(
-        context, monkeypatch, eligible=eligible, image=image, duplicate=duplicate
-    )
+    ctx, req, product, _, _ = publication(context, monkeypatch, eligible=eligible, image=image)
     with pytest.raises(HTTPException) as error:
         catalog.publishable(ctx, req, product)
     assert error.value.detail["code"] == code

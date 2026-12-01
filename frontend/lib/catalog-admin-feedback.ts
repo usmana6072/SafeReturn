@@ -8,8 +8,6 @@ const messages: Record<string, [string, string]> = {
   LEGACY_PRODUCT_TYPE: ["Legacy pair products retain their original QR model. Create a new product for an independent QR.", "پرانے جوڑے کی قسم برقرار ہے۔ آزاد QR کے لیے نئی مصنوعہ بنائیں۔"],
   QR_TYPE_TEMPLATE_APPROVAL_REQUIRED: ["Each active size needs a valid template binding for its QR type. Select a published design and save the variant; matching size and material are required.", "ہر سائز کے لیے منتخب QR قسم کا منظور شدہ پرنٹ ڈیزائن درکار ہے۔"],
   QR_TYPE_REQUIRED: ['Select Lost or Emergency for this product.', 'مصنوعہ کے لیے Lost یا ایمرجنسی منتخب کریں۔'],
-  DUPLICATE_SIZE: ['Each available size must appear only once.', 'ہر دستیاب سائز صرف ایک بار درج کریں۔'],
-
   CREATE_AS_DRAFT: ['Create this product as a draft first. Then add its variant and verified image before publishing.', 'پہلے مصنوعہ ڈرافٹ کے طور پر محفوظ کریں، پھر ویریئنٹ اور تصدیق شدہ تصویر شامل کر کے شائع کریں۔'],
   FUTURE_PRODUCT_DISABLED: ['Select an active QR Stickers category (slug: qr-stickers). Other product categories are not enabled.', 'فعال QR Stickers قسم منتخب کریں جس کا سلگ qr-stickers ہو۔ دیگر اقسام ابھی دستیاب نہیں۔'],
   PHYSICAL_CATALOG_APPROVAL_REQUIRED: ['Add an active PKR variant using pdf_label, a QR symbol size of at least 15 mm, and a reviewed template key/version configured as approved. Configured choices do not grant renderer or physical approval.', 'فعال PKR ویریئنٹ میں pdf_label، کم از کم 15 ملی میٹر QR سائز اور منظور شدہ ٹیمپلیٹ کی شناخت و ورژن درکار ہیں۔ ترتیب شدہ انتخاب رینڈرر یا اصل پرنٹ کی منظوری نہیں دیتا۔'],
