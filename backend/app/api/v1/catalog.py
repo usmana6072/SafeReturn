@@ -434,8 +434,6 @@ def publishable(context, request, product):
     approved = request.app.state.settings.catalog_approved_templates
     from app.db.template_registry import catalog_eligibility
     eligible={str(v["id"]):catalog_eligibility(session,v["id"], product["qr_type"]) if single else catalog_eligibility(session,v["id"]) for v in variants}
-    if single and len({v["size_mm"] for v in variants}) != len(variants):
-        fail(422, "DUPLICATE_SIZE")
     if single and any(eligible[str(v["id"])] is not True for v in variants):
         fail(422, "QR_TYPE_TEMPLATE_APPROVAL_REQUIRED")
     if not variants or any(
