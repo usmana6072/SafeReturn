@@ -85,14 +85,14 @@ def test_minimum_sticker_rejects_urdu_caption_that_cannot_fit_physical_width():
 def test_compact_sample_fits_optional_heading_and_separated_bilingual_captions():
     from app.core.template_content import Content
 
-    design = compact(["SCAN TO CONTACT", "OWNER"], ["مالک سے رابطے کے لیے اسکین کریں"])
+    design = compact(["SCAN TO CONTACT OWNER"], ["مالک سے رابطے کے لیے اسکین کریں"])
     design.update(
-        symbol_mm="20.00",
+        symbol_mm="15.00",
         width_mm="25.00",
         height_mm="30.00",
-        qr_x_mm="2.50",
-        qr_y_mm="7.38",
-        logo_mm="2.70",
+        qr_x_mm="5.00",
+        qr_y_mm="6.18",
+        logo_mm="2.00",
         header="SafeReturn",
     )
     Content.model_validate(design)
@@ -102,3 +102,78 @@ def test_compact_sample_fits_optional_heading_and_separated_bilingual_captions()
     assert "SafeReturn" in text
     assert "SCAN TO CONTACT" in text
     assert "OWNER" in text
+
+
+@pytest.mark.parametrize(
+    "preset,width,height,symbol,qr_x,qr_y,english,urdu",
+    [
+        ("qr-only-v3", 20, 27, 15, 2.5, 5, ["SCAN"], []),
+        ("qr-only-v4", 25, 30, 15, 5, 6.18, ["EMERGENCY CONTACT"], ["ہنگامی رابطہ"]),
+        ("fixed-footer-v1", 40, 60, 20, 10, 28, ["SCAN TO OWNER"], []),
+        ("fixed-footer-v2", 35, 55, 20, 7.5, 27, ["SCAN TO OWNER"], []),
+    ],
+)
+def test_safe_return_banner_is_consistent_and_fits_supported_sticker_sizes(
+    preset, width, height, symbol, qr_x, qr_y, english, urdu
+):
+    from app.core.print_render import (
+        COMPACT_BANNER_TEXT,
+        compact_banner_font_size,
+        compact_banner_text_font_size,
+    )
+    from app.core.template_content import Content
+
+    design = compact(english, urdu)
+    design.update(
+        preset=preset,
+        width_mm=f"{width:.2f}",
+        height_mm=f"{height:.2f}",
+        symbol_mm=f"{symbol:.2f}",
+        qr_x_mm=f"{qr_x:.2f}",
+        qr_y_mm=f"{qr_y:.2f}",
+        header="SafeReturn",
+        logo_mm="2.00",
+        font_pt="8.00" if preset.startswith("fixed-footer") else "4.50",
+    )
+    Content.model_validate(design)
+    output = spec(english, urdu) | {"content": design}
+    pdf = render_synthetic(output, str(ROOT))
+    document = fitz.open(stream=pdf, filetype="pdf")
+    page = document[0]
+    text = page.get_text()
+    assert "SafeReturn" in text
+    font_name = "SR" + MANIFEST["files"]["Amiri-Regular.ttf"][:16]
+    fitted_font_pt = compact_banner_font_size(
+        COMPACT_BANNER_TEXT,
+        font_name,
+        width,
+        height - qr_y - symbol,
+    )
+    expected_heading_size = compact_banner_text_font_size(fitted_font_pt)
+    brand_spans = [
+        span
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line["spans"]
+        if COMPACT_BANNER_TEXT in span["text"]
+    ]
+    assert brand_spans
+    assert abs(brand_spans[0]["size"] - expected_heading_size) < 0.1
+    for caption in english:
+        assert caption in text
+    drawings = page.get_drawings()
+    teal = [
+        drawing
+        for drawing in drawings
+        if drawing["fill"]
+        and drawing["fill"][0] <= 0.01
+        and abs(drawing["fill"][1] - 0.23) < 0.02
+        and abs(drawing["fill"][2] - 0.24) < 0.02
+    ]
+    assert len(teal) == 1
+    banner = teal[0]["rect"]
+    assert abs(banner.width / 72 * 25.4 - (width - 4)) < 0.05
+    assert banner.height / 72 * 25.4 >= 4
+    assert banner.x0 / 72 * 25.4 >= 10 + 1.9
+    assert pdf.startswith(b"%PDF-")
+    assert document.page_count == 1

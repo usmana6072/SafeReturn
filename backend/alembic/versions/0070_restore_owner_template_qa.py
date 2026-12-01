@@ -40,8 +40,8 @@ def upgrade():
           EXECUTE replace(preview_source,old_text,new_text);
 
           source := pg_get_functiondef('public.sr_template_lifecycle(uuid,bigint,text,jsonb)'::regprocedure);
-          old_text := 'CASE WHEN is_read THEN ARRAY[''operations'',''security_admin'',''superadmin'',''template_qa''] WHEN action=''preview_input'' THEN ARRAY[''operations'',''template_qa'']';
-          new_text := 'CASE WHEN is_read THEN ARRAY[''owner'',''operations'',''security_admin'',''superadmin'',''template_qa''] WHEN action=''preview_input'' THEN ARRAY[''owner'',''operations'',''template_qa'']';
+          old_text := 'ELSE IF public.sr_is_staff(CASE WHEN action=''manual_review_status'' THEN ARRAY[''operations'',''security_admin'',''superadmin'',''template_qa''] WHEN action=''manual_review_decide'' THEN ARRAY[''operations'',''template_qa''] ELSE ARRAY[''operations''] END) IS NOT TRUE THEN RETURN NULL; END IF; END IF;';
+          new_text := 'ELSE IF public.sr_is_staff(CASE WHEN action=''manual_review_status'' THEN ARRAY[''owner'',''operations'',''security_admin'',''superadmin'',''template_qa''] WHEN action=''manual_review_decide'' THEN ARRAY[''owner'',''operations'',''template_qa''] ELSE ARRAY[''operations''] END) IS NOT TRUE THEN RETURN NULL; END IF; END IF;';
           IF length(source)-length(replace(source,old_text,''))<>length(old_text) THEN RAISE EXCEPTION 'Unexpected Template QA lifecycle read guard'; END IF;
           source := replace(source,old_text,new_text);
 

@@ -104,6 +104,7 @@ export function design(v: unknown): Design {
     }
     const compact = o.preset === 'qr-only-v3' || o.preset === 'qr-only-v4';
     const compactBanner = o.preset === 'qr-only-v4';
+    const brandedBanner = o.header === 'SafeReturn';
     if (n.symbol_mm < (compact ? 15 : 20) || n.symbol_mm > 100) bad('symbol_mm');
     if (n.width_mm < (compact ? 20 : 30) || n.width_mm > 190) bad('width_mm');
     if (n.height_mm < (compact ? 20 : 50) || n.height_mm > 270) bad('height_mm');
@@ -123,8 +124,8 @@ export function design(v: unknown): Design {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 0.5) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - 0.5) bad('qr_y_mm');
         if (compactBanner && o.header !== 'SafeReturn') bad('header');
-        if (compactBanner && n.height_mm - n.qr_y_mm - n.symbol_mm < 1 + 1.4 * 12 / 2.8346456693) bad('qr_y_mm');
-        if (!compactBanner && typeof o.header === 'string' && o.header && n.height_mm - n.qr_y_mm - n.symbol_mm < 0.5 + 1.05 * n.font_pt / 2.8346456693) bad('qr_y_mm');
+        if (brandedBanner && n.height_mm - n.qr_y_mm - n.symbol_mm < 1 + 1.4 * 12 / 2.8346456693) bad('qr_y_mm');
+        if (!brandedBanner && !compactBanner && typeof o.header === 'string' && o.header && n.height_mm - n.qr_y_mm - n.symbol_mm < 0.5 + 1.05 * n.font_pt / 2.8346456693) bad('qr_y_mm');
     } else {
         if (n.qr_x_mm + n.symbol_mm > n.width_mm - 4) bad('qr_x_mm');
         if (n.qr_y_mm + n.symbol_mm > n.height_mm - (o.preset === 'fixed-footer-v2' ? 8 : 12)) bad('qr_y_mm');

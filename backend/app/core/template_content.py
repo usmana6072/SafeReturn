@@ -104,7 +104,7 @@ class Content(Closed):
             )
             header_clearance = (
                 Decimal(str(COMPACT_BANNER_CLEARANCE_MM))
-                if self.preset == "qr-only-v4"
+                if self.header == COMPACT_BANNER_TEXT
                 else Decimal("0.50")
                 + Decimal(self.font_pt) * Decimal("1.05") / Decimal("2.8346456693")
                 if self.header
@@ -151,7 +151,17 @@ class Content(Closed):
         return Template.model_validate(
             {"key": key, "version": version, "tag_type": purpose}
             | {name: getattr(self, name) for name in fields}
-            | {"top_clearance_mm": (COMPACT_BANNER_CLEARANCE_MM if self.preset == "qr-only-v4" else 0.5 if self.preset == "qr-only-v3" else 8 if self.preset == "fixed-footer-v2" else 12)}
+            | {
+                "top_clearance_mm": (
+                    COMPACT_BANNER_CLEARANCE_MM
+                    if self.header == COMPACT_BANNER_TEXT
+                    else 0.5
+                    if self.preset == "qr-only-v3"
+                    else 8
+                    if self.preset == "fixed-footer-v2"
+                    else 12
+                )
+            }
         )
 
     def fingerprint(self, key, version, purpose, assets):
