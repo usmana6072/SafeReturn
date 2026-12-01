@@ -186,29 +186,14 @@ def occurrences(session, oid, settings=None):
 
 def print_occurrence_products(session, oid, rows):
     """Attach immutable purchased product labels and sort size variants together."""
-    commerce_model = session.execute(
-        text("SELECT commerce_model FROM public.orders WHERE id=:id"), {"id": oid}
-    ).scalar_one_or_none()
-    if commerce_model == "single_qr":
-        product_rows = session.execute(
-            text("""
-                SELECT z.id AS use_id, i.product_id, i.product_name_snapshot AS title,
-                       i.created_at AS product_created_at, z.size_mm_snapshot AS size_mm
-                FROM public.order_item_sizes z
-                JOIN public.order_logical_items i ON i.id=z.logical_item_id
-                WHERE i.order_id=:id
-            """), {"id": oid}
-        ).mappings().all()
-    else:
-        product_rows = session.execute(
-            text("""
-                SELECT u.id AS use_id, i.product_id, i.product_name_snapshot AS title,
-                       i.created_at AS product_created_at, i.size_mm_snapshot AS size_mm
-                FROM public.order_item_qr_uses u
-                JOIN public.order_items i ON i.id=u.order_item_id
-                WHERE i.order_id=:id AND i.fulfillment_method_snapshot='pdf_label'
-            """), {"id": oid}
-        ).mappings().all()
+    product_rows = (
+        session.execute(
+            text("SELECT * FROM public.sr_print_occurrence_products(:id)"),
+            {"id": oid},
+        )
+        .mappings()
+        .all()
+    )
     by_use = {str(row["use_id"]): row for row in product_rows}
     if not rows or any(str(row["use_id"]) not in by_use for row in rows):
         raise PrintUnavailable("print_product_snapshot_unavailable")
@@ -226,7 +211,7 @@ def print_occurrence_products(session, oid, rows):
         enriched.append(dict(
             row,
             product_id=product_id,
-            product_title=product["title"],
+            product_title=product["product_title"],
             product_order=product_order[product_id],
         ))
     return sorted(

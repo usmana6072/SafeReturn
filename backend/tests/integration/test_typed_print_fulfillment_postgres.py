@@ -75,6 +75,54 @@ def test_shortage_never_hands_off_and_runtime_cannot_read_event_table(typed_case
             c.execute(text("SELECT * FROM public.typed_allocation_events"))
 
 
+def test_worker_reads_product_snapshots_without_table_select(typed_case):
+    with typed_case[0].connect() as c:
+        typed_case[0].upgrade(c, "0074_print_product_metadata")
+        c.commit()
+
+    order = make_order(typed_case, copies=3)
+    stock(typed_case)
+    assert settle(typed_case, order)["allocation"]["state"] == "allocated"
+
+    with typed_case[0].connect() as c:
+        worker(c)
+        assert (
+            c.execute(text("SELECT public.sr_typed_print_handoff()")).scalar_one() == 1
+        )
+        c.commit()
+
+    with typed_case[0].connect() as c:
+        worker(c)
+        job_id = c.execute(
+            text(
+                "SELECT id FROM public.durable_jobs WHERE order_id=:id AND job_kind='allocation.finalize'"
+            ),
+            {"id": order[0]},
+        ).scalar_one()
+        c.execute(
+            text("""UPDATE public.durable_jobs SET status='leased',lease_owner='synthetic.print',
+                lease_until=clock_timestamp()+interval '60 seconds',attempt_count=attempt_count+1
+                WHERE id=:id"""),
+            {"id": job_id},
+        )
+        products = (
+            c.execute(
+                text("SELECT * FROM public.sr_print_occurrence_products(:id)"),
+                {"id": order[0]},
+            )
+            .mappings()
+            .all()
+        )
+        assert len(products) == 1
+        assert products[0]["product_title"] == "Synthetic lost"
+        c.commit()
+
+    with typed_case[0].connect() as c:
+        worker(c)
+        with pytest.raises(DBAPIError):
+            c.execute(text("SELECT * FROM public.order_item_sizes"))
+
+
 def test_paid_size_occurrences_use_permanent_claims_not_pairs(typed_case):
     order = make_order(typed_case, kinds=("lost", "ice"), copies=7)
     stock(typed_case)

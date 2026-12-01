@@ -70,6 +70,21 @@ def test_vector_pdf_counts_quiet_zone_sizes_and_decoding(tmp_path):
     im.save(out / "task54-synthetic-labels.png")
 
 
+def test_product_headings_render_once_in_product_order(tmp_path):
+    m = manifest(tmp_path)
+    first_id, second_id = str(uuid4()), str(uuid4())
+    for index, occurrence in enumerate(m["occurrences"]):
+        occurrence["product_id"] = first_id if index < 1 else second_id
+        occurrence["product_title"] = "Product One" if index < 1 else "Product Two"
+
+    data, _ = render_pdf(m)
+    text = PdfReader(io.BytesIO(data)).pages[0].extract_text()
+
+    assert text.count("Product One") == 1
+    assert text.count("Product Two") == 1
+    assert text.index("Product One") < text.index("Product Two")
+
+
 def test_invalid_or_changed_assets_fail_closed(tmp_path):
     m = manifest(tmp_path)
     m["font"]["sha256"] = "0" * 64
