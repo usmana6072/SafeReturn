@@ -22,9 +22,9 @@ export function TemplateDesignFields({content,onChange,readOnly,purpose}:{conten
    const width=Number(next.width_mm),height=Number(next.height_mm),symbol=Number(next.symbol_mm),font=Number(next.font_pt),count=english.length+urdu.length;
    if([width,height,symbol,font].every(Number.isFinite)){
     next.qr_x_mm=((width-symbol)/2).toFixed(2);
-    const languageGap=english.length&&urdu.length ? .6 : 0,header=typeof next.header==='string'&&next.header.length>0;
+    const languageGap=english.length&&urdu.length ? .6 : 0,header=typeof next.header==='string'&&next.header.length>0,brandedBanner=next.header==='SafeReturn';
     const low=.3+(count ? .2 : 0)+count*font/2.8346456693+languageGap;
-    const headerClearance=next.preset==='qr-only-v4' ? 1+1.4*12/2.8346456693 : header ? .5+1.05*font/2.8346456693 : .5;
+    const headerClearance=brandedBanner ? 1+1.4*12/2.8346456693 : header ? .5+1.05*font/2.8346456693 : .5;
     const high=height-symbol-headerClearance;
     next.qr_y_mm=(count&&high>=low?Math.min(high,Math.max(low+.02,(low+high)/2)):(height-symbol)/2).toFixed(2);
    }

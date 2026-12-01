@@ -17,6 +17,8 @@ for(const extra of [{renderer:'external'},{header:'https://unsafe.test'},{asset_
 const minimumDesign={...content(),symbol_mm:'20.00',width_mm:'30.00',height_mm:'50.00',qr_x_mm:'5.00',qr_y_mm:'13.00',logo_mm:'3.00'};assert.equal(c.design(minimumDesign).height_mm,'50.00');checks++;
 const compactDesign={...content(),symbol_mm:'25.00',width_mm:'35.00',height_mm:'55.00',qr_x_mm:'5.00',qr_y_mm:'18.00',logo_mm:'3.75'};assert.equal(c.design(compactDesign).symbol_mm,'25.00');checks++;
 const compact50Design={...content(),symbol_mm:'25.00',width_mm:'35.00',height_mm:'50.00',qr_x_mm:'5.00',qr_y_mm:'13.00',logo_mm:'3.50'};assert.equal(c.design(compact50Design).qr_y_mm,'13.00');checks++;
+const brandedCompactDesign={...content(),preset:'qr-only-v3',symbol_mm:'15.00',width_mm:'25.00',height_mm:'30.00',qr_x_mm:'5.00',qr_y_mm:'6.18',logo_mm:'2.00',font_pt:'4.50',header:'SafeReturn',english_lines:['EMERGENCY CONTACT'],urdu_lines:['ہنگامی رابطہ']};assert.equal(c.design(brandedCompactDesign).header,'SafeReturn');checks++;
+assert.throws(()=>c.design({...brandedCompactDesign,qr_y_mm:'9.00'}));checks++;
 await status(send(base+'/'+tid+'/revisions','POST',{content:content(),version_note:'Initial draft',base_revision_id:null},1),201);
 await status(send(rp,'PATCH',{content:content(),version_note:'Saved design'},1),200);
 await status(send(rp+'/preview','POST',{expected_revision:1},2),422);
