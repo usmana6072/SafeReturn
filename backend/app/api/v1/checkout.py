@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import re
 from decimal import Decimal
 from typing import Literal
@@ -18,6 +19,7 @@ from app.api.v1.catalog import CatalogRoute, fail
 from app.core.profile_crypto import ProfileCryptoUnavailable, decrypt, encrypt
 
 router = APIRouter(tags=["checkout"], route_class=CatalogRoute)
+logger = logging.getLogger("safereturn.checkout")
 
 
 class Closed(BaseModel):
@@ -190,7 +192,20 @@ def record(context, request, operation, payload, work):
             return result
     except ProfileCryptoUnavailable:
         raise AccessError(503) from None
-    except IntegrityError:
+    except IntegrityError as error:
+        original = error.orig
+        diagnostics = getattr(original, "diag", None)
+        safe_metadata = {
+            "event": "checkout.integrity_conflict",
+            "request_id": getattr(request.state, "request_id", None),
+            "operation": operation,
+            "sqlstate": getattr(original, "sqlstate", None)
+            or getattr(original, "pgcode", None),
+            "constraint": getattr(diagnostics, "constraint_name", None),
+            "table": getattr(diagnostics, "table_name", None),
+            "column": getattr(diagnostics, "column_name", None),
+        }
+        logger.warning(json.dumps(safe_metadata, separators=(",", ":")))
         fail(409, "CHECKOUT_CONFLICT")
 
 
