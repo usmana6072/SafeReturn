@@ -4,7 +4,7 @@ from pathlib import Path
 
 from alembic import op
 
-revision = "0072_allow_repeated_variant_sizes"
+revision = "0072_repeat_variant_sizes"
 down_revision = "0071_deferred_template_guard"
 branch_labels = None
 depends_on = None
