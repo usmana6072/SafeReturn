@@ -295,6 +295,15 @@ def build_manifest(bundle, rows):
                 "copies": int(r["copies"]),
                 "template": matches[0],
                 "url": bundle["origin"] + "/q/" + r["public_token"],
+                **(
+                    {
+                        "product_id": str(r["product_id"]),
+                        "product_title": str(r["product_title"]),
+                    }
+                    if r.get("product_id") is not None
+                    and r.get("product_title") is not None
+                    else {}
+                ),
             }
         )
     return result
@@ -441,6 +450,27 @@ def checked_logo(data):
     return svg2rlg(io.BytesIO(data))
 
 
+def draw_product_heading(c, title, font_name, font):
+    """Draw a compact full-width sheet heading without changing sticker art."""
+    if not title or any(ord(char) not in font.face.charToGlyph for char in title):
+        raise PrintUnavailable("product_title_unrenderable")
+    max_width = 186 * mm
+    low, high = 5.0, 10.0
+    if pdfmetrics.stringWidth(title, font_name, low) > max_width:
+        raise PrintUnavailable("product_title_overflow")
+    for _ in range(20):
+        middle = (low + high) / 2
+        if pdfmetrics.stringWidth(title, font_name, middle) <= max_width:
+            low = middle
+        else:
+            high = middle
+    c.setFillColorRGB(0.03, 0.22, 0.23)
+    c.rect(10 * mm, 0, 190 * mm, 8 * mm, stroke=0, fill=1)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont(font_name, low)
+    c.drawString(12 * mm, 2.35 * mm, title)
+
+
 def render_pdf(manifest, *, asset_root=None):
     if manifest.get("renderer") != RENDERER:
         raise PrintUnavailable("unsupported_renderer")
@@ -467,7 +497,27 @@ def render_pdf(manifest, *, asset_root=None):
         forms = {}
         counts = {"lost": 0, "ice": 0}
         placements = []
+        last_product_id = None
         for occurrence in manifest["occurrences"]:
+            product_id = occurrence.get("product_id")
+            if product_id is not None and product_id != last_product_id:
+                if x != 10 or row_height:
+                    x = 10
+                    y -= row_height + 5
+                    row_height = 0
+                if y - 12 - occurrence["template"]["height_mm"] < 10:
+                    c.showPage()
+                    x = 10
+                    y = 287
+                    row_height = 0
+                c.saveState()
+                c.translate(0, (y - 8) * mm)
+                draw_product_heading(
+                    c, occurrence["product_title"], font_name, font
+                )
+                c.restoreState()
+                y -= 12
+                last_product_id = product_id
             t = occurrence["template"]
             width = t["width_mm"]
             height = t["height_mm"]
