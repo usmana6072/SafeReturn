@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { guardedBackendFetch } from '../../../../lib/api/quarantine';
+import { guardedBackendFetch, guardedFailedPrintJobRetryFetch } from '../../../../lib/api/quarantine';
 import { authConfig } from '../../../../lib/auth/config';
 import { verifiedSession } from '../../../../lib/auth/server';
 import { StaffAccessError, staffState } from '../../../../lib/auth/staff';
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     const orderJobs = parseOrder(await orderResponse.json(), true).items;
     if (orderJobs[0]?.id !== jobId || orderJobs[0]?.status !== 'failed') return fail(409);
 
-    const retryResponse = await guardedBackendFetch(
+    const retryResponse = await guardedFailedPrintJobRetryFetch(
       `${origin}/api/v1/admin/orders/${detail.order_id}/print-jobs`,
       {
         method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000),
