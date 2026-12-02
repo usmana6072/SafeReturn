@@ -67,16 +67,18 @@ class JobQARequest(Closed):
 
 
 def binding_matches(rows, manifest):
-    """Compare every frozen occurrence, including repeats of one item identity."""
-    return [
+    """Compare every frozen occurrence regardless of display order."""
+    row_bindings = [
         (str(r["use_id"]), str(r["qr_id"]), r["tag_type"], int(r["copies"]),
          Decimal(str(r["size_mm"])), r["public_token"])
         for r in rows
-    ] == [
+    ]
+    manifest_bindings = [
         (o["use_id"], o["qr_id"], o["template"]["tag_type"], o["copies"],
          Decimal(str(o["template"]["symbol_mm"])), o["url"].rsplit("/", 1)[1])
         for o in manifest["occurrences"]
     ]
+    return sorted(row_bindings) == sorted(manifest_bindings)
 
 
 def record(context, request, operation, payload, work):

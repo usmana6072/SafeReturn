@@ -74,6 +74,13 @@ def test_one_identity_repeats_across_sizes_and_distinct_items_stay_distinct(tmp_
     assert binding_matches(rows, manifest)
 
 
+def test_worker_binding_accepts_product_grouped_manifest_order(tmp_path):
+    rows, manifest = frozen(tmp_path)
+    manifest["occurrences"].reverse()
+
+    assert binding_matches(rows, manifest)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
