@@ -21,13 +21,13 @@ export type Intent = { intent_id: string; pair_id: string; lost_qr_id: string; i
 export const uuid = (value: string) => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 
 // Dependency injection permits provider-failure contract tests without real credentials.
-export function qrClient(origin: string, token?: string, transport: typeof fetch = fetch) {
+export function qrClient(origin: string, token?: string, transport: typeof fetch = fetch, timeoutMs = 8000) {
   const base = validateOrigin(origin);
   return async function request<T>(path: string, method = "GET", body?: unknown, version?: number, key?: string): Promise<T> {
     if (!/^\/(me\/|public\/qr\/)/.test(path) || path.includes("..") || path.includes("#")) throw new ApiError("configuration");
     assertBackendOperation(method,"/api/v1"+path);
     const response = await transport(`${base}/api/v1${path}`, { method, cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(8000), headers: { Accept: "application/json",
+      signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(version !== undefined ? { "If-Match": `"${version}"` } : {}),

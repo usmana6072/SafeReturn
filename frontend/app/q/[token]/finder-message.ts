@@ -11,20 +11,27 @@ export async function submitFinderMessage(
   const email = String(formData.get("finder_email") ?? "").trim();
   const phone = String(formData.get("finder_phone") ?? "").trim().replace(/[\s()-]/g, "");
   if (!email && !phone) return JSON.stringify({ status: "invalid_contact" });
-  const latitude = formData.get("latitude");
-  const longitude = formData.get("longitude");
+  const latitude = Number(String(formData.get("latitude") ?? "").trim());
+  const longitude = Number(String(formData.get("longitude") ?? "").trim());
+  const hasCoordinates = String(formData.get("latitude") ?? "").trim() !== ""
+    && String(formData.get("longitude") ?? "").trim() !== ""
+    && Number.isFinite(latitude) && Math.abs(latitude) <= 90
+    && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+  const rawAccuracy = String(formData.get("accuracy_m") ?? "").trim();
+  const accuracy = rawAccuracy ? Number(rawAccuracy) : null;
   const location =
-    formData.get("location_consent") === "on" && latitude && longitude
+    formData.get("location_consent") === "on" && hasCoordinates
       ? {
-          latitude: Number(latitude),
-          longitude: Number(longitude),
-          accuracy_m: formData.get("accuracy_m")
-            ? Number(formData.get("accuracy_m"))
+          latitude,
+          longitude,
+          accuracy_m: accuracy !== null && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100000
+            ? accuracy
             : null,
         }
       : null;
   try {
-    const receipt = await ownerApi()<{ status: string }>(`/public/qr/${token}/finder-messages`, "POST", {
+    // Persisting a message with encrypted coordinates does extra cryptographic and DB work.
+    const receipt = await ownerApi(undefined, 25000)<{ status: string }>(`/public/qr/${token}/finder-messages`, "POST", {
       finder_name: String(formData.get("finder_name") ?? "").trim() || null,
       finder_email: email || null,
       finder_phone: phone || null,

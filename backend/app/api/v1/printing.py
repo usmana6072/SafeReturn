@@ -532,7 +532,6 @@ def audit(context, action, target):
 
 @router.post("/admin/print-jobs/{job_id}/qa", operation_id="API-237")
 def record_job_qa(
-    require_staff(context, "operations")
     job_id: UUID, body: JobQARequest, context: Authenticated, request: Request
 ):
     return record_physical_qa(job_id, body, context, request)

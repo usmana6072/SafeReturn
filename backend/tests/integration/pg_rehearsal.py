@@ -42,6 +42,9 @@ def metadata(c, expected_revision=None):
         )
     ).all()
     expected_tables = (
+        113
+        if revision == "0074_print_product_metadata"
+        else
         44
         if revision == "0021_support_case_console"
         else 43

@@ -19,11 +19,13 @@ export function FinderMessageForm({
   ur,
   siteKey,
   binding,
+  locationSharingAvailable,
 }: {
   token: string;
   ur: boolean;
   siteKey: string;
   binding: string;
+  locationSharingAvailable: boolean;
 }) {
   const [raw, action, pending] = useActionState(
     async (previous: string, data: FormData) => {
@@ -71,23 +73,34 @@ export function FinderMessageForm({
       setLocationError(true);
       return;
     }
+    const unavailable = () => {
+      if (locationRequest.current !== attempt) return;
+      setLocationPending(false);
+      setLocationError(true);
+      setLocationConsent(false);
+      setLocation(null);
+    };
     setLocationPending(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (locationRequest.current !== attempt) return;
-        setLocationPending(false);
-        setLocationError(false);
-        setLocation(position.coords);
-      },
-      () => {
-        if (locationRequest.current !== attempt) return;
-        setLocationPending(false);
-        setLocationError(true);
-        setLocationConsent(false);
-        setLocation(null);
-      },
-      { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 },
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (locationRequest.current !== attempt) return;
+          const { latitude, longitude } = position.coords;
+          if (!Number.isFinite(latitude) || Math.abs(latitude) > 90
+            || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+            unavailable();
+            return;
+          }
+          setLocationPending(false);
+          setLocationError(false);
+          setLocation(position.coords);
+        },
+        unavailable,
+        { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 },
+      );
+    } catch {
+      unavailable();
+    }
   }
 
   if (state.status === "accepted") {
@@ -173,24 +186,26 @@ export function FinderMessageForm({
           placeholder={ur ? "پیغام" : "Message"}
         />
       </label>
-      <label>
-        <input
-          type="checkbox"
-          name="location_consent"
-          aria-describedby={locationHelpId}
-          checked={locationConsent}
-          disabled={pending}
-          onChange={(event) => requestLocation(event.target.checked)}
-        />
-        {ur
-          ? "ایک بار کا مقام بھی شیئر کریں (اختیاری)"
-          : "Share my one-time location (optional)"}
-      </label>
-      <p id={locationHelpId} className="form-help">
-        {ur
-          ? "چیز واپس کرنے میں مدد کے لیے مقام صرف ایک بار اس کے مالک سے شیئر ہوگا۔ مقام شیئر کیے بغیر بھی پیغام بھیج سکتے ہیں۔"
-          : "Your location is shared once with this item's owner to help return it. You can send a message without sharing location."}
-      </p>
+      {locationSharingAvailable && <>
+        <label>
+          <input
+            type="checkbox"
+            name="location_consent"
+            aria-describedby={locationHelpId}
+            checked={locationConsent}
+            disabled={pending}
+            onChange={(event) => requestLocation(event.target.checked)}
+          />
+          {ur
+            ? "ایک بار کا مقام بھی شیئر کریں (اختیاری)"
+            : "Share my one-time location (optional)"}
+        </label>
+        <p id={locationHelpId} className="form-help">
+          {ur
+            ? "چیز واپس کرنے میں مدد کے لیے مقام صرف ایک بار اس کے مالک سے شیئر ہوگا۔ مقام شیئر کیے بغیر بھی پیغام بھیج سکتے ہیں۔"
+            : "Your location is shared once with this item's owner to help return it. You can send a message without sharing location."}
+        </p>
+      </>}
       <input type="hidden" name="latitude" value={location?.latitude ?? ""} />
       <input type="hidden" name="longitude" value={location?.longitude ?? ""} />
       <input type="hidden" name="accuracy_m" value={location?.accuracy ?? ""} />
@@ -207,6 +222,13 @@ export function FinderMessageForm({
             : "Location is unavailable; you can submit without it."}
         </p>
       )}
+      {locationPending && (
+        <p role="status" className="form-help">
+          {ur
+            ? "مقام حاصل کیا جا رہا ہے؛ آپ ابھی پیغام بھیج سکتے ہیں۔ اگر مقام وقت پر دستیاب نہ ہوا تو پیغام مقام کے بغیر بھیج دیا جائے گا۔"
+            : "Getting your location; you can send the message now. If it is not ready, the message will be sent without it."}
+        </p>
+      )}
       {state.status === "unavailable" && (
         <p role="alert" className="form-notice">
           {ur
@@ -219,19 +241,15 @@ export function FinderMessageForm({
         type="submit"
         className="button finder-send"
         aria-live="polite"
-        disabled={pending || locationPending || !proof}
+        disabled={pending || !proof}
       >
         {pending
           ? ur
             ? "بھیجا جا رہا ہے…"
             : "Sending…"
-          : locationPending
-            ? ur
-              ? "مقام حاصل کیا جا رہا ہے…"
-              : "Getting location…"
-            : ur
-              ? "محفوظ پیغام بھیجیں"
-              : "Send secure message"}
+          : ur
+            ? "محفوظ پیغام بھیجیں"
+            : "Send secure message"}
       </button>
       <input type="hidden" name="cf-turnstile-response" value={proof} />
       {siteKey && <ContactChallenge key={attempt} siteKey={siteKey} action="finder_message" binding={binding} ur={ur} onToken={setProof} />}

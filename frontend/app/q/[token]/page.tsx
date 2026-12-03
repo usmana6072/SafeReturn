@@ -170,7 +170,7 @@ export default async function Page({
             <p>{t.lostEmpty}</p>
           )}
           {profile.features?.finder_form_enabled && (
-            <FinderMessageForm token={token} ur={ur} siteKey={siteKey} binding={binding("finder_message")} />
+            <FinderMessageForm token={token} ur={ur} siteKey={siteKey} binding={binding("finder_message")} locationSharingAvailable={profile.features.location_sharing_available} />
           )}
           {profile.features?.whatsapp_contact_enabled && (
             <WhatsAppAction token={token} ur={ur} siteKey={siteKey} binding={binding("whatsapp")} />

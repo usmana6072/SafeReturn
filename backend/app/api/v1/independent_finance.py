@@ -34,7 +34,6 @@ def reconciliation(order_id: UUID, request: Request, context: Authenticated):
 
 @router.post("/admin/payment-attempts/{attempt_id}/reviews")
 def review(
-    require_staff(context, "operations")
     attempt_id: UUID, body: ReviewRequest, request: Request, context: Authenticated
 ):
     admission(context)
@@ -43,7 +42,6 @@ def review(
 
 @router.post("/admin/orders/{order_id}/qr-allocation/retry")
 def retry(
-    require_staff(context, "operations")
     order_id: UUID, body: AllocationRetry, request: Request, context: Authenticated
 ):
     admission(context)
