@@ -110,7 +110,11 @@ def counts(sample):
 def test_atomic_encrypted_message_location_and_retry(contact_sample):
     key = uuid.uuid4().hex
     changes = {
-        "location": {"latitude": 0.0, "longitude": 0.0},
+        "location": {
+            "latitude": 31.5204,
+            "longitude": 74.3587,
+            "accuracy_m": 18.0,
+        },
         "location_consent": True,
     }
     response = submit(contact_sample, key=key, changes=changes)

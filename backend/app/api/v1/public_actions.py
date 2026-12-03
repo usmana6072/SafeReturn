@@ -225,7 +225,7 @@ def submit_finder_message(
                     SELECT public.sr_public_submit_finder_message(
                         :token,:name,:email,:phone,:contact_version,:preferred,
                         :message,:message_version,:consent,:consent_at,
-                        :latitude,:longitude,:accuracy,:source,
+                        :latitude,:longitude,CAST(:accuracy AS numeric),:source,
                         :location_consent_at,:location_consent_version,:location_key_version,
                         :idempotency_key,:request_hash
                     )

@@ -8,6 +8,6 @@ export async function ownerSession() {
   if (!session) redirect("/login");
   return session;
 }
-export function ownerApi(token?: string) {
-  return qrClient(process.env.SAFERETURN_API_ORIGIN ?? "", token);
+export function ownerApi(token?: string, timeoutMs?: number) {
+  return qrClient(process.env.SAFERETURN_API_ORIGIN ?? "", token, fetch, timeoutMs);
 }

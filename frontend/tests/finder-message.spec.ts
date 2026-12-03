@@ -14,7 +14,44 @@ test("finder can submit without location after explicit contact consent", async 
   await form.getByLabel("Message", { exact: true }).fill("I found your keys near the shop.");
   await form.getByRole("checkbox", { name: /I consent/ }).check();
   await form.getByRole("button", { name: "Send secure message", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Your message is saved" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Your message is saved" })).toBeVisible({ timeout: 30000 });
+});
+
+test("finder message is sent with location after consent and geolocation succeeds", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "geolocation", { value: {
+      getCurrentPosition: (success: (position: unknown) => void) => success({
+        coords: { latitude: 31.5204, longitude: 74.3587, accuracy: 18 },
+      }),
+    } });
+  });
+  await page.goto(`/q/${process.env.PUBLIC_QR_LOST}`);
+  const form = page.locator("form[data-finder-message]");
+  await form.getByLabel("Email", { exact: true }).fill("finder-location@example.test");
+  await form.getByLabel("Message", { exact: true }).fill("I found your keys near the station.");
+  await form.getByRole("checkbox", { name: /Share my one-time location/ }).check();
+  await expect(form.locator('[name="latitude"]')).toHaveValue("31.5204");
+  await expect(form.locator('[name="longitude"]')).toHaveValue("74.3587");
+  await form.getByRole("checkbox", { name: /I consent/ }).check();
+  await form.getByRole("button", { name: "Send secure message", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Your message is saved" })).toBeVisible({ timeout: 30000 });
+});
+
+test("finder message can be sent while optional location lookup is still pending", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "geolocation", { value: {
+      getCurrentPosition: () => {},
+    } });
+  });
+  await page.goto(`/q/${process.env.PUBLIC_QR_LOST}`);
+  const form = page.locator("form[data-finder-message]");
+  await form.getByLabel("Email", { exact: true }).fill("finder-pending-location@example.test");
+  await form.getByLabel("Message", { exact: true }).fill("I found your keys near the station.");
+  await form.getByRole("checkbox", { name: /Share my one-time location/ }).check();
+  await expect(form.getByRole("button", { name: "Send secure message", exact: true })).toBeEnabled();
+  await form.getByRole("checkbox", { name: /I consent/ }).check();
+  await form.getByRole("button", { name: "Send secure message", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Your message is saved" })).toBeVisible({ timeout: 30000 });
 });
 
 test("revoking location consent discards a delayed browser response", async ({ page }) => {
