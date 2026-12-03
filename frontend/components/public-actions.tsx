@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { openWhatsApp, revealContact } from "../app/q/[token]/public-actions";
 import { ContactChallenge } from "./contact-challenge";
+import { CustomerIcon } from "./customer-icon";
 
 type State={status:"idle"|"revealed"|"ready"|"unavailable"|"limited";phone?:string;tel_uri?:string;url?:string};
 function parse(raw:string):State {try{return JSON.parse(raw) as State;}catch{return {status:"unavailable"};}}
@@ -18,10 +19,10 @@ function ContactAction({token,contactId,ur,siteKey,binding}:{token:string;contac
     {state.status==="revealed"?<p role="status"><a className="button" href={state.tel_uri}>{ur?"ابھی کال کریں":"Call now"}</a> <bdi dir="ltr">{state.phone}</bdi></p>
     :state.status==="ready"?<p role="status"><a className="button" href={state.url} target="_blank" rel="noopener noreferrer">{ur?"واٹس ایپ میں جاری رکھیں":"Continue in WhatsApp"}</a></p>
     :<>
-      {!requested?<button className="button secondary" type="button" onClick={()=>setRequested(true)}>{label}</button>
+      {!requested?<button className={`button secondary${contactId?" public-ice-reveal-button":""}`} type="button" onClick={()=>setRequested(true)}>{contactId&&<CustomerIcon name="phone"/>}{label}</button>
       :!siteKey?<p role="alert">{ur?"تصدیق فی الحال دستیاب نہیں۔":"Contact verification is currently unavailable."}</p>
       :<><ContactChallenge key={raw} siteKey={siteKey} action={contactId?"ice_reveal":"whatsapp"} binding={binding} ur={ur} onToken={setProof}/>
-        <button className="button secondary" disabled={!proof || pending}>{pending?(ur?"تصدیق ہو رہی ہے…":"Checking…"):(ur?"تصدیق کر کے جاری رکھیں":"Verify and continue")}</button></>}
+        <button className={`button secondary${contactId?" public-ice-reveal-button":""}`} disabled={!proof || pending}>{contactId&&<CustomerIcon name="phone"/>}{pending?(ur?"تصدیق ہو رہی ہے…":"Checking…"):(ur?"تصدیق کر کے جاری رکھیں":"Verify and continue")}</button></>}
       {state.status==="limited" && <p role="alert">{ur?"تصدیق ناکام یا درخواستیں بہت زیادہ ہیں۔ بعد میں کوشش کریں۔":"Verification failed or too many requests. Please try again later."}</p>}
       {state.status==="unavailable" && <p role="alert">{ur?"یہ رابطہ فی الحال دستیاب نہیں۔":"This contact is currently unavailable."}</p>}
     </>}

@@ -10,6 +10,7 @@ import {
   WhatsAppAction,
 } from "../../../components/public-actions";
 import { FinderMessageForm } from "../../../components/finder-message";
+import { CustomerIcon } from "../../../components/customer-icon";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "SafeReturn QR scan",
@@ -101,11 +102,13 @@ export default async function Page({
       /* Render the non-disclosing unavailable state. */
     }
   }
+  const isIce = profile?.tag_type === "ice";
   return (
-    <main id="main-content" tabIndex={-1} className="container public-scan">
-      <div className="public-qr-header">
-        <Link className="text-link" href="/">
-          {t.home}
+    <main id="main-content" tabIndex={-1} className={`container public-scan${isIce ? " public-scan--ice" : ""}`}>
+      <div className={`public-qr-header${isIce ? " public-qr-header--ice" : ""}`}>
+        <Link className={isIce ? "public-ice-back" : "text-link"} href="/">
+          {isIce && <CustomerIcon name="arrow" />}
+          {isIce ? ur ? "واپس" : "Back" : t.home}
         </Link>
         <form action={changeScanLanguage}>
           <input type="hidden" name="token" value={token} />
@@ -175,29 +178,26 @@ export default async function Page({
         </>
       ) : (
         <>
-          <h1>{t.ice}</h1>
+          <h1 className="public-scan-title"><span className="public-ice-title-icon"><CustomerIcon name="medical" /></span>{ur ? t.ice : "Emergency Information"}</h1>
           {profile.ice && (profile.ice.display_name || profile.ice.blood_group || profile.ice.contacts.length > 0) ? (
-            <section className="public-qr-card" aria-labelledby="qr-ice">
-              <h2 id="qr-ice">
-                {profile.ice.display_name ??
-                  (ur ? "ہنگامی پروفائل" : "Emergency profile")}
-              </h2>
+            <section className="public-qr-card public-ice-card" aria-labelledby="qr-ice">
+              <header className="public-ice-card-head">
+                <span className="public-ice-badge"><CustomerIcon name="medical" />ICE · {ur ? "ہنگامی شناخت" : "EMERGENCY ID"}</span>
+                <div className="public-ice-owner">
+                  <span className="public-ice-avatar"><CustomerIcon name="account" /></span>
+                  <h2 id="qr-ice">{profile.ice.display_name ?? (ur ? "ہنگامی پروفائل" : "Emergency profile")}</h2>
+                </div>
+              </header>
               {profile.ice.blood_group && (
-                <p>
-                  <strong>{ur ? "بلڈ گروپ:" : "Blood group:"}</strong>{" "}
-                  <bdi>{profile.ice.blood_group}</bdi>
-                </p>
+                <p className="public-ice-blood"><span>{ur ? "بلڈ گروپ" : "Blood group"}</span><strong><bdi>{profile.ice.blood_group}</bdi></strong></p>
               )}
               {profile.ice.contacts.length > 0 && (
-                <div>
-                  <h3>{ur ? "رابطے" : "Contacts"}</h3>
-                  <ul>
+                <section className="public-ice-contacts" aria-labelledby="qr-ice-contacts">
+                  <h3 id="qr-ice-contacts"><CustomerIcon name="contacts" />{ur ? "ہنگامی رابطے" : "Emergency Contacts"}</h3>
+                  <ul className="public-ice-contact-list">
                     {profile.ice.contacts.map((contact) => (
                       <li key={contact.contact_id}>
-                        {contact.relationship_label}
-                        {contact.display_name
-                          ? ` — ${contact.display_name}`
-                          : ""}{" "}
+                        <div className="public-ice-contact-person"><span>{contact.relationship_label}</span>{contact.display_name && <strong>— {contact.display_name}</strong>}</div>
                         {contact.reveal_available && (
                           <ContactReveal
                             token={token}
@@ -210,24 +210,26 @@ export default async function Page({
                       </li>
                     ))}
                   </ul>
-                </div>
+                </section>
               )}
-              <p>{ur ? "یہ معلومات مالک کی فراہم کردہ ہیں؛ ان کی طبی تصدیق نہیں کی گئی۔" : profile.ice.owner_information_disclaimer}</p>
+              <p className="public-ice-disclaimer"><CustomerIcon name="info" /><span>{ur ? "یہ معلومات مالک کی فراہم کردہ ہیں؛ ان کی طبی تصدیق نہیں کی گئی۔" : profile.ice.owner_information_disclaimer || "Owner-provided information is not medically verified."}</span></p>
             </section>
           ) : (
             <p>{t.iceEmpty}</p>
           )}
-          <p>{t.noPhone}</p>
         </>
       )}
-          <aside className="public-critical" aria-label="English / اردو">
-        <p lang="en" dir="ltr">{profile?.tag_type === "ice"
-          ? "Emergency information is provided by the owner and is not medically verified. Contact numbers require a deliberate reveal."
-          : "Found this item? Share only the information you choose. A scan does not give ownership of this tag."}</p>
-        <p lang="ur" dir="rtl">{profile?.tag_type === "ice"
-          ? "ہنگامی معلومات مالک نے فراہم کی ہیں اور ان کی طبی تصدیق نہیں کی گئی۔ رابطہ نمبر دیکھنے کے لیے خود بٹن دبائیں۔"
-          : "کیا آپ کو یہ چیز ملی ہے؟ صرف اپنی منتخب کردہ معلومات شیئر کریں۔ اسکین کرنے سے اس ٹیگ کی ملکیت نہیں ملتی۔"}</p>
-      </aside>
+      {isIce ? (
+        <aside className="public-critical public-critical--ice" aria-label={ur ? "ہنگامی معلومات کی وضاحت" : "Emergency information notes"}>
+          <div lang="en" dir="ltr"><p>{statusCopy.en.noPhone}</p><p>Emergency information is provided by the owner and is not medically verified. Contact numbers require a deliberate reveal.</p></div>
+          <div lang="ur" dir="rtl"><p>{statusCopy.ur.noPhone}</p><p>ہنگامی معلومات مالک نے فراہم کی ہیں اور ان کی طبی تصدیق نہیں کی گئی۔ رابطہ نمبر دیکھنے کے لیے خود بٹن دبائیں۔</p></div>
+        </aside>
+      ) : (
+        <aside className="public-critical" aria-label="English / اردو">
+          <p lang="en" dir="ltr">Found this item? Share only the information you choose. A scan does not give ownership of this tag.</p>
+          <p lang="ur" dir="rtl">کیا آپ کو یہ چیز ملی ہے؟ صرف اپنی منتخب کردہ معلومات شیئر کریں۔ اسکین کرنے سے اس ٹیگ کی ملکیت نہیں ملتی۔</p>
+        </aside>
+      )}
     </main>
   );
 }
