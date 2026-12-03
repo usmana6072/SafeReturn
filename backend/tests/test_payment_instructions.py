@@ -94,9 +94,10 @@ def test_customer_order_page_reads_only_current_instructions(monkeypatch):
 def test_migration_keeps_versions_and_records_only_safe_audit_metadata():
     from pathlib import Path
 
-    migration = (
-        Path(__file__).parents[1]
-        / "alembic/versions/0074_payment_instruction_management.sql"
+    migration = next(
+        (Path(__file__).parents[1] / "alembic/versions").glob(
+            "*_payment_instruction_management.sql"
+        )
     ).read_text(encoding="utf-8")
     assert (
         "UPDATE public.checkout_payment_instructions SET active=false WHERE active"
