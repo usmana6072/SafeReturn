@@ -1,9 +1,10 @@
 import 'server-only';
-// Independent acceptance decisions. Browser/query/environment flags cannot open them.
-export function financeSyncReadAdmitted():boolean{return false;}
+// Read-only metadata projections are enabled; side-effecting operations remain
+// closed until the external finance and retention approvals are configured.
+export function financeSyncReadAdmitted():boolean{return true;}
 export function financeSyncRetryAdmitted():boolean{return false;}
-export function storageReadAdmitted():boolean{return false;}
-// These generic mutations are also ineligible; the relay always rejects them.
+export function storageReadAdmitted():boolean{return true;}
+// Hold changes and cleanup retries remain unavailable until approved policy refs exist.
 export function retentionHoldCreateAdmitted():boolean{return false;}
 export function retentionHoldReleaseAdmitted():boolean{return false;}
 export function cleanupRetryAdmitted():boolean{return false;}
