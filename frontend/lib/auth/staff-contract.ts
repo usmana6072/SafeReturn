@@ -1,5 +1,5 @@
 export const staffRoles = ["owner", "support", "operations", "finance", "security_admin", "superadmin", "template_qa"] as const;
-export const capabilities = ["orders.read", "inventory.manage", "users.manage", "catalog.manage", "payments.review", "fulfillment.manage", "printing.manage", "notifications.manage", "support.manage", "privacy.exports", "finance.mirror", "storage.metadata", "storage.holds", "audit.search", "template_qa.review"] as const;
+export const capabilities = ["orders.read", "inventory.manage", "users.manage", "catalog.manage", "payments.review", "payments.instructions.manage", "fulfillment.manage", "printing.manage", "notifications.manage", "support.manage", "privacy.exports", "finance.mirror", "storage.metadata", "storage.holds", "audit.search", "template_qa.review"] as const;
 export type Capability = typeof capabilities[number];
 export type StaffSecurityState = { roles: string[]; assignedRoles?: string[]; mfa_verified: boolean; capabilities: Capability[] };
 export function parseStaffSecurity(value: unknown): StaffSecurityState {
@@ -29,6 +29,7 @@ export const adminModules: { path: string; capability: Capability; en: string; u
   { path: "/admin/privacy/exports", capability: "privacy.exports", en: "Reviewed exports", ur: "منظور شدہ برآمدات", description: "Review limited exports for specifically authorized privacy cases.", descriptionUr: "مخصوص مجاز رازداری معاملات کی محدود برآمدات کا جائزہ لیں۔" },
   { path: "/admin/products", capability: "catalog.manage", en: "Products", ur: "مصنوعات", description: "Manage the product catalog and publication.", descriptionUr: "مصنوعات اور ان کی اشاعت کا انتظام کریں۔" },
   { path: "/admin/payments", capability: "payments.review", en: "Payments", ur: "ادائیگیاں", description: "Review payment evidence and independently verified settlement.", descriptionUr: "ادائیگی کے ثبوت اور تصدیق شدہ وصولی کا جائزہ لیں۔" },
+  { path: "/admin/payment-instructions", capability: "payments.instructions.manage", en: "Payment Instructions", ur: "ادائیگی کی ہدایات", description: "Update active bank and Raast checkout details.", descriptionUr: "چیک آؤٹ کے فعال بینک اور راست معلومات تبدیل کریں۔" },
   { path: "/admin/ready-to-ship", capability: "fulfillment.manage", en: "Ready to ship", ur: "ترسیل کے لیے تیار", description: "Open the packing and dispatch queue.", descriptionUr: "پیکنگ اور روانگی کی فہرست کھولیں۔" },
   { path: "/admin/support", capability: "support.manage", en: "Support cases", ur: "معاونت کے معاملات", description: "Claim and review assigned support cases.", descriptionUr: "اپنے سپرد معاونت کے معاملات کا جائزہ لیں۔" },
   { path: "/admin/notifications", capability: "notifications.manage", en: "Notifications", ur: "اطلاعات", description: "Inspect delivery metadata and reviewed single-event retries.", descriptionUr: "ترسیل کی معلومات اور واحد اطلاع کی دوبارہ کوشش کا جائزہ لیں۔" },

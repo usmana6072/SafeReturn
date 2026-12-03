@@ -120,6 +120,17 @@ export const ALL_ADMIN_MODULES: AdminNavigationItem[] = [
     descriptionUr: "بینک ٹرانسفر اور راست ثبوتوں کا جائزہ لیں۔",
   },
   {
+    id: "payment_instructions",
+    path: "/admin/payment-instructions",
+    labelEn: "Payment Instructions",
+    labelUr: "ادائیگی کی ہدایات",
+    section: "commerce",
+    icon: "credit-card",
+    capability: "payments.instructions.manage",
+    descriptionEn: "Update the bank and Raast details shown at checkout.",
+    descriptionUr: "چیک آؤٹ پر دکھائی جانے والی بینک اور راست معلومات تبدیل کریں۔",
+  },
+  {
     id: "print_jobs",
     path: "/admin/print-jobs",
     labelEn: "Print job metadata",
