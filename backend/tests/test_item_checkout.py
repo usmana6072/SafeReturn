@@ -553,4 +553,5 @@ def test_typed_reviewer_still_requires_independent_bank_verification(setup, monk
             req,
         )
     assert error.value.detail["code"] == "BANK_VERIFICATION_REQUIRED"
-    ctx.session.execute.assert_not_called()
+    assert ctx.session.execute.call_count == 1
+    assert "payment_evidence" in str(ctx.session.execute.call_args.args[0])

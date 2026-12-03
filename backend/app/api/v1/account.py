@@ -42,6 +42,9 @@ STAFF_CAPABILITIES = {
     "privacy.exports": frozenset({"security_admin"}),
     "catalog.manage": frozenset({"operations", "security_admin", "superadmin"}),
     "payments.review": frozenset({"finance"}),
+    "payments.instructions.manage": frozenset(
+        {"finance", "security_admin", "superadmin"}
+    ),
     "fulfillment.manage": frozenset({"operations"}),
     "support.manage": frozenset({"support"}),
     "notifications.manage": frozenset({"operations", "security_admin"}),

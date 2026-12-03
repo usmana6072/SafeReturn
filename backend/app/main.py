@@ -27,6 +27,7 @@ from app.api.v1.messages import router as messages_router
 from app.api.v1.notification_operations import router as notification_operations_router
 from app.api.v1.order_metadata import install as install_order_metadata
 from app.api.v1.owner_qr import router as owner_qr_router
+from app.api.v1.payment_instructions import router as payment_instructions_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.print_queries import install as install_print_queries
 from app.api.v1.print_templates import install as install_print_templates
@@ -102,6 +103,7 @@ def create_app(
     application.include_router(standalone_owner_router, prefix="/api/v1")
     application.include_router(public_qr_router, prefix="/api/v1")
     application.include_router(payments_router, prefix="/api/v1")
+    application.include_router(payment_instructions_router, prefix="/api/v1")
     install_qr_lifecycle(application)
     install_print_queries(application)
     application.include_router(printing_router, prefix="/api/v1")

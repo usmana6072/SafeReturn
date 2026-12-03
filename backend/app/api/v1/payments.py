@@ -35,7 +35,9 @@ router = APIRouter(tags=["payments"], route_class=CatalogRoute)
 def payment_instructions(order_id: UUID, context: Authenticated):
     require_verified_account(context)
     require_order_owner(context, order_id)
-    value = context.session.execute(text("SELECT to_jsonb(o)->'payment_instructions_snapshot' FROM public.orders o WHERE id=:id"), {"id": order_id}).scalar_one_or_none()
+    # Payment instructions are shown live on the order page. The immutable order
+    # snapshot remains stored for audit and is never overwritten on publication.
+    value = context.session.execute(text("SELECT public.sr_checkout_payment_instructions()" )).scalar_one_or_none()
     if value is None:
         fail(503, "PAYMENT_INSTRUCTIONS_UNAVAILABLE")
     return value
