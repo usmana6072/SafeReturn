@@ -6,6 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "preview:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
     "test:catalog-admin": "playwright test --config playwright.catalog.config.ts",
@@ -19,23 +22,25 @@
     "test:integration:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-local-integration.ps1"
   },
   "dependencies": {
-    "@next/swc-linux-x64-gnu": "^16.4.0",
-    "@next/swc-wasm-nodejs": "^16.4.0",
+    "@next/swc-linux-x64-gnu": "16.4.5",
+    "@next/swc-wasm-nodejs": "16.4.5",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
     "lightningcss": "^1.33.0",
-    "next": "^16.0.0",
+    "next": "16.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.20.19",
     "@playwright/test": "^1.55.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "wrangler": "4.171.0"
   }
 }
