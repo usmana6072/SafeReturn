@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getLanguage } from "../lib/i18n";
-import { NavigationTransition } from "../components/navigation-transition";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,5 +24,5 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const language = await getLanguage();
-  return <html lang={language} dir={language === "ur" ? "rtl" : "ltr"}><body><NavigationTransition>{children}</NavigationTransition></body></html>;
+  return <html lang={language} dir={language === "ur" ? "rtl" : "ltr"}><body>{children}</body></html>;
 }

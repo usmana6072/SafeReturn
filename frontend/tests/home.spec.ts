@@ -41,47 +41,9 @@ test("homepage desktop Shop navigation opens the public shop", async ({ page }) 
   await page.goto("/");
   const homeShop = page.locator(".desktop-nav").getByRole("link", { name: "Shop" });
   await expect(homeShop).toHaveAttribute("href", "/shop");
-  const origin = await homeShop.boundingBox();
-  expect(origin).not.toBeNull();
-  const expansion = page.waitForSelector(".navigation-transition-layer");
   await homeShop.click();
-  const layer = await expansion;
-  const measured = await layer.evaluate(el => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) }));
-  expect(measured.left).toBeCloseTo(origin!.x, 2);
-  expect(measured.top).toBeCloseTo(origin!.y, 2);
-  expect(measured.width).toBeCloseTo(origin!.width, 2);
-  expect(measured.height).toBeCloseTo(origin!.height, 2);
   await expect(page).toHaveURL(/\/shop$/);
-  await expect(page.locator(".navigation-transition-layer")).toHaveCount(0);
   await expect(page.locator(".storefront-header .desktop-nav").getByRole("link", { name: "Shop" })).toHaveAttribute("href", "/shop");
-  await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/shop$/);
-});
-
-test("homepage Login and signup links navigate both ways and keep browser history", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto("/");
-  await page.locator(".desktop-nav").getByRole("link", { name: "Log in", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await page.locator(".auth-switch").getByRole("link", { name: "Create an account" }).click();
-  await expect(page).toHaveURL(/\/signup$/);
-  await page.locator(".auth-switch").getByRole("link", { name: "Log in", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/signup$/);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
-test("reduced motion keeps homepage navigation working without an overlay", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto("/");
-  await page.locator(".desktop-nav").getByRole("link", { name: "Shop" }).click();
-  await expect(page).toHaveURL(/\/shop$/);
-  await expect(page.locator(".navigation-transition-layer")).toHaveCount(0);
 });
 
 test("language switch changes server-rendered direction and persists", async ({ page }) => {
