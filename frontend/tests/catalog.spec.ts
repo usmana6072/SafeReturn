@@ -8,7 +8,9 @@ test("featured data, exact money, details and no draft leakage",async({page})=>{
  await page.goto("/"); const cards=page.locator(".featured-scroll .catalog-card");await expect(cards).toHaveCount(2);
  await expect(cards.first()).toContainText("Synthetic card 1");await expect(cards.first()).toContainText("PKR 150.25");
  await expect(page.locator("body")).not.toContainText("Synthetic card 3");
- await cards.first().getByRole("link",{name:"View details"}).click();await expect(page).toHaveURL(/shop\/PROJECTION-1/);await expect(page.getByRole("heading",{level:1})).toHaveText("Synthetic card 1");
+ const details=cards.first().getByRole("link",{name:"View details"}),origin=await details.boundingBox();expect(origin).not.toBeNull();const expansion=page.waitForSelector(".navigation-transition-layer");
+ await details.click();const layer=await expansion;const measured=await layer.evaluate(el=>({left:parseFloat(el.style.left),top:parseFloat(el.style.top),width:parseFloat(el.style.width),height:parseFloat(el.style.height)}));expect(measured.left).toBeCloseTo(origin!.x,2);expect(measured.top).toBeCloseTo(origin!.y,2);expect(measured.width).toBeCloseTo(origin!.width,2);expect(measured.height).toBeCloseTo(origin!.height,2);
+ await expect(page).toHaveURL(/shop\/PROJECTION-1/);await expect(page.locator(".navigation-transition-layer")).toHaveCount(0);await expect(page.getByRole("heading",{level:1})).toHaveText("Synthetic card 1");
 });
 test("shop search and category URLs",async({page})=>{
  await page.goto("/shop?q=absent-catalog-item");await expect(page.locator(".shop-card")).toHaveCount(0);

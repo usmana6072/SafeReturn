@@ -228,3 +228,29 @@ html[dir=rtl] .home-page .home-button>svg:last-child,html[dir=rtl] .home-text-li
 .home-page .catalog-controls button:disabled{box-shadow:none;transform:none}
 @media(prefers-reduced-motion:reduce){.home-page :is(.home-button,.home-auth-link,.home-signup-link,.catalog-controls button,.home-product-actions .button,.home-product,.home-product-image img,.home-faq-list details,.home-faq-list summary>span,.desktop-nav a::after){transition:none!important}.home-page .home-product:hover{transform:none}}
 
+/* Illustrated How It Works cards */
+.home-how{padding-block:76px}
+.home-how-heading{max-width:48rem;margin:0 auto 2.25rem;text-align:center}
+.home-how-heading .home-eyebrow{justify-content:center;margin:0 0 .65rem}
+.home-how-heading h2{margin:0 0 .65rem;font-size:clamp(2rem,3.6vw,2.8rem)}
+.home-how-heading>p:last-child{max-width:38rem;margin:0 auto;color:var(--home-muted);font-size:.96rem;line-height:1.8}
+.home-how .home-steps{position:relative;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin:0;padding:0;list-style:none}
+.home-how .home-steps::before{content:"";position:absolute;z-index:1;inset-inline:8.5%;top:241px;height:1px;background:#dfcfc3}
+.home-how .home-step-card{position:relative;display:block;z-index:auto;min-width:0;min-height:390px;padding:14px;border:1px solid #e7dcd2;border-radius:20px;background:#fffdfb;box-shadow:0 5px 18px rgba(53,37,37,.045);transition:transform .32s cubic-bezier(.2,.7,.2,1),box-shadow .32s,border-color .32s}
+.home-how .home-step-card-content{position:relative;z-index:2;display:flex;min-height:100%;flex-direction:column;align-items:center;text-align:center}
+.home-how .home-step-art{display:grid;place-items:center;width:100%;height:196px;flex:none;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 42%,#fffdfb 0,#f8f0e9 100%)}
+.home-how .home-step-art img{display:block;width:auto;height:180px;max-width:100%;object-fit:contain;object-position:center;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.home-how .home-step-number{position:relative;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;margin:.75rem 0 .55rem;border:1px solid #e7dcd2;border-radius:50%;background:#f3e7db;color:#5e3529;font-size:.75rem;font-weight:700;transition:transform .3s,background-color .3s,border-color .3s}
+.home-how .home-page .home-steps h3,.home-page .home-how .home-step-card h3{margin:0 0 .45rem;font-size:.94rem;font-weight:700;line-height:1.45;letter-spacing:normal;text-align:center}
+.home-page .home-how .home-step-card p{max-width:24ch;margin:0;color:var(--home-muted);font-size:.8rem;line-height:1.7;text-align:center;overflow-wrap:normal;word-break:normal}
+.home-how .home-steps[data-reveal-ready="true"]:not([data-revealed="true"]) .home-step-card-content{opacity:0;transform:translateY(18px)}
+.home-how .home-steps[data-revealed="true"] .home-step-card-content{animation:home-step-reveal .52s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--home-step-order)*45ms)}
+.home-how .home-step-card:hover{z-index:3;transform:translateY(-5px);border-color:#d8bdad;box-shadow:0 14px 28px rgba(53,37,37,.1)}
+.home-how .home-step-card:hover .home-step-art img{transform:scale(1.035)}
+.home-how .home-step-card:hover .home-step-number{transform:scale(1.08);border-color:#d8bdad;background:#ead8ca}
+@keyframes home-step-reveal{to{opacity:1;transform:translateY(0)}}
+@media(max-width:1050px){.home-how .home-steps{grid-template-columns:repeat(6,minmax(0,1fr));gap:1.25rem}.home-how .home-step-card{grid-column:span 2}.home-how .home-step-card:nth-child(4){grid-column:2/span 2}.home-how .home-step-card:nth-child(5){grid-column:4/span 2}.home-how .home-steps::before{display:none}}
+@media(max-width:799px){.home-how{padding-block:52px}.home-how-heading{margin-bottom:1.75rem}.home-how .home-steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.home-how .home-step-card,.home-how .home-step-card:nth-child(4),.home-how .home-step-card:nth-child(5){grid-column:auto;min-height:370px;padding:12px}.home-how .home-step-art{height:196px}.home-how .home-step-art img{height:180px}}
+@media(max-width:499px){.home-how{padding-block:42px}.home-how .home-steps{grid-template-columns:minmax(0,1fr);gap:.9rem}.home-how .home-step-card,.home-how .home-step-card:nth-child(4),.home-how .home-step-card:nth-child(5){min-height:0;padding:16px}.home-how .home-step-art{height:226px}.home-how .home-step-art img{height:210px}.home-page .home-how .home-step-card h3{font-size:1rem}.home-page .home-how .home-step-card p{font-size:.84rem}}
+@media(prefers-reduced-motion:reduce){.home-how .home-step-card,.home-how .home-step-art img,.home-how .home-step-number{transition:none!important}.home-how .home-steps[data-revealed="true"] .home-step-card-content{animation:none!important;opacity:1;transform:none}}
+

@@ -111,6 +111,28 @@
   color: var(--checkout-line);
 }
 
+@media (max-width: 799px) {
+  .checkout-screen .checkout-stepper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    gap: 0.75rem 0.5rem;
+    border-radius: 18px;
+    font-size: 0.8rem;
+  }
+  .checkout-screen .checkout-step-divider {
+    display: none;
+  }
+  .checkout-screen .checkout-step,
+  .checkout-screen .checkout-step > span:last-child {
+    min-width: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
 /* Two-column Layout */
 .checkout-layout {
   display: grid;

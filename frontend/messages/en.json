@@ -27,23 +27,23 @@
   "steps": [
     [
       "Choose your QR",
-      "Choose Lost or Emergency, then select sizes and copy counts for that item."
+      "Pick Lost or Emergency, and select your preferred size."
     ],
     [
       "Place your order",
-      "Review the official total and payment instructions when ordering is available."
+      "Review the total and complete your order."
     ],
     [
       "Receive and activate",
-      "After verified payment and delivery, activate the QR from your purchaser account."
+      "Get your sticker and activate it from your account."
     ],
     [
       "Choose what to share",
-      "Set up your profile and select which supported details visitors may see."
+      "Decide which details visitors can see."
     ],
     [
       "Connect through a scan",
-      "Visitors can view the public page without an account."
+      "Let finders view your public page."
     ]
   ],
   "privacyTitle": "Your details. Your choice.",
@@ -197,7 +197,7 @@
     "iceFor": "For the details that matter",
     "collectionIntro": "Choose your tag, pick your copies, and make it your own.",
     "viewCollection": "Explore the collection",
-    "howIntro": "From your first sticker to the details you share, you’re in control.",
+    "howIntro": "From your first sticker to the details you share, you're in control.",
     "privacyEyebrow": "PERSONAL BY DESIGN",
     "profileFeature": "A profile for each item",
     "profileFeatureText": "Update each QR identity separately from your account.",

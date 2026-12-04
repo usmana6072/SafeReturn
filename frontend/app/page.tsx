@@ -4,6 +4,7 @@ import { changeLanguage } from "./actions";
 import { getLanguage, messages } from "../lib/i18n";
 import { HomeIcon, HomeVisual, DecorativeQr } from "../components/home-visual";
 import { HomeMenu } from "../components/home-menu";
+import { HomeHowSteps } from "../components/home-how-steps";
 import { FeaturedProductsSection } from "../components/featured-products-section";
 import { ProductsSkeleton } from "../components/products-skeleton";
 import "./home.css";
@@ -171,22 +172,12 @@ export default async function Home() {
         </section>
 
         <section className="home-container home-how" id="how-it-works">
-          <div className="home-section-head">
-            <div>
-              <p className="home-eyebrow">{t.how}</p>
-              <h2>{t.stepsTitle}</h2>
-            </div>
+          <header className="home-how-heading">
+            <p className="home-eyebrow">{ur ? t.how : "HOW IT WORKS"}</p>
+            <h2>{t.stepsTitle}</h2>
             <p>{h.howIntro}</p>
-          </div>
-          <ol className="home-steps">
-            {t.steps.map(([title, text], index) => (
-              <li key={title}>
-                <span className="home-step-number">{String(index + 1).padStart(2, "0")}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
+          </header>
+          <HomeHowSteps steps={t.steps.map(([title, text]) => ({ title, text }))} />
         </section>
 
         <section className="home-container home-privacy">
