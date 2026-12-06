@@ -1,5 +1,5 @@
 import type {ReactNode} from "react";
-export function HomeIcon({name}:{name:"tag"|"medical"|"shield"|"arrow"|"check"|"bag"|"profile"|"layers"|"scan"}){
+export function HomeIcon({name}:{name:"tag"|"medical"|"shield"|"arrow"|"check"|"bag"|"profile"|"layers"|"scan"|"laptop"|"backpack"|"helmet"|"car"}){
  const icons:Record<string,ReactNode>={
  tag:<><path d="m3 4 7-1 11 11-7 7L3 10Z"/><circle cx="7" cy="7" r="1"/></>,
  medical:<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/>,
@@ -9,7 +9,11 @@ export function HomeIcon({name}:{name:"tag"|"medical"|"shield"|"arrow"|"check"|"
  bag:<><path d="M4 8h16l1 13H3ZM8 8V6a4 4 0 0 1 8 0v2"/></>,
  profile:<><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0"/></>,
  layers:<><path d="m12 3 10 6-10 6L2 9ZM2 14l10 6 10-6M2 18l10 6 10-6"/></>,
- scan:<><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></>
+ scan:<><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></>,
+ laptop:<><rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M2 20h20l-2-4H4Z"/></>,
+ backpack:<><path d="M7 8V6a5 5 0 0 1 10 0v2M5 9a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-7a3 3 0 0 0-3-3Z"/><path d="M7 9v4h10V9M8 16h8v5M5 9v9m14-9v9"/></>,
+ helmet:<><path d="M3 14a9 9 0 0 1 18 0v2H7a4 4 0 0 1-4-2Z"/><path d="M12 5v5m-8 6-2 2h7m12-2h-3"/></>,
+ car:<><path d="m5 11 2-5h10l2 5 2 2v5h-2v2h-3v-2H8v2H5v-2H3v-5Z"/><path d="M5 11h14M5 15h3m8 0h3"/><circle cx="7" cy="15" r="1"/><circle cx="17" cy="15" r="1"/></>
  };
  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{icons[name]}</svg>;
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { HomeIcon } from "./home-visual";
 
 type CarryUseCase = {
   title: string;
   description: string;
   image: string;
+  icon: "laptop" | "backpack" | "helmet" | "car";
 };
 
 export function HomeCarryCards({ items }: { items: readonly CarryUseCase[] }) {
@@ -40,7 +42,10 @@ export function HomeCarryCards({ items }: { items: readonly CarryUseCase[] }) {
           key={useCase.title}
           style={{ "--home-carry-order": index } as CSSProperties}
         >
-          <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" />
+          <div className="home-carry-art">
+            <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" />
+            <span className="home-carry-icon"><HomeIcon name={useCase.icon} /></span>
+          </div>
           <div className="home-carry-card-copy">
             <h3>{useCase.title}</h3>
             <p>{useCase.description}</p>

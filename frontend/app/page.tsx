@@ -14,21 +14,25 @@ const HOME_USE_CASES = [
     title: "Everyday Essentials",
     description: "Help return your lost belongings.",
     image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-2.jpg",
+    icon: "laptop",
   },
   {
     title: "Bags & Luggage",
     description: "Stay connected to your belongings.",
     image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-1.jpg",
+    icon: "backpack",
   },
   {
     title: "Helmets & Riding Gear",
     description: "Make emergency information accessible.",
     image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-3.jpg",
+    icon: "helmet",
   },
   {
     title: "Cars & Travel",
     description: "Keep emergency details accessible on the go.",
     image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-4.jpg",
+    icon: "car",
   },
 ] as const;
 
