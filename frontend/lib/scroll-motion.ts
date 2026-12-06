@@ -11,7 +11,7 @@ export function motionProps(variant: MotionVariant, options: MotionOptions = {})
     "data-motion": variant,
     ...(options.delay ? { "data-motion-delay": options.delay } : {}),
     ...(options.duration ? { "data-motion-duration": options.duration } : {}),
-    ...(options.once === false ? { "data-motion-once": "false" } : {}),
+    ...(options.once === true ? {} : { "data-motion-once": "false" }),
   };
 }
 
