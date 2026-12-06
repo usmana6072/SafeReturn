@@ -4,6 +4,7 @@ import { getLanguage, messages } from "../lib/i18n";
 import { HomeIcon, HomeVisual, DecorativeQr } from "../components/home-visual";
 import { HomeMenu } from "../components/home-menu";
 import { HomeHowSteps } from "../components/home-how-steps";
+import { HomeCarryCards } from "../components/home-carry-cards";
 import { FeaturedProductsSection } from "../components/featured-products-section";
 import { ProductsSkeleton } from "../components/products-skeleton";
 import "./home.css";
@@ -180,17 +181,7 @@ export default async function Home() {
             </div>
             <p>From everyday belongings to travel essentials, SafeReturn helps keep you connected when it matters.</p>
           </div>
-          <div className="home-carry-grid">
-            {HOME_USE_CASES.map((useCase) => (
-              <article className="home-carry-card" key={useCase.title}>
-                <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" />
-                <div className="home-carry-card-copy">
-                  <h3>{useCase.title}</h3>
-                  <p>{useCase.description}</p>
-                </div>
-              </article>
-            ))}
-          </div>
+          <HomeCarryCards items={HOME_USE_CASES} />
         </section>
 
         <section className="home-container home-how" id="how-it-works">
