@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import { changeLanguage } from "./actions";
 import { getLanguage, messages } from "../lib/i18n";
 import { HomeIcon, HomeVisual, DecorativeQr } from "../components/home-visual";
@@ -9,7 +8,28 @@ import { FeaturedProductsSection } from "../components/featured-products-section
 import { ProductsSkeleton } from "../components/products-skeleton";
 import "./home.css";
 
-const HOME_USE_CASES_IMAGE_URL = "https://res.cloudinary.com/wur4yjvt/image/upload/v1795878502/Gemini_Generated_Image_ith8rjith8rjith8.jpg";
+const HOME_USE_CASES = [
+  {
+    title: "Everyday Essentials",
+    description: "Help return your lost belongings.",
+    image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-2.jpg",
+  },
+  {
+    title: "Bags & Luggage",
+    description: "Stay connected to your belongings.",
+    image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-1.jpg",
+  },
+  {
+    title: "Helmets & Riding Gear",
+    description: "Make emergency information accessible.",
+    image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-3.jpg",
+  },
+  {
+    title: "Cars & Travel",
+    description: "Keep emergency details accessible on the go.",
+    image: "https://res.cloudinary.com/wur4yjvt/image/upload/v1796550753/uses-4.jpg",
+  },
+] as const;
 
 export default async function Home() {
   const language = await getLanguage(),
@@ -160,15 +180,17 @@ export default async function Home() {
             </div>
             <p>From everyday belongings to travel essentials, SafeReturn helps keep you connected when it matters.</p>
           </div>
-          <Image
-            className="home-carry-image"
-            src={HOME_USE_CASES_IMAGE_URL}
-            alt="SafeReturn QR stickers shown on everyday belongings, bags, helmets, and cars."
-            width={1264}
-            height={843}
-            sizes="(max-width: 499px) calc(100vw - 32px), (max-width: 1240px) calc(100vw - 40px), 1200px"
-            loading="lazy"
-          />
+          <div className="home-carry-grid">
+            {HOME_USE_CASES.map((useCase) => (
+              <article className="home-carry-card" key={useCase.title}>
+                <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" />
+                <div className="home-carry-card-copy">
+                  <h3>{useCase.title}</h3>
+                  <p>{useCase.description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
 
         <section className="home-container home-how" id="how-it-works">
