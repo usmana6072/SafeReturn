@@ -2,6 +2,7 @@
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import { useEffect, useRef, useState } from "react";
 import type { Catalog, CatalogProduct } from "../lib/catalog";
+import { motionGroup, motionItem, motionProps } from "../lib/scroll-motion";
 import { HomeIcon } from "./home-visual";
 export function ProductCard({ product, language, home=false }: { product: CatalogProduct; language: "en" | "ur"; home?:boolean }) {
  const image = product.images.find(i => i.is_primary) ?? product.images[0];
@@ -10,7 +11,7 @@ export function ProductCard({ product, language, home=false }: { product: Catalo
  if(home){
   const ur=language==="ur";
   const cheapest=product.variants.reduce((current,variant)=>BigInt(variant.unit_price_pkr.replace(".",""))<BigInt(current.unit_price_pkr.replace(".",""))?variant:current);
-  return <article className="catalog-card home-product"><a className="home-product-image" href={detail} aria-label={product.name}>{image?<img src={image.url} alt={image.alt_text} width="480" height="360" loading="lazy"/>:<span className="home-product-fallback"><HomeIcon name={product.qr_type==="ice"?"medical":"tag"}/><bdi>SafeReturn</bdi><small>{ur?"QR اسٹیکر":"QR sticker"}</small></span>}</a>
+  return <article className="catalog-card home-product" {...motionItem()} {...motionProps("up")}><a className="home-product-image" href={detail} aria-label={product.name} {...motionProps("scale", { delay: 70 })}>{image?<img src={image.url} alt={image.alt_text} width="480" height="360" loading="lazy"/>:<span className="home-product-fallback"><HomeIcon name={product.qr_type==="ice"?"medical":"tag"}/><bdi>SafeReturn</bdi><small>{ur?"QR اسٹیکر":"QR sticker"}</small></span>}</a>
    <div className="home-product-body"><span className="home-product-type">{product.commerce_model==="single_qr"?(product.qr_type==="ice"?(ur?"ہنگامی / ICE":"Emergency / ICE"):(ur?"گمشدہ چیز":"Lost Item")):product.category.name}</span>
    <h3><a href={detail}>{product.name}</a></h3>{product.description&&<div className="home-product-description rich-description" dangerouslySetInnerHTML={{__html:product.description}}/>}
    <div className="home-product-price"><strong><bdi>PKR {product.commerce_model==="single_qr"?product.price_per_copy:cheapest.unit_price_pkr}</bdi></strong><span>{product.commerce_model==="single_qr"?(ur?"فی کاپی":"per copy"):cheapest.name}</span></div>
@@ -31,5 +32,5 @@ export function FeaturedCatalog({ catalog, language, home=false,emptyText }: { c
  },[home,catalog.products.length,ur]);
  if (!catalog.products.length) return <div className="empty-state" role="status"><p>{catalog.unavailable ? ur ? "مصنوعات ابھی لوڈ نہیں ہو سکیں۔ براہ کرم دوبارہ کوشش کریں۔" : "Products could not be loaded. Please try again." : emptyText??(ur ? "فی الحال کوئی نمایاں مصنوعات دستیاب نہیں۔" : "No featured products are available yet.")}</p><a href="/shop">{ur ? "تمام مصنوعات" : "All products"}</a></div>;
  function move(direction: number) { const el = ref.current; if (el) el.scrollBy({ left: direction * (ur ? -1 : 1) * el.clientWidth * .8, behavior: "instant" }); }
- return <><div className="catalog-controls">{(!home||scroll.overflows)&&<div className="home-carousel-buttons"><button type="button" disabled={home&&!scroll.before} onClick={() => move(-1)} aria-label={ur ? "پچھلی مصنوعات" : "Previous products"}>←</button><button type="button" disabled={home&&!scroll.after} onClick={() => move(1)} aria-label={ur ? "اگلی مصنوعات" : "Next products"}>→</button></div>}<a href="/shop">{ur ? "تمام مصنوعات" : "All products"}{home&&<HomeIcon name="arrow"/>}</a></div><div ref={ref} className="featured-scroll" tabIndex={0} role="region" aria-label={ur ? "نمایاں مصنوعات" : "Featured products"}>{catalog.products.map(p => <ProductCard key={p.product_id} product={p} language={language} home={home}/> )}</div></>;
+ return <><div className="catalog-controls">{(!home||scroll.overflows)&&<div className="home-carousel-buttons"><button type="button" disabled={home&&!scroll.before} onClick={() => move(-1)} aria-label={ur ? "پچھلی مصنوعات" : "Previous products"}>←</button><button type="button" disabled={home&&!scroll.after} onClick={() => move(1)} aria-label={ur ? "اگلی مصنوعات" : "Next products"}>→</button></div>}<a href="/shop">{ur ? "تمام مصنوعات" : "All products"}{home&&<HomeIcon name="arrow"/>}</a></div><div ref={ref} className="featured-scroll" tabIndex={0} role="region" aria-label={ur ? "نمایاں مصنوعات" : "Featured products"} {...(home?motionGroup():{})}>{catalog.products.map(p => <ProductCard key={p.product_id} product={p} language={language} home={home}/> )}</div></>;
 }

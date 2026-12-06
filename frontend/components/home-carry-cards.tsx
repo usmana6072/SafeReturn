@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { HomeIcon } from "./home-visual";
+import { motionGroup, motionItem, motionProps } from "../lib/scroll-motion";
 
 type CarryUseCase = {
   title: string;
@@ -11,39 +11,20 @@ type CarryUseCase = {
 };
 
 export function HomeCarryCards({ items }: { items: readonly CarryUseCase[] }) {
-  const grid = useRef<HTMLDivElement>(null);
-  const [revealReady, setRevealReady] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-
-  useEffect(() => {
-    const element = grid.current;
-    if (!element || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    setRevealReady(true);
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setRevealed(true);
-      observer.disconnect();
-    }, { threshold: 0.12 });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <div
       className="home-carry-grid"
-      ref={grid}
-      data-reveal-ready={revealReady ? "true" : undefined}
-      data-revealed={revealed ? "true" : undefined}
+      {...motionGroup()}
     >
-      {items.map((useCase, index) => (
+      {items.map((useCase) => (
         <article
           className="home-carry-card"
           key={useCase.title}
-          style={{ "--home-carry-order": index } as CSSProperties}
+          {...motionItem()}
+          {...motionProps("up")}
         >
           <div className="home-carry-art">
-            <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" />
+            <img src={useCase.image} alt={`${useCase.title} with a SafeReturn QR sticker`} loading="lazy" {...motionProps("scale", { delay: 80 })} />
             <span className="home-carry-icon"><HomeIcon name={useCase.icon} /></span>
           </div>
           <div className="home-carry-card-copy">

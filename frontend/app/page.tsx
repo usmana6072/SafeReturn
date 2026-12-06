@@ -5,8 +5,10 @@ import { HomeIcon, HomeVisual, DecorativeQr } from "../components/home-visual";
 import { HomeMenu } from "../components/home-menu";
 import { HomeHowSteps } from "../components/home-how-steps";
 import { HomeCarryCards } from "../components/home-carry-cards";
+import { ScrollMotionRoot } from "../components/scroll-motion-root";
 import { FeaturedProductsSection } from "../components/featured-products-section";
 import { ProductsSkeleton } from "../components/products-skeleton";
+import { motionGroup, motionItem, motionProps } from "../lib/scroll-motion";
 import "./home.css";
 
 const HOME_USE_CASES = [
@@ -53,6 +55,7 @@ export default async function Home() {
 
   return (
     <div className="home-page">
+      <ScrollMotionRoot />
       <a href="#main" className="skip-link">
         {t.skip}
       </a>
@@ -89,23 +92,23 @@ export default async function Home() {
       <main id="main" tabIndex={-1}>
         <section className="home-container home-hero">
           <div className="home-hero-copy">
-            <p className="home-eyebrow">
+            <p className="home-eyebrow" {...motionProps("fade")}>
               <span />
               {t.eyebrow}
             </p>
-            <h1>{t.title}</h1>
-            <p className="home-intro">{t.intro}</p>
-            <div className="home-actions">
-              <a className="home-button home-primary" href="#stickers">
+            <h1 {...motionProps("up")}>{t.title}</h1>
+            <p className="home-intro" {...motionProps("up", { delay: 100 })}>{t.intro}</p>
+            <div className="home-actions" {...motionGroup(100)}>
+              <a className="home-button home-primary" href="#stickers" {...motionItem()} {...motionProps("up")}>
                 {t.primary}
                 <HomeIcon name="arrow" />
               </a>
-              <a className="home-button home-secondary" href="#how-it-works">
+              <a className="home-button home-secondary" href="#how-it-works" {...motionItem()} {...motionProps("up")}>
                 <HomeIcon name="scan" />
                 {t.secondary}
               </a>
             </div>
-            <ul className="home-trust">
+            <ul className="home-trust" {...motionProps("fade", { delay: 180 })}>
               {[...t.chips.slice(0, 2), h.privacyChip].map((chip) => (
                 <li key={chip}>
                   <HomeIcon name="check" />
@@ -113,7 +116,7 @@ export default async function Home() {
                 </li>
               ))}
             </ul>
-            <p className="home-hero-note">{h.heroNote}</p>
+            <p className="home-hero-note" {...motionProps("fade", { delay: 260 })}>{h.heroNote}</p>
           </div>
           <HomeVisual
             lost={t.lost}
@@ -129,18 +132,18 @@ export default async function Home() {
         <section className="home-purpose-section">
           <div className="home-container">
             <div className="home-section-head">
-              <div>
+              <div {...motionProps("left")}>
                 <p className="home-eyebrow">{h.purposeEyebrow}</p>
                 <h2>{t.pair}</h2>
               </div>
-              <p>{h.purposeIntro}</p>
+              <p {...motionProps("right", { delay: 80 })}>{h.purposeIntro}</p>
             </div>
-            <div className="home-purpose-grid">
+            <div className="home-purpose-grid" {...motionGroup()}>
               {[
                 { title: t.lost, text: t.lostText, label: h.lostFor, icon: "tag" as const, className: "home-purpose-lost" },
                 { title: t.ice, text: t.iceText, label: h.iceFor, icon: "medical" as const, className: "home-purpose-ice" },
               ].map((card) => (
-                <article className={"home-purpose-card " + card.className} key={card.icon}>
+                <article className={"home-purpose-card " + card.className} key={card.icon} {...motionItem()} {...motionProps("up")}>
                   <div className="home-purpose-copy">
                     <span className="home-purpose-icon">
                       <HomeIcon name={card.icon} />
@@ -156,7 +159,7 @@ export default async function Home() {
                 </article>
               ))}
             </div>
-            <p className="home-profile-note">
+            <p className="home-profile-note" {...motionProps("fade")}>
               <HomeIcon name="profile" />
               {t.profileNote}
             </p>
@@ -166,11 +169,11 @@ export default async function Home() {
         <section className="home-collection" id="stickers">
           <div className="home-container">
             <div className="home-section-head">
-              <div>
+              <div {...motionProps("left")}>
                 <p className="home-eyebrow">{t.catalogEyebrow}</p>
                 <h2>{t.catalogTitle}</h2>
               </div>
-              <p>{h.collectionIntro}</p>
+              <p {...motionProps("right", { delay: 80 })}>{h.collectionIntro}</p>
             </div>
             <Suspense fallback={<ProductsSkeleton language={language} />}>
               <FeaturedProductsSection language={language} emptyText={t.catalogEmpty} />
@@ -180,16 +183,16 @@ export default async function Home() {
 
         <section className="home-container home-carry-section" aria-labelledby="home-carry-title">
           <div className="home-section-head">
-            <div>
+            <div {...motionProps("left")}>
               <h2 id="home-carry-title">Made for the things you carry</h2>
             </div>
-            <p>From everyday belongings to travel essentials, SafeReturn helps keep you connected when it matters.</p>
+            <p {...motionProps("right", { delay: 80 })}>From everyday belongings to travel essentials, SafeReturn helps keep you connected when it matters.</p>
           </div>
           <HomeCarryCards items={HOME_USE_CASES} />
         </section>
 
         <section className="home-container home-how" id="how-it-works">
-          <header className="home-how-heading">
+          <header className="home-how-heading" {...motionProps("up")}>
             <p className="home-eyebrow">{ur ? t.how : "HOW IT WORKS"}</p>
             <h2>{t.stepsTitle}</h2>
             <p>{h.howIntro}</p>
@@ -198,7 +201,7 @@ export default async function Home() {
         </section>
 
         <section className="home-container home-privacy">
-          <div className="home-privacy-heading">
+          <div className="home-privacy-heading" {...motionProps("left")}>
             <span className="home-privacy-icon">
               <HomeIcon name="shield" />
             </span>
@@ -210,13 +213,13 @@ export default async function Home() {
               <HomeIcon name="arrow" />
             </a>
           </div>
-          <div className="home-privacy-features">
+          <div className="home-privacy-features" {...motionGroup()}>
             {[
               { title: h.profileFeature, text: h.profileFeatureText, icon: "profile" as const },
               { title: t.copiesTitle, text: t.copiesText, icon: "layers" as const },
               { title: h.sharingFeature, text: h.sharingFeatureText, icon: "shield" as const },
             ].map((item) => (
-              <article key={item.icon}>
+              <article key={item.icon} {...motionItem()} {...motionProps("up")}>
                 <span>
                   <HomeIcon name={item.icon} />
                 </span>
@@ -230,7 +233,7 @@ export default async function Home() {
         </section>
 
         <section className="home-container home-faq" id="faq">
-          <div>
+          <div {...motionProps("left")}>
             <p className="home-eyebrow">{h.faqEyebrow}</p>
             <h2>{t.faqTitle}</h2>
             <p>{h.faqIntro}</p>
@@ -239,9 +242,9 @@ export default async function Home() {
               <HomeIcon name="arrow" />
             </a>
           </div>
-          <div className="home-faq-list">
+          <div className="home-faq-list" {...motionGroup()}>
             {t.faqs.map(([question, answer]) => (
-              <details key={question}>
+              <details key={question} {...motionItem()} {...motionProps("up")}>
                 <summary>
                   {question}
                   <span aria-hidden="true" />
@@ -253,12 +256,12 @@ export default async function Home() {
         </section>
 
         <section className="home-container home-closing">
-          <div>
+          <div {...motionProps("left")}>
             <p className="home-eyebrow">{h.closingEyebrow}</p>
             <h2>{h.closingTitle}</h2>
             <p>{h.closingText}</p>
           </div>
-          <a className="home-button" href="/shop">
+          <a className="home-button" href="/shop" {...motionProps("right", { delay: 100 })}>
             {h.navShop}
             <HomeIcon name="arrow" />
           </a>
@@ -266,7 +269,7 @@ export default async function Home() {
 
         <aside className="home-container home-safety">
           <HomeIcon name="shield" />
-          <p>{t.safety}</p>
+          <p {...motionProps("fade")}>{t.safety}</p>
         </aside>
       </main>
 
