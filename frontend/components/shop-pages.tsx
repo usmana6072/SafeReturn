@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCatalog, getProduct } from "../lib/catalog";
 import { getLanguage } from "../lib/i18n";
+import { motionProps } from "../lib/scroll-motion";
 import { KitConfigurator } from "./checkout";
 import { ShopCartLink, ShopCatalog, ShopImageGallery, ShopRetry } from "./shop-catalog";
+import { ScrollMotionRoot } from "./scroll-motion-root";
 
 type ShopPathProps = { shopPath: string };
 
@@ -46,7 +48,8 @@ export async function ShopProductPage({
   }
   return (
     <section className="shop-screen shop-detail">
-      <div className="shop-detail-nav">
+      <ScrollMotionRoot />
+      <div className="shop-detail-nav" {...motionProps("fade")}>
         <Link className="shop-back-link" href={shopPath}>
           <span aria-hidden="true">{ur ? "→" : "←"}</span>
           <span>{ur ? "واپس دکان" : "Back to Shop"}</span>
@@ -56,12 +59,12 @@ export async function ShopProductPage({
         </div>
       </div>
       <div className="shop-detail-grid">
-        <div className="shop-product-story">
+        <div className="shop-product-story" {...motionProps("left")}>
           <div className="shop-detail-image-wrap">
             <ShopImageGallery key={product.product_id} product={product} ur={ur} />
           </div>
-          <span className="shop-category">{product.category.name}</span>
-          <h1 className="shop-product-title">{product.name}</h1>
+          <span className="shop-category" {...motionProps("up", { delay: 80 })}>{product.category.name}</span>
+          <h1 className="shop-product-title" {...motionProps("up", { delay: 130 })}>{product.name}</h1>
           {product.description && <div className="shop-description rich-description" dangerouslySetInnerHTML={{ __html: product.description }} />}
           <p className="shop-model-note">
             {product.commerce_model === "single_qr"
@@ -69,7 +72,7 @@ export async function ShopProductPage({
               : (ur ? "ایک جوڑا، الگ Lost اور Emergency پروفائل۔ اضافی کاپیاں وہی پروفائل استعمال کرتی ہیں۔" : "One pair provides separate Lost and Emergency profiles. Extra copies share those profiles.")}
           </p>
         </div>
-        <div id="order" tabIndex={-1} className="shop-purchase">
+        <div id="order" tabIndex={-1} className="shop-purchase" {...motionProps("right", { delay: 100 })}>
           <KitConfigurator product={product} language={language} premium shopPath={shopPath} />
         </div>
       </div>

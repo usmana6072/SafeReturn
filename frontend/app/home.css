@@ -264,15 +264,5 @@ html[dir=rtl] .home-page .home-button>svg:last-child,html[dir=rtl] .home-text-li
 @media(max-width:799px){.home-carry-card-copy{padding:1.45rem .45rem .8rem}.home-page .home-carry-card h3{font-size:.9rem}.home-page .home-carry-card p{font-size:.78rem}}
 @media(max-width:499px){.home-carry-section h2{font-size:clamp(1rem,3.8vw,1.2rem);line-height:1.2}.home-carry-section .home-section-head>p{font-size:clamp(.62rem,2.2vw,.78rem);line-height:1.45}.home-carry-card-copy{padding:1.3rem .25rem .65rem}.home-page .home-carry-card h3{font-size:clamp(.65rem,2.4vw,.75rem);line-height:1.25;letter-spacing:-.01em}.home-page .home-carry-card p{font-size:clamp(.58rem,1.95vw,.66rem);line-height:1.4}.home-page .home-how .home-step-card h3{font-size:1.05rem}.home-page .home-how .home-step-card p{font-size:.9rem}}
 
-.home-page [data-motion-ready="true"]{transition-property:opacity,translate,scale,transform,box-shadow,border-color;transition-duration:var(--motion-duration),var(--motion-duration),var(--motion-duration),.25s,.25s,.25s;transition-timing-function:var(--motion-easing),var(--motion-easing),var(--motion-easing),ease,ease,ease;transition-delay:var(--motion-delay,0ms),var(--motion-delay,0ms),var(--motion-delay,0ms),0s,0s,0s}
-.home-page [data-motion-ready="true"][data-motion="up"]{opacity:0;translate:0 var(--motion-distance)}
-.home-page [data-motion-ready="true"][data-motion="fade"]{opacity:0}
-.home-page [data-motion-ready="true"][data-motion="scale"]{opacity:0;scale:var(--motion-scale-start)}
-.home-page [data-motion-ready="true"][data-motion="left"]{opacity:0;translate:calc(0px - var(--motion-distance)) 0}
-.home-page [data-motion-ready="true"][data-motion="right"]{opacity:0;translate:var(--motion-distance) 0}
-.home-page [data-motion-ready="true"][data-motion-visible="true"]{opacity:1}
-.home-page [data-motion-ready="true"][data-motion-visible="true"][data-motion="up"],.home-page [data-motion-ready="true"][data-motion-visible="true"][data-motion="left"],.home-page [data-motion-ready="true"][data-motion-visible="true"][data-motion="right"]{translate:0 0}
-.home-page [data-motion-ready="true"][data-motion-visible="true"][data-motion="scale"]{scale:1}
 .home-page .home-carry-card[data-motion-ready="true"][data-motion-visible="true"]:hover{translate:0 -5px}
-@media(prefers-reduced-motion:reduce){.home-page [data-motion-ready="true"]{opacity:1!important;translate:none!important;scale:none!important;transition:none!important}}
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLanguage } from "../lib/i18n";
 import "./globals.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "SafeReturn | Stay connected to what matters",

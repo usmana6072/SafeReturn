@@ -4,6 +4,7 @@ import { useRef, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { Catalog, CatalogProduct } from "../lib/catalog";
 import { canOrder } from "../lib/checkout-availability";
+import { motionGroup, motionItem, motionProps } from "../lib/scroll-motion";
 import { readItemCart } from "../lib/item-cart";
 import { readCart } from "../lib/cart";
 import { CustomerDialog } from "./customer-dialog";
@@ -59,7 +60,7 @@ export function ShopImageGallery({ product, ur }: { product: CatalogProduct; ur:
     <div className="shop-gallery-stage">
       {image && !failed ? <>
         {hydrated && !loaded && <span className="shop-gallery-loading" role="status">{ur ? "تصویر لوڈ ہو رہی ہے…" : "Loading image…"}</span>}
-        <img ref={mainImageRef} key={`${selectedIndex}-${image.url}`} className={`shop-gallery-main-image${loaded ? " is-loaded" : ""}`} src={image.url} alt={imageLabel(selectedIndex)} width="600" height="450" loading="eager" decoding="async" onLoad={() => markLoaded(image.url)} onError={() => markFailed(image.url)}/>
+        <img ref={mainImageRef} key={`${selectedIndex}-${image.url}`} className={`shop-gallery-main-image${loaded ? " is-loaded" : ""}`} {...motionProps("scale")} src={image.url} alt={imageLabel(selectedIndex)} width="600" height="450" loading="eager" decoding="async" onLoad={() => markLoaded(image.url)} onError={() => markFailed(image.url)}/>
       </>
         : <div className="shop-image-fallback shop-gallery-fallback"><CustomerIcon name="tag"/><span>{product.name}</span>{images.length > 0 && <small>{ur ? "تصویر دستیاب نہیں" : "Image unavailable"}</small>}</div>}
       {images.length > 1 && <>
@@ -68,9 +69,9 @@ export function ShopImageGallery({ product, ur }: { product: CatalogProduct; ur:
         <span className="shop-gallery-counter" aria-live="polite">{selectedIndex + 1} / {images.length}</span>
       </>}
     </div>
-    {images.length > 1 && <div className="shop-gallery-thumbnails" role="group" aria-label={ur ? "تصویر منتخب کریں" : "Choose an image"}>
-      {images.map((item, index) => <button key={`${item.url}-${index}`} type="button" className="shop-gallery-thumbnail" aria-label={ur ? `تصویر ${index + 1}: ${imageLabel(index)}` : `Image ${index + 1}: ${imageLabel(index)}`} aria-pressed={index === selectedIndex} onClick={() => setSelectedIndex(index)}>
-        {failedImages.has(item.url) ? <span className="shop-gallery-thumb-fallback" aria-hidden="true"><CustomerIcon name="tag"/></span> : <img src={item.url} alt="" width="96" height="72" loading="lazy" onError={() => markFailed(item.url)}/>}
+    {images.length > 1 && <div className="shop-gallery-thumbnails" {...motionGroup(55)} role="group" aria-label={ur ? "تصویر منتخب کریں" : "Choose an image"}>
+      {images.map((item, index) => <button key={`${item.url}-${index}`} {...motionItem()} type="button" className="shop-gallery-thumbnail" aria-label={ur ? `تصویر ${index + 1}: ${imageLabel(index)}` : `Image ${index + 1}: ${imageLabel(index)}`} aria-pressed={index === selectedIndex} onClick={() => setSelectedIndex(index)}>
+        {failedImages.has(item.url) ? <span className="shop-gallery-thumb-fallback" aria-hidden="true"><CustomerIcon name="tag"/></span> : <img {...motionProps("scale")} src={item.url} alt="" width="96" height="72" loading="lazy" onError={() => markFailed(item.url)}/>}
       </button>)}
     </div>}
   </div>;
