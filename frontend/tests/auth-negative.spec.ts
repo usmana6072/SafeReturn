@@ -18,6 +18,19 @@ for (const query of ["", "?code=one&code=two", "?code=%3Cunsafe%3E", "?next=http
   });
 }
 
+test("invalid recovery callback remains on the dedicated reset screen", async ({ request }) => {
+  const response = await request.get("/auth/callback?flow=recovery&code=expired-code", { maxRedirects: 0 });
+  expect([307, 503]).toContain(response.status());
+  expect(response.headers()["cache-control"]).toBe("no-store");
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  if (response.headers().location) {
+    const destination = new URL(response.headers().location);
+    expect(destination.pathname).toBe("/reset-password");
+    expect(destination.search).toBe("?error=invalid");
+  }
+  expect(response.headers()["set-cookie"] ?? "").not.toContain("sr-recovery=");
+});
+
 test("forged session and recovery cookies cannot expose account or password form", async ({ page, context }) => {
   await context.addCookies([
     { name: "sr-recovery", value: "forged-ticket", url: "http://127.0.0.1:3100" },

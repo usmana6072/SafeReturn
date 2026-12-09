@@ -133,7 +133,9 @@ test("SDK confirmation exchanges code using stored PKCE verifier", async () => {
 
 test("SDK recovery exchange emits PASSWORD_RECOVERY; signup does not", async () => {
   const fixture = provider();
-  await fixture.client().auth.resetPasswordForEmail("fixture@example.invalid", { redirectTo: "https://web.test/auth/callback" });
+  await fixture.client().auth.resetPasswordForEmail("fixture@example.invalid", { redirectTo: "https://web.test/auth/callback?flow=recovery" });
+  expect(fixture.requests.find(item => item.path.startsWith("/auth/v1/recover"))?.body.redirect_to)
+    .toBe("https://web.test/auth/callback?flow=recovery");
   const next = fixture.client();
   let recovery = false;
   const { data: { subscription } } = next.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") recovery = true; });

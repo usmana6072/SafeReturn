@@ -9,7 +9,7 @@ import { recoveryAllowed } from "../../lib/auth/recovery";
 import { readTicket, ScanTicket, ActivationTicket } from "../../lib/scan-ticket";
 
 export type FormState = { status: "idle" | "error" | "confirmation" | "saved";
-  reason?: "invalid" | "denied" | "unavailable" | "limited" | "email_limited" | "stale" };
+  reason?: "invalid" | "mismatch" | "denied" | "unavailable" | "limited" | "email_limited" | "stale" };
 const attempts = new Map<string, { count: number; until: number }>();
 
 async function sameOrigin() {
@@ -157,7 +157,7 @@ export async function requestEmail(mode: "resend" | "recovery", _previous: FormS
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", reason: "invalid" };
     if (limited(email)) return { status: "error", reason: "limited" };
     const client = await authClient();
-    const callback = `${authConfig().origin}/auth/callback`;
+    const callback = `${authConfig().origin}/auth/callback${mode === "recovery" ? "?flow=recovery" : ""}`;
     const result = mode === "recovery"
       ? await client.auth.resetPasswordForEmail(email, { redirectTo: callback })
       : await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback } });
@@ -176,9 +176,11 @@ export async function resetPassword(_previous: FormState, form: FormData): Promi
       return { status: "error", reason: "denied" };
     }
     const password = String(form.get("password") ?? "");
+    const confirmation = String(form.get("confirm_password") ?? "");
     if (password.length < 12 || password.length > 128) return { status: "error", reason: "invalid" };
+    if (password !== confirmation) return { status: "error", reason: "mismatch" };
     const result = await session.client.auth.updateUser({ password });
-    if (result.error) return { status: "error", reason: "denied" };
+    if (result.error) return { status: "error", reason: result.error.code === "weak_password" ? "invalid" : "denied" };
     jar.delete("sr-recovery");
     const signedOut = await session.client.auth.signOut({ scope: "global" });
     if (signedOut.error) return { status: "error", reason: "unavailable" };

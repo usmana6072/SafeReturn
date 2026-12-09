@@ -6,7 +6,9 @@ import { cookies } from "next/headers";
 import { readTicket, ScanTicket, ActivationTicket } from "../../../lib/scan-ticket";
 
 export async function GET(request: NextRequest) {
-  let target = "/login?confirmation=failed";
+  const isRecovery = request.nextUrl.searchParams.getAll("flow").length === 1
+    && request.nextUrl.searchParams.get("flow") === "recovery";
+  let target = isRecovery ? "/reset-password?error=invalid" : "/login?confirmation=failed";
   try {
     const codes = request.nextUrl.searchParams.getAll("code");
     if (codes.length === 1 && /^[A-Za-z0-9_-]{1,1024}$/.test(codes[0])) {
@@ -24,7 +26,10 @@ export async function GET(request: NextRequest) {
           (await cookies()).set("sr-recovery", recoveryTicket(data.session.access_token), {
             httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 600,
           });
-          target = "/auth/reset-password";
+          target = "/reset-password";
+        } else if (isRecovery) {
+          await client.auth.signOut({ scope: "local" });
+          target = "/reset-password?error=invalid";
         }
       }
     }
@@ -32,8 +37,14 @@ export async function GET(request: NextRequest) {
       headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
     });
   } catch {
-    return new NextResponse("Confirmation unavailable. Return to login and try again.", {
+    try {
+      return NextResponse.redirect(new URL(target, authConfig().origin), {
+        headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      });
+    } catch {
+      return new NextResponse("Confirmation unavailable. Return to login and try again.", {
       status: 503, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
-    });
+      });
+    }
   }
 }

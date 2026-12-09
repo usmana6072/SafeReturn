@@ -44,7 +44,8 @@ test("approved auth routes and invalid recovery render accessible safe states", 
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.locator("input[name=email]")).toHaveAttribute("type", "email");
   }
-  await page.goto("/auth/reset-password");
-  await expect(page.getByText("This recovery session is invalid or expired.")).toBeVisible();
+  await page.goto("/reset-password");
+  await expect(page.getByText("This recovery link is invalid, expired, or already used.")).toBeVisible();
   await expect(page.locator("input[name=password]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Request a new link" })).toHaveAttribute("href", "/auth/forgot-password");
 });

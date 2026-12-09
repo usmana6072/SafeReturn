@@ -15,7 +15,7 @@ export default async function ResetPassword() {
   } catch { /* Fail closed. */ }
   return <AuthShell ur={ur}><h1>{ur ? "نیا پاس ورڈ" : "Set a new password"}</h1>
     {allowed ? <EmailForm mode="reset" ur={ur} /> : <>
-      <p>{ur ? "یہ ری سیٹ لنک درست نہیں یا ختم ہو گیا ہے۔" : "This recovery session is invalid or expired."}</p>
+      <p role="status">{ur ? "یہ ری سیٹ لنک درست نہیں، ختم ہو گیا ہے یا پہلے استعمال ہو چکا ہے۔" : "This recovery link is invalid, expired, or already used."}</p>
       <Link href="/auth/forgot-password">{ur ? "نیا لنک حاصل کریں" : "Request a new link"}</Link></>}
   </AuthShell>;
 }
