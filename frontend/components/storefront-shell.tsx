@@ -14,7 +14,7 @@ export async function StorefrontShell({ children }: { children: ReactNode }) {
   const session = await verifiedSession();
 
   return (
-    <div className="storefront-shell" dir={ur ? "rtl" : "ltr"} lang={ur ? "ur" : "en"}>
+    <div className="storefront-shell sr-theme" dir={ur ? "rtl" : "ltr"} lang={ur ? "ur" : "en"}>
       <a className="skip-link" href="#main-content">
         {ur ? "مواد پر جائیں" : "Skip to content"}
       </a>

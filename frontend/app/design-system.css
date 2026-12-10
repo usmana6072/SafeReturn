@@ -1,0 +1,380 @@
+/* ==========================================================================
+   SafeReturn customer design system — UI refresh, Phase 1 (global foundation)
+   Source of truth: docs/claude_plans/SafeReturn visual design review.md
+   ("Recommended design direction") + docs/claude_plans/UI_IMPROVEMENT_IMPLEMENTATION_PLAN.md
+
+   ISOLATION RULE: every token and every rule in this file is scoped to `.sr-theme`.
+   `.sr-theme` is applied only to the three customer-facing roots:
+     .home-page (app/page.tsx), .storefront-shell (components/storefront-shell.tsx),
+     .customer-portal (components/customer.tsx).
+   The admin portal (.workspace / app/admin) never carries `.sr-theme`, so nothing
+   here can change its appearance. Do not add unscoped selectors to this file.
+
+   Naming: tokens are `--sr-*`; opt-in components are `.ui-*`.
+   (`sr-only` is Tailwind's screen-reader utility — unrelated to this prefix.)
+   ========================================================================== */
+
+/* ---------- 1. Tokens ---------- */
+.sr-theme {
+  /* Colour — approved palette */
+  --sr-bg: #FAF7F3;
+  --sr-surface: #FFFFFF;
+  --sr-surface-2: #F3EDE6;
+  --sr-border: #E7DED5;
+  --sr-border-input: #E3D8CE;
+  --sr-border-strong: #D6C7BA;      /* decision: hover/active border for bordered elements */
+  --sr-ink: #1E1714;
+  --sr-ink-2: #5A4C44;              /* secondary text, >= 4.5:1 on --sr-bg */
+  --sr-ink-3: #8A7B71;              /* only at 16px+ or for inactive nav icons */
+  --sr-primary: #7A3B24;
+  --sr-primary-hover: #652F1C;      /* decision: ~10% darker primary */
+  --sr-primary-tint: #F4E9E3;
+  --sr-on-primary: #FFFFFF;
+  --sr-espresso: #2A1D18;           /* summary strip, closing CTA, footer only */
+  --sr-on-espresso: #F3EDE6;
+  --sr-ice: #B42318;                /* Emergency / ICE accent only */
+  --sr-ice-tint: #FDECEA;
+  --sr-success: #1F7A4D;
+  --sr-success-tint: #E8F3EC;
+  --sr-warning: #B25E09;
+  --sr-warning-tint: #FBF0E2;
+  --sr-danger: var(--sr-ice);       /* destructive actions & errors share the red */
+  --sr-avatar: #EADFD6;
+  --sr-hover-tint: #F7F3EF;         /* row hover, info notes */
+  --sr-skeleton-a: #EFE7DF;
+  --sr-skeleton-b: #F6F0EA;
+  --sr-focus-ring: 0 0 0 3px rgba(122, 59, 36, .2);
+
+  /* Typography */
+  --sr-font-sans: var(--sr-font-inter, Inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --sr-font-urdu: var(--sr-font-nastaliq, "Noto Nastaliq Urdu"), "Noto Nastaliq Urdu", "Urdu Typesetting", Tahoma, serif;
+  --sr-weight-regular: 400;
+  --sr-weight-medium: 500;
+  --sr-weight-semibold: 600;
+  --sr-weight-bold: 700;            /* H1 only */
+  --sr-text-h1: clamp(34px, calc(24.9px + 2.43vw), 56px);   /* 34 mobile -> 56 laptop */
+  --sr-text-h2: clamp(24px, calc(19px + 1.33vw), 36px);     /* 24 mobile -> 36 laptop */
+  --sr-text-h3: 18px;
+  --sr-text-title: clamp(24px, calc(21px + .8vw), 28px);    /* decision: in-app page titles */
+  --sr-text-body: 16px;
+  --sr-text-small: 14px;
+  --sr-text-caption: 13px;          /* nothing smaller than 13px */
+  --sr-text-label: 14px;
+  --sr-text-button: 15px;
+  --sr-lh-h1: 1.08;
+  --sr-lh-h2: 1.15;
+  --sr-lh-h3: 1.3;
+  --sr-lh-body: 1.55;
+  --sr-lh-small: 1.45;
+  --sr-lh-urdu: 1.9;
+  --sr-tracking-heading: -.025em;
+
+  /* Spacing — 4px grid */
+  --sr-space-1: 4px;
+  --sr-space-2: 8px;
+  --sr-space-3: 12px;
+  --sr-space-4: 16px;
+  --sr-space-5: 24px;
+  --sr-space-6: 32px;
+  --sr-space-7: 48px;
+  --sr-space-8: 64px;
+  --sr-space-9: 96px;
+
+  /* Layout */
+  --sr-container: 1200px;
+  --sr-gutter: 20px;
+  --sr-section-y: 48px;
+  --sr-header-h: 56px;
+  --sr-tabbar-h: 64px;
+  --sr-content-bottom: calc(88px + env(safe-area-inset-bottom));
+  --sr-sidebar-w: 232px;
+
+  /* Sizing */
+  --sr-control-h: 44px;
+  --sr-control-h-lg: 48px;
+  --sr-control-h-sm: 36px;
+  --sr-input-h: 48px;
+
+  /* Shape */
+  --sr-radius-sm: 8px;
+  --sr-radius-control: 12px;        /* buttons, inputs, notes */
+  --sr-radius-card: 16px;
+  --sr-radius-sheet: 24px;          /* bottom sheets (top corners) */
+  --sr-radius-pill: 999px;          /* chips & status pills only */
+  --sr-border-width: 1px;
+  --sr-hairline: var(--sr-border-width) solid var(--sr-border);
+
+  /* Elevation — cards are flat; only raised elements get a shadow */
+  --sr-shadow-none: none;
+  --sr-shadow-raised: 0 8px 24px rgba(42, 29, 24, .08);
+  --sr-shadow-overlay: 0 16px 48px rgba(42, 29, 24, .16);  /* decision: dialogs */
+
+  /* Icons — one set (Lucide-style line icons) */
+  --sr-icon: 20px;
+  --sr-icon-sm: 16px;
+  --sr-icon-nav: 22px;
+  --sr-icon-lg: 24px;
+  --sr-icon-stroke: 1.75;
+
+  /* Glass — sticky header and tab bar ONLY */
+  --sr-glass-bg: rgba(250, 247, 243, .8);
+  --sr-glass-filter: blur(16px) saturate(140%);
+  --sr-glass-border: rgba(30, 23, 20, .06);
+
+  /* Motion */
+  --sr-dur-fast: 150ms;
+  --sr-dur: 200ms;
+  --sr-ease: cubic-bezier(0, 0, .2, 1);
+  --sr-press-scale: .98;
+
+  /* Legacy variable bridge: existing customer screens read these names, so they
+     adopt the approved palette without per-screen edits. The bright terracotta
+     (#C97C5D) and amber (#F2D0A9) are retired here. */
+  --teal: var(--sr-primary);
+  --teal-hover: var(--sr-primary-hover);
+  --ink: var(--sr-ink);
+  --navy: var(--sr-espresso);
+  --muted: var(--sr-ink-2);
+  --paper: var(--sr-surface);
+  --line: var(--sr-border);
+  --border: var(--sr-border);
+  --soft: var(--sr-surface-2);
+  --accent: var(--sr-avatar);
+  --danger: var(--sr-danger);
+  --shadow: var(--sr-shadow-none);
+}
+
+@media (min-width: 768px) {
+  .sr-theme { --sr-section-y: 64px; }
+}
+@media (min-width: 800px) {
+  .sr-theme { --sr-header-h: 64px; }
+}
+@media (min-width: 1024px) {
+  .sr-theme { --sr-gutter: 32px; --sr-section-y: 96px; --sr-lh-h1: 1.05; }
+}
+
+/* ---------- 2. Base ---------- */
+.sr-theme {
+  font-family: var(--sr-font-sans);
+  font-size: var(--sr-text-body);
+  line-height: var(--sr-lh-body);
+  color: var(--sr-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+html[lang=ur] .sr-theme,
+.sr-theme[lang=ur] {
+  font-family: var(--sr-font-urdu);
+  line-height: var(--sr-lh-urdu);
+}
+/* Language toggles render the *other* language's label; keep each in its own face. */
+.sr-theme [lang=en] { font-family: var(--sr-font-sans); }
+.sr-theme [lang=ur] { font-family: var(--sr-font-urdu); }
+
+.sr-theme.storefront-shell { background: var(--sr-bg); }
+
+/* Heading defaults (zero-specificity on the element so screen styles still win). */
+.sr-theme :where(h1, h2, h3) { color: var(--sr-ink); letter-spacing: var(--sr-tracking-heading); }
+.sr-theme :where(h1) { font-weight: var(--sr-weight-bold); line-height: var(--sr-lh-h1); }
+.sr-theme :where(h2, h3) { font-weight: var(--sr-weight-semibold); }
+.sr-theme :where(h2) { line-height: var(--sr-lh-h2); }
+.sr-theme :where(h3) { line-height: var(--sr-lh-h3); }
+.sr-theme :where(p) { color: var(--sr-ink-2); }
+
+.sr-theme :where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--sr-primary);
+  outline-offset: 2px;
+}
+
+/* Icons: one stroke weight (1.75) across both customer line-icon sets
+   (CustomerIcon in components/customer-icon.tsx, HomeIcon in components/home-visual.tsx).
+   Only line icons declare stroke="currentColor" on the <svg>; illustrations are untouched. */
+.sr-theme svg[stroke="currentColor"] { stroke-width: var(--sr-icon-stroke); }
+
+/* ---------- 3. Type utilities ---------- */
+.sr-theme .ui-h1 { font-size: var(--sr-text-h1); line-height: var(--sr-lh-h1); font-weight: var(--sr-weight-bold); letter-spacing: var(--sr-tracking-heading); color: var(--sr-ink); margin: 0; }
+.sr-theme .ui-h2 { font-size: var(--sr-text-h2); line-height: var(--sr-lh-h2); font-weight: var(--sr-weight-semibold); letter-spacing: var(--sr-tracking-heading); color: var(--sr-ink); margin: 0; }
+.sr-theme .ui-h3 { font-size: var(--sr-text-h3); line-height: var(--sr-lh-h3); font-weight: var(--sr-weight-semibold); letter-spacing: normal; color: var(--sr-ink); margin: 0; }
+.sr-theme .ui-title { font-size: var(--sr-text-title); line-height: 1.2; font-weight: var(--sr-weight-bold); letter-spacing: var(--sr-tracking-heading); color: var(--sr-ink); margin: 0; }
+.sr-theme .ui-body { font-size: var(--sr-text-body); line-height: var(--sr-lh-body); color: var(--sr-ink-2); }
+.sr-theme .ui-small { font-size: var(--sr-text-small); line-height: var(--sr-lh-small); color: var(--sr-ink-2); }
+.sr-theme .ui-caption { font-size: var(--sr-text-caption); line-height: var(--sr-lh-small); color: var(--sr-ink-2); }
+.sr-theme .ui-num { font-variant-numeric: tabular-nums; }
+html[lang=ur] .sr-theme :is(.ui-h1, .ui-h2, .ui-h3, .ui-title),
+.sr-theme[lang=ur] :is(.ui-h1, .ui-h2, .ui-h3, .ui-title) { letter-spacing: normal; line-height: 1.65; }
+
+/* ---------- 4. Layout ---------- */
+.sr-theme .ui-container { width: calc(100% - 2 * var(--sr-gutter)); max-width: var(--sr-container); margin-inline: auto; }
+.sr-theme .ui-section { padding-block: var(--sr-section-y); }
+.sr-theme .ui-stack { display: grid; gap: var(--sr-space-4); }
+.sr-theme .ui-pad-tabbar { padding-bottom: var(--sr-content-bottom); }
+@media (min-width: 800px) { .sr-theme .ui-pad-tabbar { padding-bottom: var(--sr-space-7); } }
+
+/* Responsive rule: no horizontal overflow at 320px. The storefront header's action group
+   (cart, language, menu) overflowed by ~11px in Urdu at 320px before Phase 1. Tighten
+   its spacing on very narrow screens until the header is redesigned (M1/D1, Phases 2 & 6). */
+@media (max-width: 359px) {
+  .sr-theme.storefront-shell .storefront-header .header-inner { gap: 6px; }
+  .sr-theme.storefront-shell .storefront-actions { gap: 4px; }
+}
+
+/* ---------- 5. Buttons ---------- */
+.sr-theme .ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sr-space-2);
+  min-height: var(--sr-control-h); padding: 10px 18px;
+  border: 1px solid transparent; border-radius: var(--sr-radius-control);
+  font: inherit; font-size: var(--sr-text-button); font-weight: var(--sr-weight-semibold); line-height: 1.3;
+  text-align: center; text-decoration: none; cursor: pointer; box-shadow: none;
+  transition: background-color var(--sr-dur) var(--sr-ease), border-color var(--sr-dur) var(--sr-ease), color var(--sr-dur) var(--sr-ease), transform var(--sr-dur-fast) var(--sr-ease);
+}
+.sr-theme .ui-btn svg { width: 18px; height: 18px; flex: none; }
+.sr-theme .ui-btn:active:not(:disabled) { transform: scale(var(--sr-press-scale)); }
+.sr-theme .ui-btn:disabled, .sr-theme .ui-btn[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.sr-theme .ui-btn--primary { background: var(--sr-primary); border-color: var(--sr-primary); color: var(--sr-on-primary); }
+.sr-theme .ui-btn--primary:hover:not(:disabled) { background: var(--sr-primary-hover); border-color: var(--sr-primary-hover); }
+.sr-theme .ui-btn--secondary { background: var(--sr-surface); border-color: var(--sr-border-strong); color: var(--sr-ink); }
+.sr-theme .ui-btn--secondary:hover:not(:disabled) { background: var(--sr-surface-2); }
+.sr-theme .ui-btn--tertiary { background: transparent; border-color: transparent; color: var(--sr-primary); padding-inline: var(--sr-space-2); }
+.sr-theme .ui-btn--tertiary:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.sr-theme .ui-btn--danger { background: var(--sr-surface); border-color: var(--sr-border-strong); color: var(--sr-danger); }
+.sr-theme .ui-btn--danger:hover:not(:disabled) { background: var(--sr-ice-tint); border-color: var(--sr-danger); }
+.sr-theme .ui-btn--on-dark { background: var(--sr-surface); border-color: var(--sr-surface); color: var(--sr-primary); }
+.sr-theme .ui-btn--on-dark:hover:not(:disabled) { background: var(--sr-surface-2); }
+.sr-theme .ui-btn--lg { min-height: var(--sr-control-h-lg); }
+.sr-theme .ui-btn--sm { min-height: var(--sr-control-h-sm); padding: 6px 12px; font-size: var(--sr-text-small); }
+.sr-theme .ui-btn--block { width: 100%; }
+.sr-theme .ui-icon-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--sr-radius-control); background: transparent; color: var(--sr-ink); cursor: pointer;
+  transition: background-color var(--sr-dur) var(--sr-ease);
+}
+.sr-theme .ui-icon-btn svg { width: var(--sr-icon-nav); height: var(--sr-icon-nav); }
+.sr-theme .ui-icon-btn:hover { background: var(--sr-surface-2); }
+
+/* Retrofit: the shared `.button` class used on storefront/shop/cart/checkout screens. */
+.sr-theme .button {
+  min-height: var(--sr-control-h); padding: 10px 18px; gap: var(--sr-space-2);
+  border-radius: var(--sr-radius-control);
+  font-size: var(--sr-text-button); font-weight: var(--sr-weight-semibold); line-height: 1.3;
+  background: var(--sr-primary); border-color: var(--sr-primary); color: var(--sr-on-primary); box-shadow: none;
+  transition: background-color var(--sr-dur) var(--sr-ease), border-color var(--sr-dur) var(--sr-ease), color var(--sr-dur) var(--sr-ease), transform var(--sr-dur-fast) var(--sr-ease);
+}
+.sr-theme .button.secondary { background: var(--sr-surface); border-color: var(--sr-border-strong); color: var(--sr-ink); }
+.sr-theme .button:hover:not(:disabled) { background: var(--sr-primary-hover); border-color: var(--sr-primary-hover); box-shadow: none; transform: none; }
+.sr-theme .button.secondary:hover:not(:disabled) { background: var(--sr-surface-2); border-color: var(--sr-border-strong); color: var(--sr-ink); }
+.sr-theme .button:active:not(:disabled) { transform: scale(var(--sr-press-scale)); }
+
+/* ---------- 6. Form fields ---------- */
+.sr-theme .ui-field { display: grid; gap: 6px; min-width: 0; }
+.sr-theme .ui-label { font-size: var(--sr-text-label); font-weight: var(--sr-weight-semibold); line-height: 1.4; color: var(--sr-ink); }
+.sr-theme .ui-hint { font-size: var(--sr-text-caption); line-height: var(--sr-lh-small); font-weight: var(--sr-weight-regular); color: var(--sr-ink-2); }
+.sr-theme .ui-error { font-size: var(--sr-text-caption); line-height: var(--sr-lh-small); color: var(--sr-danger); }
+.sr-theme .ui-input {
+  display: block; width: 100%; min-width: 0; min-height: var(--sr-input-h); padding: 11px 14px;
+  border: 1px solid var(--sr-border-input); border-radius: var(--sr-radius-control);
+  background: var(--sr-surface); color: var(--sr-ink); font: inherit; font-size: var(--sr-text-body);
+  transition: border-color var(--sr-dur-fast) var(--sr-ease), box-shadow var(--sr-dur-fast) var(--sr-ease);
+}
+.sr-theme textarea.ui-input { min-height: 112px; resize: vertical; }
+.sr-theme .ui-input::placeholder { color: var(--sr-ink-3); }
+.sr-theme .ui-input:hover { border-color: var(--sr-border-strong); }
+.sr-theme .ui-input:focus, .sr-theme .ui-input:focus-visible { outline: none; border-color: var(--sr-primary); box-shadow: var(--sr-focus-ring); }
+.sr-theme .ui-input[aria-invalid=true] { border-color: var(--sr-danger); }
+.sr-theme .ui-input:disabled, .sr-theme .ui-input[readonly] { background: var(--sr-surface-2); color: var(--sr-ink-2); }
+
+/* Retrofit: generic account/auth-style forms rendered inside customer roots. */
+.sr-theme .account-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) {
+  min-height: var(--sr-input-h); border-color: var(--sr-border-input); border-radius: var(--sr-radius-control);
+}
+.sr-theme .account-form :is(input, select, textarea):focus-visible { outline: none; border-color: var(--sr-primary); box-shadow: var(--sr-focus-ring); }
+.sr-theme .account-form label { font-size: var(--sr-text-label); font-weight: var(--sr-weight-semibold); }
+
+/* ---------- 7. Surfaces ---------- */
+.sr-theme .ui-card {
+  min-width: 0; padding: var(--sr-space-4); background: var(--sr-surface);
+  border: var(--sr-hairline); border-radius: var(--sr-radius-card); box-shadow: none;
+}
+@media (min-width: 768px) { .sr-theme .ui-card { padding: 20px; } }
+.sr-theme .ui-card--interactive { display: block; color: inherit; text-decoration: none; cursor: pointer; transition: border-color var(--sr-dur) var(--sr-ease), background-color var(--sr-dur) var(--sr-ease); }
+.sr-theme .ui-card--interactive:hover { border-color: var(--sr-border-strong); }
+.sr-theme .ui-card--interactive:active { transform: scale(.995); }
+.sr-theme .ui-card--muted { background: var(--sr-surface-2); }
+.sr-theme .ui-card--espresso { background: var(--sr-espresso); border-color: var(--sr-espresso); color: var(--sr-on-espresso); }
+.sr-theme .ui-raised { box-shadow: var(--sr-shadow-raised); }
+.sr-theme .ui-divider { height: 1px; border: 0; margin: 0; background: var(--sr-border); }
+.sr-theme .ui-note {
+  display: flex; gap: var(--sr-space-2); align-items: flex-start; padding: var(--sr-space-3);
+  border-radius: var(--sr-radius-control); background: var(--sr-hover-tint);
+  color: var(--sr-ink-2); font-size: var(--sr-text-small); line-height: var(--sr-lh-small);
+}
+.sr-theme .ui-note svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+
+/* Glass — reserved for the sticky header and the mobile tab bar. */
+.sr-theme .ui-glass {
+  background: var(--sr-glass-bg);
+  -webkit-backdrop-filter: var(--sr-glass-filter);
+  backdrop-filter: var(--sr-glass-filter);
+  border-color: var(--sr-glass-border);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sr-theme .ui-glass { background: rgba(250, 247, 243, .97); }
+}
+
+/* ---------- 8. Chips, status pills, icon tiles ---------- */
+.sr-theme .ui-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--sr-control-h-sm); padding: 0 14px;
+  border: 1px solid var(--sr-border); border-radius: var(--sr-radius-pill); background: var(--sr-surface);
+  color: var(--sr-ink-2); font-size: var(--sr-text-small); font-weight: var(--sr-weight-medium); line-height: 1; white-space: nowrap;
+  cursor: pointer; transition: background-color var(--sr-dur) var(--sr-ease), border-color var(--sr-dur) var(--sr-ease), color var(--sr-dur) var(--sr-ease);
+}
+.sr-theme .ui-chip:hover { border-color: var(--sr-border-strong); color: var(--sr-ink); }
+.sr-theme .ui-chip:is(.is-active, [aria-pressed=true], [aria-current=page], [aria-selected=true]) { background: var(--sr-primary); border-color: var(--sr-primary); color: var(--sr-on-primary); }
+
+.sr-theme .ui-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border-radius: var(--sr-radius-pill); background: var(--sr-surface-2); color: var(--sr-ink-2);
+  font-size: var(--sr-text-caption); font-weight: var(--sr-weight-medium); line-height: 1.4; white-space: nowrap;
+}
+.sr-theme .ui-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.sr-theme .ui-status--success { background: var(--sr-success-tint); color: var(--sr-success); }
+.sr-theme .ui-status--warning { background: var(--sr-warning-tint); color: var(--sr-warning); }
+.sr-theme .ui-status--ice { background: var(--sr-ice-tint); color: var(--sr-ice); }
+.sr-theme .ui-status--primary { background: var(--sr-primary-tint); color: var(--sr-primary); }
+
+.sr-theme .ui-icon-tile {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border-radius: var(--sr-radius-control); background: var(--sr-primary-tint); color: var(--sr-primary);
+}
+.sr-theme .ui-icon-tile svg { width: var(--sr-icon); height: var(--sr-icon); }
+.sr-theme .ui-icon-tile--lg { width: 48px; height: 48px; }
+.sr-theme .ui-icon-tile--lg svg { width: var(--sr-icon-lg); height: var(--sr-icon-lg); }
+.sr-theme .ui-icon-tile--ice { background: var(--sr-ice-tint); color: var(--sr-ice); }
+.sr-theme .ui-icon-tile--solid { background: var(--sr-primary); color: var(--sr-on-primary); }
+.sr-theme .ui-icon-tile--solid.ui-icon-tile--ice { background: var(--sr-ice); color: #fff; }
+
+.sr-theme .ui-icon { width: var(--sr-icon); height: var(--sr-icon); flex: none; stroke-width: var(--sr-icon-stroke); }
+.sr-theme .ui-icon--sm { width: var(--sr-icon-sm); height: var(--sr-icon-sm); }
+.sr-theme .ui-icon--lg { width: var(--sr-icon-lg); height: var(--sr-icon-lg); }
+
+.sr-theme .ui-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--sr-avatar); color: var(--sr-ink); font-size: 13px; font-weight: var(--sr-weight-semibold);
+}
+.sr-theme .ui-avatar--lg { width: 56px; height: 56px; font-size: 18px; }
+
+/* ---------- 9. Skeletons (mirror real layouts; light shimmer) ---------- */
+.sr-theme .ui-skeleton {
+  display: block; border-radius: var(--sr-radius-sm);
+  background: linear-gradient(90deg, var(--sr-skeleton-a) 0%, var(--sr-skeleton-b) 50%, var(--sr-skeleton-a) 100%);
+  background-size: 200% 100%; animation: sr-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes sr-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+
+/* ---------- 10. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .sr-theme :is(.ui-btn, .button, .ui-card--interactive, .ui-chip, .ui-input, .ui-icon-btn) { transition: none !important; }
+  .sr-theme :is(.ui-btn, .button, .ui-card--interactive):active { transform: none !important; }
+  .sr-theme .ui-skeleton { animation: none; background: var(--sr-skeleton-a); }
+}

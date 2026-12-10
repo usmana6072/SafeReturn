@@ -54,7 +54,7 @@ export default async function Home() {
   );
 
   return (
-    <div className="home-page">
+    <div className="home-page sr-theme">
       <ScrollMotionRoot />
       <a href="#main" className="skip-link">
         {t.skip}

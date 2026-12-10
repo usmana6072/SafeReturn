@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getLanguage } from "../lib/i18n";
 import "./globals.css";
 import "./motion.css";
+import "./design-system.css";
+import { interFont, urduFont } from "./fonts";
 
 export const metadata: Metadata = {
   title: "SafeReturn | Stay connected to what matters",
@@ -25,5 +27,5 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const language = await getLanguage();
-  return <html lang={language} dir={language === "ur" ? "rtl" : "ltr"}><body>{children}</body></html>;
+  return <html lang={language} dir={language === "ur" ? "rtl" : "ltr"} className={`${interFont.variable} ${urduFont.variable}`}><body>{children}</body></html>;
 }
