@@ -58,7 +58,7 @@ function NavigationItems({ ur, unread, path }: { ur: boolean; unread?: ReactNode
   const accountActions = <>
     <form action={customerLanguage}><input type="hidden" name="language" value={ur ? "en" : "ur"}/>
       <button type="submit"><CustomerIcon name="language"/>{ur ? "English" : "اردو"}</button></form>
-    <form action={logout}><button type="submit"><CustomerIcon name="logout"/>{ur ? "لاگ آؤٹ" : "Log out"}</button></form>
+    <form action={logout}><button type="submit" className="nav-logout"><CustomerIcon name="logout"/>{ur ? "لاگ آؤٹ" : "Log out"}</button></form>
   </>;
   return <nav className="portal-nav" aria-label={ur ? "کسٹمر نیویگیشن" : "Customer navigation"}>
     {primary.map(link)}

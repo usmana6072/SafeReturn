@@ -5,15 +5,24 @@ import { CustomerIcon } from "./customer-icon";
 import { CustomerNavigation } from "./customer-navigation";
 import "./customer-portal.css";
 
-export function CustomerShell({ ur, children, unread }: { ur: boolean; children: ReactNode; unread?: ReactNode }) {
+/** Up to two initials from a display name; empty when there is nothing usable. */
+export function initialsOf(name: unknown) {
+  if (typeof name !== "string") return "";
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
+  const letters = words.length === 1 ? [words[0]] : [words[0], words[words.length - 1]];
+  return letters.map(word => Array.from(word)[0]).join("").toLocaleUpperCase().slice(0, 4);
+}
+
+export function CustomerShell({ ur, children, unread, initials }: { ur: boolean; children: ReactNode; unread?: ReactNode; initials?: string }) {
   return <div className="customer-portal sr-theme" dir={ur ? "rtl" : "ltr"} lang={ur ? "ur" : "en"}>
     <a className="skip-link" href="#main-content">{ur ? "مواد پر جائیں" : "Skip to content"}</a>
     <header className="portal-header">
-      <Link className="brand" href="/dashboard"><img src="/icon-192.png" width="34" height="34" alt=""/>SafeReturn</Link>
+      <Link className="brand" href="/dashboard"><img src="/icon-192.png" width="32" height="32" alt=""/>SafeReturn</Link>
       <div className="header-controls">
         <Link href="/inbox?status=new" prefetch={false} className="header-bell"><CustomerIcon name="bell"/>
           <span className="sr-only">{ur ? "فائنڈر پیغامات کی اطلاعات" : "Finder message notifications"}</span>{unread}</Link>
-        <Link href="/account" prefetch={false} className="header-avatar" aria-label={ur ? "اکاؤنٹ کی ترتیبات" : "Account settings"}><CustomerIcon name="account"/></Link>
+        <Link href="/account" prefetch={false} className="header-avatar" aria-label={ur ? "اکاؤنٹ کی ترتیبات" : "Account settings"}>{initials ? <span aria-hidden="true">{initials}</span> : <CustomerIcon name="account"/>}</Link>
       </div>
     </header>
     <div className="layout"><main id="main-content" tabIndex={-1} className="portal-main">{children}</main>

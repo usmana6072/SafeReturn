@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { customerSession, unreadMessages } from "../../lib/customer-dashboard";
-import { CustomerShell, Unavailable } from "../../components/customer";
+import { CustomerShell, Unavailable, initialsOf } from "../../components/customer";
 import { getLanguage } from "../../lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +19,5 @@ export default async function Layout({ children }: { children: React.ReactNode }
   try { session = await customerSession(); } catch { return <CustomerShell ur={ur}><Unavailable ur={ur} /></CustomerShell>; }
   if (!session) redirect("/login");
   const unread = <Suspense fallback={null}><UnreadIndicator token={session.token} ur={ur}/></Suspense>;
-  return <CustomerShell ur={ur} unread={unread}>{children}</CustomerShell>;
+  return <CustomerShell ur={ur} unread={unread} initials={initialsOf(session.user.user_metadata?.display_name)}>{children}</CustomerShell>;
 }
