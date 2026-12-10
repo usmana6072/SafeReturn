@@ -10,6 +10,7 @@ function Notice({ state, ur, signup = false }: { state: FormState; ur: boolean; 
   if (state.status === "idle") return null;
   const messages = {
     invalid: ur ? "درست معلومات درج کریں۔" : "Check your details and try again.",
+    mismatch: ur ? "پاس ورڈ ایک جیسے نہیں ہیں۔" : "The passwords do not match.",
     denied: signup
       ? (ur ? "اکاؤنٹ نہیں بنایا جا سکا۔ معلومات چیک کریں یا موجودہ اکاؤنٹ سے لاگ اِن کریں۔" : "Unable to create an account. Check your details or sign in to an existing account.")
       : (ur ? "سائن اِن نہیں ہو سکا۔ معلومات اور ای میل کی تصدیق چیک کریں۔" : "Unable to sign in. Check your details and email confirmation."),
