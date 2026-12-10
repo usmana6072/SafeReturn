@@ -49,10 +49,25 @@ export function ScrollMotionRoot() {
       node.querySelectorAll(TARGET_SELECTOR).forEach(prepare);
     }
 
-    scan(document);
+    // Tag elements only after React has hydrated them (P2-15): doing it earlier changes
+    // server-rendered attributes of streamed Suspense content and triggers a hydration warning.
+    let timer: number | undefined;
+    const pending = new Set<Element>();
+    function flush() {
+      timer = undefined;
+      pending.forEach(node => { if (node.isConnected) scan(node); });
+      pending.clear();
+    }
+    function schedule(node: Element) {
+      pending.add(node);
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(flush, 300);
+    }
+    if (document.readyState === "complete") schedule(document.documentElement);
+    else window.addEventListener("load", () => schedule(document.documentElement), { once: true });
     const mutations = new MutationObserver(records => {
       for (const record of records) record.addedNodes.forEach(node => {
-        if (node instanceof Element) scan(node);
+        if (node instanceof Element) schedule(node);
       });
     });
     mutations.observe(document.body, { childList: true, subtree: true });
@@ -60,6 +75,7 @@ export function ScrollMotionRoot() {
     return () => {
       observer.disconnect();
       mutations.disconnect();
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, []);
 
