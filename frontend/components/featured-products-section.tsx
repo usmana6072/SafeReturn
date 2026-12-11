@@ -1,5 +1,5 @@
 import { getCatalog } from "../lib/catalog";
-import { FeaturedCatalog } from "./catalog";
+import { HomeShowcase } from "./home-showcase";
 
 export async function FeaturedProductsSection({
   language,
@@ -10,5 +10,12 @@ export async function FeaturedProductsSection({
 }) {
   const featured = await getCatalog(true);
   const catalog = !featured.unavailable && featured.products.length === 0 ? await getCatalog() : featured;
-  return <FeaturedCatalog catalog={catalog} language={language} home emptyText={emptyText} />;
+  return (
+    <HomeShowcase
+      products={catalog.products}
+      unavailable={catalog.unavailable}
+      language={language}
+      emptyText={emptyText}
+    />
+  );
 }

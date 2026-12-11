@@ -1,12 +1,12 @@
 {
   "skip": "Skip to content",
-  "products": "QR stickers",
+  "products": "Collection",
   "how": "How it works",
   "help": "FAQs",
   "menu": "Menu",
   "eyebrow": "STAY CONNECTED TO WHAT MATTERS",
   "title": "A simple scan can help return what matters.",
-  "intro": "Choose a Lost or Emergency QR. Each purchased item has its own profile, with the details you choose to share.",
+  "intro": "Choose a Lost & Found or Emergency / ICE QR. Each purchased item has its own profile, with the details you choose to share.",
   "primary": "Explore QR stickers",
   "secondary": "See how it works",
   "chips": [
@@ -15,7 +15,7 @@
     "English + اردو"
   ],
   "pair": "Two purposes. Choose your QR.",
-  "lost": "Lost item",
+  "lost": "Lost & Found",
   "lostText": "Help a finder contact you about a misplaced belonging.",
   "ice": "Emergency / ICE",
   "iceText": "Choose the emergency information you want to publish.",
@@ -27,7 +27,7 @@
   "steps": [
     [
       "Choose your QR",
-      "Pick Lost or Emergency, and select your preferred size."
+      "Pick Lost & Found or Emergency / ICE, and select your preferred size."
     ],
     [
       "Place your order",
@@ -49,20 +49,36 @@
   "privacyTitle": "Your details. Your choice.",
   "privacyText": "One account can manage multiple independent QRs. Each item has its own editable profile. All printed copies of that item open the same profile.",
   "copiesTitle": "More copies, the same profile.",
-  "copiesText": "Three printed Lost stickers use one Lost QR identity. Editing that profile updates the information reached by every copy.",
+  "copiesText": "Three printed Lost & Found stickers use one Lost & Found QR identity. Editing that profile updates the information reached by every copy.",
   "faqTitle": "Good to know.",
   "faqs": [
     [
-      "What is the difference between Lost and Emergency QR?",
-      "Lost profiles help finders get in touch about an item. Emergency profiles share the emergency details you choose to publish. The two profiles are edited separately."
+      "What is the difference between Lost & Found and Emergency / ICE?",
+      "Lost & Found lets a finder contact you about a misplaced belonging. Emergency / ICE shares the emergency details you choose to publish. Each type has its own profile, edited separately."
+    ],
+    [
+      "What happens when someone scans my QR?",
+      "Their phone camera opens a SafeReturn web page, so no app is needed. A Lost & Found page shows the item details you chose and lets the finder send you a message, optionally sharing their location. An Emergency / ICE page shows the details you published, such as a name, blood group and emergency contacts. Contact numbers appear only after the person taps to reveal them."
     ],
     [
       "Can I update my information later?",
-      "Yes. Each QR identity has its own editable profile under your account."
+      "Yes. Each QR identity has its own profile in your account, and changes apply to every printed copy of that item."
+    ],
+    [
+      "How do I activate my QR?",
+      "When your sticker arrives, log in and activate it from your account, then choose which details visitors can see."
     ],
     [
       "Do extra printed copies create more profiles?",
       "No. All sizes and copies of the same item share one QR profile. Choose a separate item identity when you want another profile."
+    ],
+    [
+      "Does SafeReturn guarantee recovery or emergency help?",
+      "No. SafeReturn facilitates contact. It does not guarantee item recovery or medical care, and it is not an emergency service. If someone is in immediate danger, contact local emergency services."
+    ],
+    [
+      "Where can I get help?",
+      "The Help page explains how scans, finder messages and privacy work. Finder messages arrive in your SafeReturn inbox."
     ]
   ],
   "safety": "SafeReturn facilitates contact. It does not guarantee item recovery or medical care.",
@@ -182,7 +198,7 @@
     }
   },
   "home": {
-    "navShop": "Shop QR tags",
+    "navShop": "Shop QR stickers",
     "login": "Log in",
     "start": "Find your QR",
     "heroNote": "A little preparation. A more connected everyday.",
@@ -197,6 +213,16 @@
     "iceFor": "For the details that matter",
     "collectionIntro": "Choose your tag, pick your copies, and make it your own.",
     "viewCollection": "Explore the collection",
+    "lostName": "Lost & Found",
+    "iceName": "Emergency / ICE",
+    "lostLine": "A finder can contact you about a misplaced belonging.",
+    "iceLine": "Someone can access the emergency information you choose to share.",
+    "lostCta": "Choose Lost & Found",
+    "iceCta": "Choose Emergency / ICE",
+    "allProducts": "All products",
+    "bestOn": "Best on",
+    "lostBest": "Bags, laptops, luggage, keys",
+    "iceBest": "Helmets, vehicles, bags",
     "howIntro": "From your first sticker to the details you share, you're in control.",
     "privacyEyebrow": "PERSONAL BY DESIGN",
     "profileFeature": "A profile for each item",
@@ -209,12 +235,45 @@
     "faqIntro": "Everything you need to get started.",
     "closingEyebrow": "BE READY FOR THE EVERYDAY",
     "closingTitle": "Small sticker. Thoughtful connection.",
-    "closingText": "Choose a QR for your everyday belongings or the emergency information you want to make accessible.",
+    "closingText": "Choose Lost & Found for the things you carry, or Emergency / ICE for the details that matter.",
     "footerPurpose": "Thoughtfully connected, wherever life takes you.",
     "footerNavigate": "Explore",
     "footerAccount": "Your SafeReturn",
     "support": "Help & support",
     "account": "My account",
-    "illustration": "Product illustration"
+    "illustration": "Product illustration",
+    "footerProducts": "Products",
+    "footerSupport": "Support",
+    "activate": "Activate your QR",
+    "orders": "Your orders",
+    "privacyHelp": "How privacy works",
+    "demo": {
+      "title": "What a scan shows",
+      "intro": "A fictional preview of the page someone sees after scanning. Nothing here is real, and nothing is sent.",
+      "tabs": "Choose a QR type",
+      "lostNote": "A finder sees the item details you chose and can send you a message. Sharing their location is optional.",
+      "iceNote": "Someone sees the emergency details you published. Contact numbers appear only after they tap to reveal.",
+      "badge": "Demonstration · fictional data · nothing is sent",
+      "lostHeading": "Found this item?",
+      "lostLabel": "Navy backpack",
+      "lostText": "Green zip tag. Thank you for helping it find its way home.",
+      "lostReward": "Reward:",
+      "lostRewardText": "a thank-you coffee",
+      "message": "Message to the owner",
+      "messagePlaceholder": "Write a message",
+      "shareLocation": "Share my location (optional)",
+      "send": "Send message",
+      "iceHeading": "Emergency Information",
+      "iceBadge": "ICE · EMERGENCY ID",
+      "iceName": "Sample Person",
+      "bloodGroup": "Blood group",
+      "bloodValue": "A+",
+      "contacts": "Emergency Contacts",
+      "relation": "Sibling",
+      "contactName": "Sample Contact",
+      "reveal": "Show number",
+      "numberDemo": "0000 0000000 (demo)",
+      "disclaimer": "Owner-provided information is not medically verified."
+    }
   }
 }

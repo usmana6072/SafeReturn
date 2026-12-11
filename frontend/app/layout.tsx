@@ -4,10 +4,12 @@ import "./globals.css";
 import "./motion.css";
 import "./design-system.css";
 import { interFont, urduFont } from "./fonts";
+import { siteBaseUrl } from "../lib/site-url";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteBaseUrl()),
   title: "SafeReturn | Stay connected to what matters",
-  description: "Paired Lost and Emergency QR stickers with independently editable profiles.",
+  description: "Lost & Found and Emergency / ICE QR stickers. Each item has its own editable profile, so a finder or someone helping can reach the details you choose to share.",
   applicationName: "SafeReturn",
   icons: {
     icon: [
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: "SafeReturn | Stay connected to what matters",
-    description: "Paired Lost and Emergency QR stickers with independently editable profiles.",
+    description: "Lost & Found and Emergency / ICE QR stickers. Each item has its own editable profile, so a finder or someone helping can reach the details you choose to share.",
     siteName: "SafeReturn",
     type: "website",
   },
