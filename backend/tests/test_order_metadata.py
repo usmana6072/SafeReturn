@@ -15,10 +15,20 @@ from test_auth import verifier as _verifier
 from test_health import ASGIClient
 
 from app.api.auth import AccessError, access_error
-from app.api.v1.order_metadata import PATH, install
+from app.api.v1.order_metadata import PATH, SINGLE_PATH, install
 from app.core.config import Settings
 
 verifier = _verifier
+
+
+def test_single_qr_directory_rejects_guest_and_operations_review(env):
+    client, database, headers, _ = env
+    assert client.get(SINGLE_PATH).status_code == 401
+    assert (
+        client.get(SINGLE_PATH + "?review=required", headers=headers()).status_code
+        == 403
+    )
+    assert not any("FROM public.orders o" in sql for sql, _ in database.calls)
 
 
 class Result:

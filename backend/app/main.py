@@ -33,6 +33,7 @@ from app.api.v1.print_queries import install as install_print_queries
 from app.api.v1.print_templates import install as install_print_templates
 from app.api.v1.printing import router as printing_router
 from app.api.v1.privacy_exports import router as privacy_exports_router
+from app.api.v1.production_shipments import router as production_shipments_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.public_actions import router as public_actions_router
 from app.api.v1.public_config import router as public_config_router
@@ -109,6 +110,7 @@ def create_app(
     application.include_router(printing_router, prefix="/api/v1")
     application.include_router(fulfillment_router, prefix="/api/v1")
     application.include_router(fulfillment_queries_router, prefix="/api/v1")
+    application.include_router(production_shipments_router, prefix="/api/v1")
     application.include_router(public_actions_router, prefix="/api/v1")
     application.include_router(public_config_router, prefix="/api/v1")
     install_abuse_reports(application)

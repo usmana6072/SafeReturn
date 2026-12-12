@@ -1,4 +1,4 @@
-"""Independent staff order metadata. Orders-only SQL; no fulfillment service."""
+"""Bounded staff order metadata and the single QR payment review projection."""
 
 import base64
 import hashlib
@@ -19,6 +19,15 @@ from app.api.auth import AccessError, Authenticated, authorize, require_staff
 from app.core.profile_crypto import ProfileCryptoUnavailable, decrypt, encrypt, key
 
 PATH = "/api/v1/admin/order-metadata"
+SINGLE_PATH = "/api/v1/admin/order-metadata/single-qr"
+FULFILLMENT = (
+    "unallocated",
+    "allocated",
+    "packed",
+    "dispatched",
+    "delivered",
+    "exception",
+)
 NAMESPACE = "admin-order-metadata:v1:roles-operations-finance"
 ORDERS = ("draft", "placed", "processing", "fulfilled", "cancelled")
 PAYMENTS = (
@@ -85,6 +94,20 @@ class Page(Closed):
     as_of: str
 
 
+class SingleItem(Item):
+    fulfillment_status: Literal[
+        "unallocated", "allocated", "packed", "dispatched", "delivered", "exception"
+    ]
+
+
+class SinglePage(Page):
+    items: list[SingleItem] = Field(max_length=100)
+    counts: (
+        dict[Literal["orders", "awaiting_transfer", "verified", "delivered"], int]
+        | None
+    )
+
+
 class MetadataRoute(APIRoute):
     def get_route_handler(self):
         original = super().get_route_handler()
@@ -126,6 +149,22 @@ QUERY_SCHEMAS = {
 
 
 @router.get(
+    "/admin/order-metadata/single-qr",
+    operation_id="admin_single_qr_order_directory",
+    response_model=SinglePage,
+    openapi_extra={
+        "parameters": [
+            {"name": name, "in": "query", "required": False, "schema": schema}
+            for name, schema in {
+                **QUERY_SCHEMAS,
+                "fulfillment_status": {"type": "string", "enum": list(FULFILLMENT)},
+                "review": {"type": "string", "enum": ["required"]},
+                "counts": {"type": "string", "enum": ["1"]},
+            }.items()
+        ]
+    },
+)
+@router.get(
     "/admin/order-metadata",
     operation_id="admin_order_metadata_list",
     response_model=Page,
@@ -138,6 +177,7 @@ QUERY_SCHEMAS = {
 )
 async def order_metadata(request: Request, context: Authenticated):
     require_staff(context, "operations", "finance")
+    single = request.scope["route"].operation_id == "admin_single_qr_order_directory"
     q = request.query_params
     fields = {
         "order_number",
@@ -149,6 +189,8 @@ async def order_metadata(request: Request, context: Authenticated):
         "limit",
         "cursor",
     }
+    if single:
+        fields.update(("fulfillment_status", "review", "counts"))
     if len(str(request.url).encode()) > 8192 or any(
         k not in fields or len(q.getlist(k)) != 1 for k in q
     ):
@@ -158,7 +200,16 @@ async def order_metadata(request: Request, context: Authenticated):
             invalid()
     if request.headers.get("content-encoding"):
         invalid()
+    fulfillment, review = q.get("fulfillment_status"), q.get("review")
+    if review is not None:
+        require_staff(context, "finance")
     try:
+        if (
+            (fulfillment is not None and fulfillment not in FULFILLMENT)
+            or review not in (None, "required")
+            or q.get("counts") not in (None, "1")
+        ):
+            raise ValueError()
         number = q.get("order_number")
         if number is not None and (
             not 1 <= len(number) <= 40
@@ -204,6 +255,10 @@ async def order_metadata(request: Request, context: Authenticated):
         "sort": direction,
         "limit": limit,
     }
+    if single:
+        filters.update(
+            commerce_model="single_qr", fulfillment_status=fulfillment, review=review
+        )
     digest = hashlib.sha256(
         json.dumps(filters, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -253,12 +308,26 @@ async def order_metadata(request: Request, context: Authenticated):
         ):
             invalid("INVALID_CURSOR")
     order, comparison = ("DESC", "<") if direction == "newest" else ("ASC", ">")
+    extra_column = ",o.fulfillment_status" if single else ""
+    conditions = ""
+    if single:
+        conditions = """
+          AND o.commerce_model='single_qr'
+          AND (CAST(:fulfillment AS text) IS NULL OR o.fulfillment_status=:fulfillment)
+        """
+    if review:
+        conditions += """
+          AND o.order_status='placed' AND o.payment_status IN ('proof_submitted','under_review')
+          AND EXISTS (SELECT 1 FROM public.payment_attempts a
+                      WHERE a.order_id=o.id AND a.state IN ('submitted','under_review'))
+        """
     # Only fixed SQL fragments selected above are interpolated. All values are bound.
     rows = (
         context.session.execute(
             text(f"""SELECT o.id AS order_id,o.order_number,o.order_status,o.payment_status,
-      o.currency_code,o.total_pkr AS total_amount,o.created_at,o.placed_at
+      o.currency_code,o.total_pkr AS total_amount,o.created_at,o.placed_at{extra_column}
       FROM public.orders o WHERE public.sr_is_staff(ARRAY['operations','finance'])
+      {conditions}
       AND o.created_at<=:as_of
       AND (CAST(:number AS text) IS NULL OR o.order_number=:number)
       AND (CAST(:status AS text) IS NULL OR o.order_status=:status)
@@ -278,6 +347,7 @@ async def order_metadata(request: Request, context: Authenticated):
                 "after": after,
                 "ident": ident,
                 "lim": limit + 1,
+                **({"fulfillment": fulfillment} if single else {}),
             },
         )
         .mappings()
@@ -295,7 +365,7 @@ async def order_metadata(request: Request, context: Authenticated):
                 or amount != amount.quantize(Decimal(".01"))
             ):
                 raise ValueError()
-            item = Item.model_validate(
+            item = (SingleItem if single else Item).model_validate(
                 {
                     **row,
                     "order_id": str(UUID(str(row["order_id"]))),
@@ -338,10 +408,35 @@ async def order_metadata(request: Request, context: Authenticated):
         ).decode()
         if len(next_cursor) > 2048:
             raise AccessError(503)
-    require_staff(
-        authorize(context.session, context.principal), "operations", "finance"
-    )
-    return Page(items=items, next_cursor=next_cursor, as_of=utc(as_of))
+    counts = None
+    if single and q.get("counts") == "1" and not token and not review:
+        # Each independent count stops at 1,000.
+        counts = dict(
+            context.session.execute(
+                text("""
+          SELECT
+            (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE commerce_model='single_qr'
+              LIMIT 1000) n) AS orders,
+            (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE commerce_model='single_qr'
+              AND order_status='placed' AND payment_status='awaiting_transfer' LIMIT 1000) n) AS awaiting_transfer,
+            (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE commerce_model='single_qr'
+              AND payment_status='verified' LIMIT 1000) n) AS verified,
+            (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE commerce_model='single_qr'
+              AND fulfillment_status='delivered' LIMIT 1000) n) AS delivered
+        """)
+            )
+            .mappings()
+            .one()
+        )
+    current = authorize(context.session, context.principal)
+    if review:
+        require_staff(current, "finance")
+    else:
+        require_staff(current, "operations", "finance")
+    page = {"items": items, "next_cursor": next_cursor, "as_of": utc(as_of)}
+    if single:
+        return SinglePage(**page, counts=counts)
+    return Page(**page)
 
 
 def install(application):
@@ -350,7 +445,7 @@ def install(application):
     @application.middleware("http")
     async def metadata_headers(request, call_next):
         response = await call_next(request)
-        if request.url.path.rstrip("/") == PATH:
+        if request.url.path.rstrip("/") in (PATH, SINGLE_PATH):
             for k, v in HEADERS.items():
                 response.headers[k] = v
         return response

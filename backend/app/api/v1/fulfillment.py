@@ -317,6 +317,7 @@ class ShipmentRequest(Closed):
 class ShipmentForOrder(Closed):
     carrier: str = Field(min_length=1, max_length=80)
     tracking_reference: str | None = Field(default=None, min_length=1, max_length=150)
+    require_physical_qa: bool = Field(default=False, strict=True)
 
 
 @router.get("/admin/shipments/{shipment_id}/items", operation_id="typed-shipment-items")
@@ -338,6 +339,7 @@ class ShipmentUpdate(Closed):
     packing_confirmed: bool = Field(default=False, strict=True)
     reason: str = Field(default="Courier confirmed delivery", min_length=4, max_length=500)
     received_by: str | None = Field(default=None, max_length=120)
+    require_physical_qa: bool = Field(default=False, strict=True)
 
 
 def command(context, request, operation, payload, work):
@@ -454,18 +456,43 @@ def eligible(s, oid, *, template_clear=True):
         fail(409, "ORDER_NOT_READY_TO_SHIP")
 
 
+CURRENT_PHYSICAL_QA = """
+    EXISTS (
+        SELECT 1 FROM public.print_jobs j
+        JOIN public.print_artifacts a ON a.print_job_id=j.id AND a.format='pdf'
+        WHERE j.order_id=o.id AND j.status='qa_passed' AND a.deleted_at IS NULL
+          AND a.deletion_hold_reason IS DISTINCT FROM 'retention.deleting'
+          AND (a.retention_until IS NULL OR a.retention_until>clock_timestamp())
+          AND j.job_revision=(SELECT max(n.job_revision) FROM public.print_jobs n WHERE n.order_id=o.id)
+          AND COALESCE((SELECT q.approved AND q.artifact_sha256=a.sha256_hex
+            FROM public.print_job_qa q WHERE q.print_job_id=j.id
+            ORDER BY q.created_at DESC,q.id DESC LIMIT 1), false)
+    )
+"""
+
+
+def require_current_physical_qa(session, order_id):
+    if not session.execute(text(
+        "SELECT " + CURRENT_PHYSICAL_QA + " FROM public.orders o WHERE o.id=:id"
+    ), {"id": order_id}).scalar_one():
+        fail(409, "PHYSICAL_QA_REQUIRED")
+
+
 @router.post("/admin/shipments", operation_id="API-095", status_code=201)
 def create_shipment(body: ShipmentRequest, context: Authenticated, request: Request):
+    require_staff(context, "operations")
     return create_order_shipment(body.order_id, body.carrier, None, body.reason, context, request, body)
 
 
 @router.post("/admin/orders/{order_id}/shipment", operation_id="create-order-shipment", status_code=201)
 def create_shipment_from_order(order_id: UUID, body: ShipmentForOrder, context: Authenticated, request: Request):
-    result = create_order_shipment(order_id, body.carrier, body.tracking_reference, "Operations created a tracked shipment", context, request)
+    require_staff(context, "operations")
+    result = create_order_shipment(order_id, body.carrier, body.tracking_reference, "Operations created a tracked shipment", context, request,
+                                   require_physical_qa=body.require_physical_qa)
     return {key: result[key] for key in ("shipment_id", "order_id", "status")}
 
 
-def create_order_shipment(order_id, carrier, tracking, reason, context, request, selection=None):
+def create_order_shipment(order_id, carrier, tracking, reason, context, request, selection=None, *, require_physical_qa=False):
     def work(s, settings):
         order = lock_order(s, order_id)
         if rows(s, "SELECT id FROM public.shipments WHERE order_id=:id", id=order_id):
@@ -473,6 +500,8 @@ def create_order_shipment(order_id, carrier, tracking, reason, context, request,
         if order["fulfillment_status"] != "allocated":
             fail(409, "SHIPMENT_CONFLICT")
         eligible(s, order_id)
+        if require_physical_qa:
+            require_current_physical_qa(s, order_id)
         snap = shipping(s, settings, order_id)
         address = snap["shipping_address_id"]
         if selection and str(address) != str(selection.shipping_address_id):
@@ -528,6 +557,7 @@ def create_order_shipment(order_id, carrier, tracking, reason, context, request,
 
     payload = selection.model_dump() if selection else {
         "order_id": order_id, "carrier": carrier, "tracking_reference": tracking, "reason": reason,
+        **({"require_physical_qa": True} if require_physical_qa else {}),
     }
     return command(context, request, "shipment.create", payload, work)
 
@@ -582,9 +612,8 @@ def update_order_shipment(order_id: UUID, body: ShipmentUpdate, context: Authent
 
 
 @router.patch("/admin/shipments/{shipment_id}", operation_id="API-096")
-def update_shipment(
-    shipment_id: UUID, body: ShipmentUpdate, context: Authenticated, request: Request
-):
+def update_shipment(shipment_id: UUID, body: ShipmentUpdate, context: Authenticated, request: Request):
+    require_staff(context, "operations")
     def work(s, settings):
         found = rows(
             s, "SELECT order_id FROM public.shipments WHERE id=:id", id=shipment_id
@@ -608,6 +637,8 @@ def update_shipment(
             fail(409, "INVALID_SHIPMENT_TRANSITION")
         if row["status"] in {"preparing", "packed"}:
             eligible(s, oid)
+            if body.require_physical_qa:
+                require_current_physical_qa(s, oid)
             dispatch_shipment(s, shipment_id, oid, context.principal.user_id, row["status"])
         eligible(s, oid, template_clear=False)
         tracking = body.tracking_reference or row["tracking_reference"]
@@ -633,7 +664,8 @@ def update_shipment(
         }, shipment_id
 
     res = command(
-        context, request, "shipment.update:" + str(shipment_id), body.model_dump(), work
+        context, request, "shipment.update:" + str(shipment_id),
+        body.model_dump(exclude={"require_physical_qa"} if not body.require_physical_qa else None), work
     )
     if body.status == "delivered":
         from app.workers.print_service import trigger_print_worker
@@ -680,8 +712,28 @@ def operations_order_detail(order_id: UUID, context: Authenticated, request: Req
 def staff_order_summary(order_id: UUID, context: Authenticated):
     require_staff(context, "operations", "finance")
     orders = rows(context.session, """SELECT id,order_number,order_status,payment_status,fulfillment_status,
-       currency_code,subtotal_pkr,shipping_pkr,tax_pkr,discount_pkr,total_pkr,created_at,placed_at
+       currency_code,subtotal_pkr,shipping_pkr,tax_pkr,discount_pkr,total_pkr,created_at,placed_at,commerce_model,
+       jsonb_build_object('subtotal', subtotal_pkr::text, 'shipping', shipping_pkr::text,
+           'tax', tax_pkr::text, 'discount', discount_pkr::text, 'total', total_pkr::text) AS amounts
        FROM public.orders WHERE id=:id""", id=order_id)
     if not orders:
         raise AccessError(404)
-    return {**orders[0], "order_items": order_products(context.session, [order_id])[order_id]}
+    summary = {**orders[0], "order_items": order_products(context.session, [order_id])[order_id]}
+    if summary["commerce_model"] == "single_qr":
+        summary["single_qr_items"] = rows(context.session, """
+            SELECT i.product_name_snapshot, i.qr_type_snapshot, i.quantity,
+                   i.unit_price_snapshot::text AS unit_price, i.line_total::text AS line_total,
+                   COALESCE(jsonb_agg(jsonb_build_object('variant', s.variant_name_snapshot,
+                     'size_mm', s.size_mm_snapshot::text, 'copies', s.copies) ORDER BY s.id)
+                     FILTER (WHERE s.id IS NOT NULL), '[]'::jsonb) AS sizes
+            FROM public.order_logical_items i
+            LEFT JOIN public.order_item_sizes s ON s.logical_item_id=i.id
+            WHERE i.order_id=:id GROUP BY i.id ORDER BY i.created_at,i.id
+        """, id=order_id)
+        print_row = rows(context.session, """
+            SELECT status FROM public.print_jobs WHERE order_id=:id
+            AND public.sr_is_staff(ARRAY['operations']) ORDER BY job_revision DESC LIMIT 1
+        """, id=order_id)
+        if print_row:
+            summary["print_status"] = print_row[0]["status"]
+    return summary
