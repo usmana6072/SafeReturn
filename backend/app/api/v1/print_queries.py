@@ -36,6 +36,7 @@ Sort = Literal["oldest", "newest"]
 
 
 class Filters(Closed):
+    commerce_model: Literal["single_qr"] | None = None
     job_id: UUID | None = None
     order_id: UUID | None = None
     order_number: str | None = Field(default=None, min_length=1, max_length=40)
@@ -162,7 +163,7 @@ def decode(settings, actor, token, filters, sort):
         )
         pos = Position.model_validate_json(value)
         if (
-            pos.filters != filters.model_dump_json()
+            pos.filters != cursor_filters(filters)
             or pos.sort != sort
             or pos.at > pos.as_of
             or pos.as_of > datetime.now(UTC)
@@ -173,8 +174,13 @@ def decode(settings, actor, token, filters, sort):
         fail(422, "INVALID_CURSOR")
 
 
+def cursor_filters(filters):
+    return filters.model_dump_json(exclude={"commerce_model"} if filters.commerce_model is None else None)
+
+
 WHERE = """FROM public.print_jobs j JOIN public.orders o ON o.id=j.order_id
  WHERE public.sr_is_staff(ARRAY['operations']) AND j.created_at<=:as_of
+ AND (CAST(:commerce_model AS text) IS NULL OR o.commerce_model=:commerce_model)
  AND (CAST(:job_id AS uuid) IS NULL OR j.id=:job_id)
  AND (CAST(:order_id AS uuid) IS NULL OR j.order_id=:order_id)
  AND (CAST(:order_number AS text) IS NULL OR o.order_number=:order_number)
@@ -292,7 +298,7 @@ def jobs(context: Authenticated, request: Request):
                 settings,
                 actor,
                 Position(
-                    filters=filters.model_dump_json(),
+                    filters=cursor_filters(filters),
                     sort=sort,
                     as_of=as_of,
                     at=items[-1].created_at,

@@ -33,6 +33,8 @@ export async function productRequest<T>(path: string, options: {
     key?: string;
     upload?: boolean;
     cursor?: string;
+    limit?: number;
+    singleQr?: boolean;
     signal?: AbortSignal;
 } = {}): Promise<T> {
     const method = options.method ?? 'GET';
@@ -40,10 +42,15 @@ export async function productRequest<T>(path: string, options: {
     const query = new URLSearchParams({ path });
     if (options.cursor)
         query.set('cursor', options.cursor);
+    if (options.limit !== undefined)
+        query.set('limit', String(options.limit));
+    if (options.singleQr)
+        query.set('commerce_model', 'single_qr');
     const write = method !== 'GET';
     let response: Response;
     try {
-        response = await fetch('/admin/catalog-api' + (write ? '' : '?' + query), { method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ?? AbortSignal.timeout(18000), headers: write ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' }, body: write ? JSON.stringify({ path, method, body: options.body, key: options.key, version: options.version, ...(options.upload ? { authorize_upload: true } : {}) }) : undefined });
+        const deadline = AbortSignal.timeout(18000);
+        response = await fetch('/admin/catalog-api' + (write ? '' : '?' + query), { method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline, headers: write ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' }, body: write ? JSON.stringify({ path, method, body: options.body, key: options.key, version: options.version, ...(options.upload ? { authorize_upload: true } : {}) }) : undefined });
     }
     catch {
         throw new ProductApiError(503);

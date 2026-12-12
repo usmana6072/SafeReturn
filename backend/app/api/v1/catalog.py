@@ -535,14 +535,17 @@ def admin_products(
     context: Authenticated,
     limit: int = Query(100, ge=1, le=100),
     cursor: UUID | None = None,
+    commerce_model: Literal["single_qr"] | None = None,
 ):
     guard(context)
+    where = "WHERE (CAST(:cursor AS uuid) IS NULL OR id > :cursor)"
+    params = {"cursor": cursor, "limit": limit + 1, "commerce_model": commerce_model}
+    if commerce_model is not None:
+        where += " AND commerce_model = :commerce_model"
     rows = (
         context.session.execute(
-            text(
-                "SELECT * FROM public.products WHERE (CAST(:cursor AS uuid) IS NULL OR id>:cursor) ORDER BY id LIMIT :limit"
-            ),
-            {"cursor": cursor, "limit": limit + 1},
+            text(f"SELECT * FROM public.products {where} ORDER BY id LIMIT :limit"),
+            params,
         )
         .mappings()
         .all()

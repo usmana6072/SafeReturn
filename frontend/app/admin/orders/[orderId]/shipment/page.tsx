@@ -10,6 +10,6 @@ export default async function Page({ params }: { params: Promise<{ orderId: stri
   const { orderId } = await params;
   if (!uuid(orderId)) notFound();
   return <AdminPage path="/admin/shipments" capability="fulfillment.manage">{(staff, ur) =>
-    staff.roles.includes('operations') ? <OrderShipmentForm key={orderId} orderId={orderId} ur={ur} /> : <AdminNotice ur={ur} denied />}
+    staff.roles.includes('operations') ? <OrderShipmentForm key={orderId} orderId={orderId} ur={ur} capabilities={staff.capabilities} /> : <AdminNotice ur={ur} denied />}
   </AdminPage>;
 }

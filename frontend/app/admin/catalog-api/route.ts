@@ -52,14 +52,18 @@ async function relay(request: NextRequest) {
         const query = new URLSearchParams();
         if (request.method === 'GET') {
             const p = request.nextUrl.searchParams;
-            if ([...p.keys()].some(k => !['path', 'limit', 'cursor'].includes(k) || p.getAll(k).length !== 1) || !p.has('path') || request.headers.get('transfer-encoding') || Number(request.headers.get('content-length') ?? 0) !== 0)
+            if ([...p.keys()].some(k => !['path', 'limit', 'cursor', 'commerce_model'].includes(k) || p.getAll(k).length !== 1) || !p.has('path') || request.headers.get('transfer-encoding') || Number(request.headers.get('content-length') ?? 0) !== 0)
                 return fail(422);
             path = p.get('path')!;
             method = 'GET';
             try {
                 target(path, method);
-                if (path !== '/admin/products' && (p.has('limit') || p.has('cursor')))
+                if (path !== '/admin/products' && (p.has('limit') || p.has('cursor') || p.has('commerce_model')))
                     throw Error();
+                if (p.has('commerce_model')) {
+                    if (p.get('commerce_model') !== 'single_qr') throw Error();
+                    query.set('commerce_model', 'single_qr');
+                }
                 if (p.has('limit')) {
                     const limit = p.get('limit')!;
                     if (!/^(?:[1-9][0-9]?|100)$/.test(limit))

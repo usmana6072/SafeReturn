@@ -2,14 +2,15 @@
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from threading import Barrier
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine,text
-from independent_finance_local import local_cluster
 from independent_finance_fixtures import actor, claims, make_order, seed, stock
+from independent_finance_local import local_cluster
+from sqlalchemy import create_engine, text
 
 pytestmark=pytest.mark.skipif(os.environ.get('SAFERETURN_INDEPENDENT_FINANCE_REHEARSAL')!='1',reason='Isolated finance rehearsal approval required')
 
@@ -49,14 +50,15 @@ def case(cluster):
 
 def review(case, order, *, decision='verify', bank=True, amount=None, fingerprint=None, age=0, barrier=None):
     pg, staff, _, sid, _ = case
+    settlement = Decimal(order[2] if amount is None else amount) if decision == 'verify' else None
     with pg.connect() as c:
         actor(c, staff)
         c.execute(text('SET LOCAL ROLE safereturn_api'))
         if barrier:
             barrier.wait(timeout=20)
         result = c.execute(text('SELECT public.sr_independent_finance_review(:sid,:auth,:aid,:decision,:bank,:amount,:currency,:fingerprint,:note)'), {
-            'sid':sid, 'auth':time.time()-age, 'aid':order[1], 'decision':decision, 'bank':bank,
-            'amount':(order[2] if amount is None else amount) if decision=='verify' else None,
+            'sid':sid, 'auth':int(time.time())-age, 'aid':order[1], 'decision':decision, 'bank':bank,
+            'amount':settlement,
             'currency':'PKR' if decision=='verify' else None,
             'fingerprint':(fingerprint or os.urandom(32)) if decision=='verify' else None,
             'note':'Synthetic local finance review',

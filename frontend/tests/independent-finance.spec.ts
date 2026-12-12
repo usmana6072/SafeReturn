@@ -1,15 +1,60 @@
-import {test,expect} from '@playwright/test';
-const bundle=require('./qa-browser-bundle.cjs');
-const oid='00000000-0000-4000-8000-000000000001',aid='00000000-0000-4000-8000-000000000002',rid='00000000-0000-4000-8000-000000000003';
-const snapshot={order_id:oid,order_number:'SYNTHETIC',order_status:'placed',payment_status:'under_review',fulfillment_status:'unallocated',amount_due:'294.00',currency:'PKR',can_review:true,allocation:{state:'awaiting_verified_payment',reason_code:null,requested_count:1,allocated_count:0},signals:['REVIEW_PENDING'],unavailable_checks:['BANK_LEDGER_AMOUNT_COMPARISON'],history_limit:100,reviews:[],attempts:[{attempt_id:aid,state:'under_review',amount:'294.00',currency_code:'PKR',sender_account:null,sender_holder:{transfer_reference:'CUSTOMER-CLAIM'},evidence:[]}]};
-async function mount(page:any,released=false){await page.route('https://finance.test/',(r:any)=>r.fulfill({contentType:'text/html',body:'<html><body><div id="root"></div></body></html>'}));await page.goto('https://finance.test/');await page.evaluate(({oid,released}:{oid:string;released:boolean})=>{(window as any).qaProps={orderId:oid,released};},{oid,released});await page.addScriptTag({content:bundle({componentPath:'../components/independent-finance.tsx',exportName:'IndependentFinance'})});}
-test('production panel is closed and sends no request',async({page})=>{let requests=0;await page.route('**/finance-api',r=>{requests++;return r.fulfill({status:503,json:{}});});await mount(page);await expect(page.getByRole('button',{name:'Load reconciliation'})).toBeDisabled();await expect(page.getByRole('button',{name:'Settlement verification not released'})).toBeDisabled();expect(requests).toBe(0);});
-test('isolated approved-state simulation uses server data and retains uncertain retry key',async({page})=>{
- const commands:any[]=[];let failures=1;
- await page.route('**/finance-api',r=>{const c=r.request().postDataJSON();commands.push(c);return r.fulfill(c.action==='read'?{json:snapshot}:failures--?{status:503,json:{}}:{json:{review_id:rid,order_id:oid}});});
- await mount(page,true);await page.getByRole('button',{name:'Load reconciliation'}).click();await expect(page.getByText('Amount due: PKR 294.00')).toBeVisible();await page.getByRole('combobox',{name:'Payment attempt',exact:true}).selectOption(aid);
- await expect(page.getByText('Customer-submitted reference (not verified): CUSTOMER-CLAIM')).toBeVisible();
- await page.getByLabel('Independently settled amount').fill('294.00');await page.getByLabel('Settlement currency').fill('PKR');await page.getByLabel('Independent bank reference').fill('INDEPENDENT-BANK');await page.getByLabel('I independently checked settlement',{exact:false}).check();await page.getByLabel('Verification notes').fill('Synthetic settlement independently confirmed');
- await page.getByRole('button',{name:'Submit finance decision'}).click();await expect(page.getByRole('status')).toContainText('No success is assumed');await page.getByRole('button',{name:'Submit finance decision'}).click();await expect(page.getByRole('status')).toContainText('Review recorded by the server');expect(commands[1].key).toBe(commands[2].key);expect(await page.locator('body').innerText()).not.toContain('Payment verified successfully');
+﻿import { expect, test, type Page } from '@playwright/test';
+
+const bundle = require('./qa-browser-bundle.cjs');
+const order = '00000000-0000-4000-8000-000000000001';
+const attention = { state: 'reconciliation_pending', reason_code: 'stock_shortage', requested_count: 1, allocated_count: 0 };
+const complete = { state: 'allocated', reason_code: null, requested_count: 1, allocated_count: 1 };
+
+async function mount(page: Page) {
+    await page.route('https://finance.test/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }));
+    await page.goto('https://finance.test/');
+    await page.evaluate(orderId => Object.assign(window, { qaProps: { orderId } }), order);
+    await page.addScriptTag({ content: bundle({ componentPath: '../components/independent-finance.tsx', exportName: 'IndependentFinance' }) });
+}
+
+test('awaiting verified payment offers no allocation retry', async ({ page }) => {
+    await page.route('**/payments/api?*', route => route.fulfill({ json: { ...attention, state: 'awaiting_verified_payment', reason_code: null } }));
+    await mount(page);
+    await expect(page.getByText('Awaiting verified payment', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry whole-order allocation' })).toHaveCount(0);
 });
-test('failed refresh clears privileged state',async({page})=>{let calls=0;await page.route('**/finance-api',r=>r.fulfill(calls++?{status:403,json:{}}:{json:snapshot}));await mount(page,true);await page.getByRole('button',{name:'Load reconciliation'}).click();await expect(page.getByText('Amount due: PKR 294.00')).toBeVisible();await page.getByRole('button',{name:'Load reconciliation'}).click();await expect(page.getByText('Amount due: PKR 294.00')).toHaveCount(0);});
+
+test('confirmed retry retains uncertain command key and reloads authoritative status', async ({ page }) => {
+    const keys: string[] = [];
+    let allocated = false;
+    await page.route('**/payments/api?*', route => route.fulfill({ json: allocated ? complete : attention }));
+    await page.route('**/payments/api', route => {
+        const command = route.request().postDataJSON();
+        expect(command.path).toBe('/admin/orders/' + order + '/qr-allocation/retry');
+        expect(command.body).toEqual({ confirmed: true });
+        keys.push(command.key);
+        if (keys.length === 1) return route.fulfill({ status: 503, json: {} });
+        allocated = true;
+        return route.fulfill({ json: { order_id: order, payment_status: 'verified', allocation: complete } });
+    });
+    await mount(page);
+    await expect(page.getByText('Stock shortage', { exact: true })).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Retry whole-order allocation', exact: true });
+    await retry.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    expect(keys).toHaveLength(0);
+    await retry.click();
+    await dialog.getByRole('button', { name: 'Retry whole-order allocation' }).click();
+    await expect(page.getByText(/retry could not be confirmed/)).toBeVisible();
+    await retry.click();
+    await dialog.getByRole('button', { name: 'Retry whole-order allocation' }).click();
+    expect(keys[0]).toBe(keys[1]);
+    await expect(page.getByText('Allocated', { exact: true })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+});
+
+test('forbidden refresh clears typed state and retry action', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/payments/api?*', route => route.fulfill(calls++ ? { status: 403, json: {} } : { json: attention }));
+    await mount(page);
+    await expect(page.getByText('Needs reconciliation')).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh allocation' }).click();
+    await expect(page.getByText('Allocation status unavailable.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry whole-order allocation' })).toHaveCount(0);
+});

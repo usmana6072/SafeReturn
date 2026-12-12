@@ -1,0 +1,18 @@
+.panel { display:grid; gap:12px; min-inline-size:0; padding:16px; }
+.panel :is(h2,h3,p) { margin:0; }
+.panel h2 { font-size:17px; }
+.panel h3 { font-size:15px; }
+.split { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:12px; align-items:start; }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.links { list-style:none; display:grid; gap:0; margin:0; padding:0; }
+.links a { display:block; padding:8px 0; border-block-end:1px solid var(--admin-border); }
+.tokens { display:flex; flex-wrap:wrap; gap:6px; list-style:none; padding:0; margin:0; }
+.tokens li { padding:3px 8px; border:1px solid var(--admin-border); border-radius:var(--admin-control-radius); overflow-wrap:anywhere; }
+.summary { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 16px; }
+.summary strong { display:block; color:var(--admin-primary); font-size:23px; }
+.hint { color:var(--admin-secondary); font-size:13px; overflow-wrap:anywhere; }
+.setupKey { user-select:all; overflow-wrap:anywhere; }
+.mfa { max-inline-size:620px; margin-inline:auto; inline-size:100%; }
+.mfa form { display:grid; gap:12px; }
+.mfa form button { justify-self:start; }
+@media (max-width:680px) { .panel { padding:12px; } }

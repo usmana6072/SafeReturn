@@ -72,6 +72,11 @@ def test_contract_and_unimplemented_routes():
     probe = client()
     schema = probe.get("/openapi.json").json()
     assert set(schema["paths"]) == {
+        "/api/v1/admin/dashboard/single-qr",
+        "/api/v1/admin/reports/single-qr",
+        "/api/v1/admin/order-metadata/single-qr",
+        "/api/v1/admin/payment-instructions",
+        "/api/v1/admin/fulfillment/single-qr/shipments",
         "/api/v1/me/privacy-consents",
         "/api/v1/me/account-deletion-requests",
         "/api/v1/admin/qr-batches",

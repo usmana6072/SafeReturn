@@ -25,7 +25,11 @@ export async function phase13Relay(request:NextRequest,kind:Phase13Kind){
  const response=await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN??'')+path+(q.size?'?'+q:''),{method:'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(kind==='liveness'?5000:10000),headers:{Accept:'application/json',...(kind==='liveness'?{}:{Authorization:'Bearer '+session.token})}});
  if(!response.ok)return fail([401,403,404,422,429].includes(response.status)?response.status:503);
  const raw=await json(response,kind==='trends'?64000:262144),after=kind==='security'?null:await staffState(session.token);if(after&&!allowed(after))return fail(403);
- const result=kind==='security'?parseOwnSecurity(raw):kind==='liveness'?parseLiveness(raw):kind==='audit'?parseAudit(raw,q):parseTrends(raw,q,after!.roles.filter(r=>before!.roles.includes(r)));
+ if (kind==='security') {
+  const state=parseOwnSecurity(raw);
+  return NextResponse.json({roles:state.assignedRoles??state.roles,mfa_verified:state.mfa_verified,capabilities:state.capabilities},{headers});
+ }
+ const result=kind==='liveness'?parseLiveness(raw):kind==='audit'?parseAudit(raw,q):parseTrends(raw,q,after!.roles.filter(r=>before!.roles.includes(r)));
  return NextResponse.json(result,{headers});
  }catch(e){return fail(e instanceof StaffAccessError&&[401,403].includes(e.status)?e.status:503);}
 }

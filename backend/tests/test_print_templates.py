@@ -372,9 +372,9 @@ def test_template_accepts_reduced_minimum_dimensions():
 )
 def test_compact_minimum_sticker_and_independent_captions(english, urdu):
     compact = Content.model_validate(content() | {
-        "preset": "qr-only-v3", "symbol_mm": "15.00", "width_mm": "25.00",
-        "height_mm": "20.00", "qr_x_mm": "5.00", "qr_y_mm": "4.26",
-        "logo_mm": "2.00", "font_pt": "5.00", "english_lines": english,
+        "preset": "qr-only-v3", "header": "", "symbol_mm": "15.00", "width_mm": "25.00",
+        "height_mm": "20.00", "qr_x_mm": "5.00", "qr_y_mm": "4.30",
+        "logo_mm": "2.00", "font_pt": "4.50", "english_lines": english,
         "urdu_lines": urdu,
     })
     renderer = compact.renderer_template("compact-minimum", 1, "lost")
@@ -394,9 +394,9 @@ def test_compact_minimum_sticker_and_independent_captions(english, urdu):
 )
 def test_compact_minimum_rejects_invalid_physical_layout(changes):
     base = content() | {
-        "preset": "qr-only-v3", "symbol_mm": "15.00", "width_mm": "25.00",
-        "height_mm": "20.00", "qr_x_mm": "5.00", "qr_y_mm": "4.26",
-        "logo_mm": "2.00", "font_pt": "5.00",
+        "preset": "qr-only-v3", "header": "", "symbol_mm": "15.00", "width_mm": "25.00",
+        "height_mm": "20.00", "qr_x_mm": "5.00", "qr_y_mm": "4.30",
+        "logo_mm": "2.00", "font_pt": "4.50",
         "english_lines": ["SCAN TO CONTACT OWNER"],
         "urdu_lines": ["مالک سے رابطے کے لیے اسکین کریں"],
     }

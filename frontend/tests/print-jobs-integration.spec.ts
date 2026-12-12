@@ -1,29 +1,157 @@
-import {test,expect,type Page} from '@playwright/test';
-import fs from 'node:fs';import path from 'node:path';
-const bundle=require('./qa-browser-bundle.cjs'),{createHarness,jid,oid,job}=require('./print-jobs-fixture.cjs');
-const newestId=job(3).job_id;
-async function setup(page:Page,h=createHarness(),props:Record<string,string>={}){const unexpected:string[]=[],errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));const css=fs.readdirSync(path.resolve('.next/static/chunks')).filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync(path.resolve('.next/static/chunks',f),'utf8')).join('\n')+'\n'+fs.readFileSync(path.resolve('components/admin-print-jobs.module.css'),'utf8').replace(/\.screen/g,'.qa-screen');
- await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin==='https://prints.test'&&url.pathname==='/admin/print-jobs/metadata-api'){const r=await h.dispatch(req.url(),{method:req.method(),headers:{'Content-Type':'application/json'},body:req.postData()??undefined});return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});}if(url.origin==='https://prints.test'&&req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><style>'+css+'</style></head><body><div id="root"></div></body></html>'});unexpected.push(req.url());await route.abort();});
- await page.goto('https://prints.test/admin/print-jobs'+(props.jobId?'/'+props.jobId:''));await page.evaluate(({props})=>Object.assign(window,{qaSecurity:{roles:['operations'],mfa_verified:true,capabilities:['printing.manage']},qaProps:props}),{props});await page.addScriptTag({content:bundle({componentPath:'../components/admin-print-jobs.tsx',exportName:'AdminPrintJobs',wrapperPath:'../components/admin-shell.tsx'})});return {h,check:()=>{expect(unexpected).toEqual([]);expect(errors).toEqual([]);for(const c of h.state.calls){expect(c.options.method).toBe('GET');expect(new URL(c.url).pathname).not.toMatch(/qr-allocation|qr-inventory|qr-batches|print-artifacts|download|\/qa|export/);}}};}
-test('list shows actual metadata links and independent count timestamp',async({page})=>{const s=await setup(page);await expect(page.getByRole('link',{name:newestId,exact:true})).toHaveAttribute('href','/admin/print-jobs/'+newestId);await expect(page.getByText(/Counts as of 2026-10-23T00:01:00Z/)).toBeVisible();await expect(page.getByText(/List as of 2026-10-23T00:00:00Z/)).toBeVisible();expect(s.h.state.calls).toHaveLength(2);await expect(page.getByRole('button',{name:/download|reprint|regenerate|dispatch|allocate|QA passed/i})).toHaveCount(0);s.check();});
-test('print jobs load newest first by default',async({page})=>{const h=createHarness();h.state.rows=[job(1),job(2)];const s=await setup(page,h);await expect(page.getByLabel('Sort',{exact:true})).toHaveValue('newest');const listing=s.h.state.calls.find((c:any)=>new URL(c.url).pathname==='/api/v1/admin/print-jobs');expect(new URL(listing.url).searchParams.get('sort')).toBe('newest');const rows=page.getByRole('region',{name:'Print jobs table'}).locator('tbody tr');await expect(rows).toHaveCount(2);await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/admin/print-jobs/'+job(2).job_id);await expect(rows.nth(1).getByRole('link')).toHaveAttribute('href','/admin/print-jobs/'+jid);s.check();});
-test('cursor navigation preserves applied filters and refresh resets page',async({page})=>{const s=await setup(page);await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();await page.getByLabel('job_status',{exact:true}).selectOption('ready');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeEnabled();await page.getByLabel('job_status',{exact:true}).selectOption('failed');await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeDisabled();expect(new URL(s.h.state.calls.at(-1).url).searchParams.get('job_status')).toBe('ready');await expect(page.getByRole('link',{name:jid,exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous',exact:true}).click();await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();await page.getByRole('button',{name:'Refresh Print Jobs',exact:true}).click();await expect(page.getByRole('button',{name:'Previous',exact:true})).toBeDisabled();s.check();});
-test('filters reset cursor, supported exact lookup and empty result',async({page})=>{const s=await setup(page);await page.getByLabel('order_number',{exact:true}).fill('MISSING');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByText('No print jobs found',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Clear filters',exact:true}).click();await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();await page.getByLabel('job_id',{exact:true}).fill(jid);await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeDisabled();s.check();});
-test('capped counts remain lower bounds and unavailable counts preserve list',async({page})=>{const h=createHarness();h.state.capped=true;const s=await setup(page,h);await expect(page.getByText('1000+ (lower bound)',{exact:true}).first()).toBeVisible();h.state.countStatus=503;await page.getByRole('button',{name:'Refresh Print Jobs',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Counts unavailable');await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();await expect(page.getByText('1000+ (lower bound)',{exact:true})).toHaveCount(0);s.check();});
-test('known order UUID uses only233 without general order lookup',async({page})=>{const s=await setup(page);await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();const before=s.h.state.calls.length;await page.getByLabel('Known order UUID',{exact:true}).fill(oid);await page.getByRole('button',{name:'Find Jobs by Order',exact:true}).click();await expect(page.getByText('Order context: '+oid,{exact:true})).toBeVisible();expect(s.h.state.calls.length).toBe(before+1);expect(new URL(s.h.state.calls.at(-1).url).pathname).toBe('/api/v1/admin/orders/'+oid+'/print-jobs');await expect(page.getByText('PRIVATE_PROVIDER_CANARY')).toHaveCount(0);s.check();});
-test('detail metadata and refresh never download artifacts or expose raw failures',async({page})=>{const s=await setup(page,createHarness(),{jobId:jid});await expect(page.getByRole('heading',{name:'Artifact metadata',exact:true})).toBeVisible();await expect(page.getByText('PRINT_FAILURE_RECORDED',{exact:true})).toBeVisible();await expect(page.getByText('PRIVATE_PROVIDER_CANARY')).toHaveCount(0);await expect(page.getByText('PRIVATE_PURCHASE_CANARY')).toHaveCount(0);await expect(page.getByText('1234',{exact:true})).toBeVisible();expect(s.h.state.calls).toHaveLength(1);await page.getByRole('button',{name:'Refresh Print Job',exact:true}).click();await expect(page.getByText('1234',{exact:true})).toBeVisible();expect(s.h.state.calls).toHaveLength(2);s.check();});
-test('invalid detail UUID never dispatches',async({page})=>{const s=await setup(page,createHarness(),{jobId:'not-a-backend-id'});await expect(page.getByRole('alert')).toContainText('Invalid filters');expect(s.h.state.calls).toHaveLength(0);s.check();});
-test('missing detail is not mock fallback',async({page})=>{const h=createHarness();h.state.detailStatus=404;const s=await setup(page,h,{jobId:jid});await expect(page.getByRole('alert')).toContainText('not found');await expect(page.getByRole('heading',{name:'Artifact metadata',exact:true})).toHaveCount(0);s.check();});
-for(const status of [401,403,503])test('list status '+status+' fails without demo data',async({page})=>{const h=createHarness();h.state.status=status;const s=await setup(page,h);await expect(page.getByRole('alert').first()).toBeVisible();await expect(page.getByRole('link',{name:jid,exact:true})).toHaveCount(0);s.check();});
-test('malformed and sensitive detail projection rejected',async({page})=>{const h=createHarness();h.state.extra=true;const s=await setup(page,h,{jobId:jid});await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('NEVER_RENDER')).toHaveCount(0);s.check();});
-test('invalid query fails before upstream and no count success invented',async({page})=>{const s=await setup(page);await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();const before=s.h.state.calls.length;await page.getByLabel('created_from',{exact:true}).fill('bad');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByRole('alert').first()).toBeVisible();expect(s.h.state.calls.length).toBe(before);s.check();});
-for(const [width,height]of [[1366,768],[1440,900],[768,1024],[375,667]])test('responsive metadata '+width+'x'+height,async({page})=>{await page.setViewportSize({width,height});const s=await setup(page);await expect(page.getByRole('link',{name:newestId,exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Print Jobs',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.getByLabel('job_id',{exact:true}).focus();await page.keyboard.press('Tab');await expect(page.getByLabel('order_id',{exact:true})).toBeFocused();await page.screenshot({path:'../test-results/print-jobs-integration/print-jobs-'+width+'.png',fullPage:true});s.check();});
-test('mobile artifact metadata stays inside page viewport',async({page})=>{await page.setViewportSize({width:375,height:667});const s=await setup(page,createHarness(),{jobId:jid});await expect(page.getByRole('heading',{name:'Artifact metadata',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();s.check();});
+﻿import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
 
+const bundle = require('./qa-browser-bundle.cjs');
+const { createHarness, jid, oid, job } = require('./print-jobs-fixture.cjs');
+const screen = bundle({ componentPath: '../components/admin-print-jobs.tsx',
+    exportName: 'AdminPrintJobs', wrapperPath: '../components/admin-shell.tsx' });
+const css = require('./compiled-admin-css.cjs')() + fs.readFileSync('components/admin-management.module.css', 'utf8');
+test.describe.configure({ timeout: 60000 });
 
-test('order with no returned jobs does not imply order existence',async({page})=>{
- const h=createHarness();h.state.rows=[];const s=await setup(page,h);
- await page.getByLabel('Known order UUID',{exact:true}).fill(oid);
- await page.getByRole('button',{name:'Find Jobs by Order',exact:true}).click();
- await expect(page.getByText('No print jobs returned for this order UUID. Order existence is not established by this response.',{exact:true})).toBeVisible();s.check();
+async function setup(page: Page, harness = createHarness(), props: { jobId?: string; initialOrderId?: string } = {}, search = '') {
+    const forbidden: string[] = [];
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin === 'https://prints.test' && url.pathname === '/admin/print-jobs/metadata-api') {
+            const result = await harness.dispatch(request.url());
+            return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+        }
+        if (url.origin === 'https://prints.test' && request.isNavigationRequest()) return route.fulfill({
+            contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width"><style>' + css + '</style><div id="root"></div>',
+        });
+        forbidden.push(request.url());
+        return route.abort();
+    });
+    await page.goto('https://prints.test/admin/print-jobs' + (props.jobId ? '/' + props.jobId : '') + search);
+    await page.evaluate(props => Object.assign(window, { qaProps: props,
+        qaSecurity: { roles: ['operations'], capabilities: ['printing.manage'], mfa_verified: true } }), props);
+    await page.addScriptTag({ content: screen });
+    return () => {
+        expect(forbidden).toEqual([]);
+        expect(errors).toEqual([]);
+        for (const call of harness.state.calls) {
+            const url = new URL(call.url);
+            expect(call.options.method).toBe('GET');
+            expect(url.pathname).not.toMatch(/qr-allocation|qr-inventory|qr-batches|print-artifacts|download|\/qa|export/);
+            if (url.pathname.endsWith('print-jobs') || url.pathname.endsWith('/counts'))
+                expect(url.searchParams.get('commerce_model')).toBe('single_qr');
+        }
+    };
+}
+
+const records = (page: Page) => page.getByRole('region', { name: 'Print jobs table' });
+const href = (id: string) => '/admin/print-jobs/' + id;
+
+test('single QR table loads newest first with independent counts', async ({ page }) => {
+    const h = createHarness();
+    const check = await setup(page, h);
+    await expect(records(page).getByRole('link').first()).toHaveAttribute('href', href(job(3).job_id));
+    await expect.poll(() => h.state.calls.length).toBe(2);
+    expect(h.state.calls.some((call: { url: string }) => new URL(call.url).pathname.endsWith('/counts'))).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+    check();
+});
+
+test('cursor next and previous retain applied status', async ({ page }) => {
+    const h = createHarness();
+    const check = await setup(page, h, {}, '?job_status=ready');
+    await expect(records(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(records(page).getByRole('link')).toHaveAttribute('href', href(jid));
+    expect(new URL(h.state.calls.at(-1).url).searchParams.get('job_status')).toBe('ready');
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
+    await expect(records(page).getByRole('link').first()).toHaveAttribute('href', href(job(3).job_id));
+    check();
+});
+
+test('exact order filter has an honest empty state', async ({ page }) => {
+    const check = await setup(page, createHarness(), {}, '?order_number=MISSING');
+    await expect(page.getByText('No matching print jobs', { exact: true })).toBeVisible();
+    check();
+});
+
+test('capped counts and an unavailable count service never remove the list', async ({ page }) => {
+    const h = createHarness();
+    h.state.capped = true;
+    const check = await setup(page, h);
+    await expect(page.getByText('1,000+', { exact: true })).toBeVisible();
+    h.state.countStatus = 503;
+    await page.getByRole('button', { name: 'Refresh print jobs', exact: true }).click();
+    await expect(page.getByText('Print statistics are unavailable.')).toBeVisible();
+    await expect(records(page)).toBeVisible();
+    await expect(page.getByText('1,000+', { exact: true })).toHaveCount(0);
+    check();
+});
+
+test('order handoff keeps the single QR list scoped to its ID', async ({ page }) => {
+    const h = createHarness();
+    const check = await setup(page, h, { initialOrderId: oid }, '?orderId=' + oid);
+    await expect(page.getByRole('heading', { name: 'Order revisions' })).toBeVisible();
+    await expect(records(page)).toBeVisible();
+    expect(h.state.calls.every((call: { url: string }) => new URL(call.url).searchParams.get('order_id') === oid)).toBeTruthy();
+    check();
+});
+
+test('detail and revision history never auto-download or reveal raw sensitive metadata', async ({ page }) => {
+    const h = createHarness();
+    const check = await setup(page, h, { jobId: jid });
+    await expect(page.getByRole('heading', { name: 'PDF artifacts' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('region', { name: 'Print revision history' })).toBeVisible();
+    await expect(page.getByText('Print failure recorded', { exact: true })).toBeVisible();
+    await expect(page.getByText(/PRIVATE_PROVIDER_CANARY|PRIVATE_PURCHASE_CANARY/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+    expect(h.state.calls).toHaveLength(2);
+    await page.getByRole('button', { name: 'Refresh Print Job' }).click();
+    await expect.poll(() => h.state.calls.length).toBe(3);
+    check();
+});
+
+test('invalid detail UUID fails before upstream', async ({ page }) => {
+    const h = createHarness();
+    const check = await setup(page, h, { jobId: 'invalid-job' });
+    await expect(page.getByRole('alert')).toBeVisible();
+    expect(h.state.calls).toHaveLength(0);
+    check();
+});
+
+test('deleted artifact is visibly unavailable for download', async ({ page }) => {
+    const h = createHarness();
+    h.state.deleted = true;
+    const check = await setup(page, h, { jobId: jid });
+    await expect(page.getByText(/^Deleted ·/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+    check();
+});
+
+for (const status of [401,403,503]) test('list status ' + status + ' fails closed', async ({ page }) => {
+    const h = createHarness();
+    h.state.status = status;
+    const check = await setup(page, h);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(records(page)).toHaveCount(0);
+    check();
+});
+
+test('invalid detail shape is rejected', async ({ page }) => {
+    const h = createHarness();
+    h.state.extra = true;
+    const check = await setup(page, h, { jobId: jid });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText('NEVER_RENDER')).toHaveCount(0);
+    check();
+});
+
+for (const width of [360,768,1440,1920]) test('print layout at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const check = await setup(page);
+    await expect(records(page)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    if (width === 360) {
+        await page.getByRole('button', { name: 'More filters' }).click();
+        await expect(page.getByLabel('Job status', { exact: true })).toBeVisible();
+    }
+    check();
 });

@@ -93,8 +93,8 @@ def test_invalid_pdf_fingerprint(api):
     assert state['calls'] == 0 and not db.audit
 
 
-@pytest.mark.parametrize('age,expected', [(1150, 200), (1201, 403)])
-def test_review_twenty_minute_auth_window(api, age, expected):
+@pytest.mark.parametrize('age,expected', [(215950, 200), (216001, 403)])
+def test_review_sixty_hour_auth_window(api, age, expected):
     import time
     client, db, headers, state, path, _ = api
     p = db.evidence.payload

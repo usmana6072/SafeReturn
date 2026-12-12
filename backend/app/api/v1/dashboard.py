@@ -356,7 +356,12 @@ def trends(
 
 
 def install(application):
+    from app.api.v1.single_qr_dashboard import router as single_qr_router
+    from app.api.v1.single_qr_reports import router as reports_router
+
     application.include_router(router, prefix="/api/v1")
+    application.include_router(single_qr_router, prefix="/api/v1")
+    application.include_router(reports_router, prefix="/api/v1")
 
     @application.middleware("http")
     async def private_headers(request, call_next):

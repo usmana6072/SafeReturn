@@ -34,7 +34,7 @@ export async function printMetadataRelay(r: NextRequest) {
         catch {
             return fail(422);
         }
-        const response = await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '') + '/api/v1' + path + (q.size ? '?' + q : ''), { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + session.token, Accept: 'application/json' } });
+        const response = await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '') + '/api/v1' + path + (q.size ? '?' + q : ''), { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([r.signal, AbortSignal.timeout(10000)]), headers: { Authorization: 'Bearer ' + session.token, Accept: 'application/json' } });
         if (!response.ok)
             return fail([401, 403, 404, 422, 429].includes(response.status) ? response.status : 503);
         if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')

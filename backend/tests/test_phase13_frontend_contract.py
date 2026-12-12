@@ -134,34 +134,40 @@ def harness():
 
 
 def test_trends_exact_range_precision_and_timezone(harness):
+    harness.db.roles.add("operations")
     response = harness.request(query="?display_timezone=Asia/Karachi")
     assert response.status_code == 200
     data = response.json()
     assert data["bucket_timezone"] == "UTC" and data["display_timezone"] == "Asia/Karachi"
-    series = data["series"][0]
-    assert series["series_id"] == "notifications_created" and len(series["buckets"]) == 30
+    series = next(row for row in data["series"] if row["series_id"] == "notifications_created")
+    assert len(series["buckets"]) == 30
     assert series["buckets"][-1]["count"] == {"value": 1000, "is_exact": False}
 
 
-@pytest.mark.parametrize("role", ["operations", "finance", "support", "security_admin", "superadmin"])
-def test_trends_explicit_role_projection(harness, role):
-    harness.db.roles = {role}
+@pytest.mark.parametrize("roles", [
+    {"operations"}, {"finance"}, {"support"}, {"security_admin"}, {"superadmin"},
+    {"operations", "finance"}, {"owner"},
+])
+def test_trends_explicit_role_projection(harness, roles):
+    harness.db.roles = roles
     response = harness.request()
+    if not roles.intersection({"operations", "owner"}):
+        assert response.status_code == 403
+        assert not any("sr_dashboard_trend" in sql for sql, _ in harness.db.calls)
+        return
     assert response.status_code == 200
-    data = response.json()
-    if role in {"support", "superadmin"}:
-        assert data["series"] == []
-    if role in {"operations", "finance"}:
-        orders = next(r for r in data["series"] if r["series_id"] == "orders_placed")
-        assert orders["status"] == "unavailable" and orders["buckets"] == []
+    orders = next(row for row in response.json()["series"] if row["series_id"] == "orders_placed")
+    assert orders["status"] == "unavailable" and orders["buckets"] == []
 
 
 @pytest.mark.parametrize("query", ["?range=7d", "?interval=hour", "?display_timezone=bad", "?display_timezone=UTC&display_timezone=UTC"])
 def test_trends_unsupported_query(harness, query):
+    harness.db.roles.add("operations")
     assert harness.request(query=query).status_code == 422
 
 
 def test_dashboard_feature_disabled(harness):
+    harness.db.roles.add("operations")
     harness.settings.dashboard_enabled = False
     assert harness.request().status_code == 503
 

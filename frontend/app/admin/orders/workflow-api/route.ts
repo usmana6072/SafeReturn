@@ -60,7 +60,15 @@ async function relay(request: NextRequest) {
       if (!/^[A-Za-z0-9._:-]{8,160}$/.test(key) || request.headers.get('content-encoding') ||
           request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
         return fail(422, 'VALIDATION_ERROR');
-      try { body = await bodyText(request); } catch { return fail(422, 'VALIDATION_ERROR'); }
+      try {
+        body = await bodyText(request);
+        if (scope === 'shipment') {
+          const order = JSON.parse(body);
+          if (!order || typeof order !== 'object' || Array.isArray(order)) return fail(422, 'VALIDATION_ERROR');
+          if (method === 'POST' || ['preparing','packed'].includes(order.expected_status))
+            body = JSON.stringify({ ...order, require_physical_qa: true });
+        }
+      } catch { return fail(422, 'VALIDATION_ERROR'); }
       upstreamHeaders['Content-Type'] = 'application/json';
       upstreamHeaders['Idempotency-Key'] = key;
     }

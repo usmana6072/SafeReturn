@@ -2,7 +2,7 @@ import { uuid, parsePage, parseDetail, parseTotal, type Filters } from './users-
 export class DirectoryError extends Error {
     constructor(public status: number) { super('Directory unavailable'); }
 }
-export function directoryError(e: unknown) { const s = e instanceof DirectoryError ? e.status : 503; return s === 401 ? 'Sign in again to view the user directory.' : s === 403 ? 'Current Security Admin role and MFA are required.' : s === 404 ? 'User not found or not accessible.' : s === 422 ? 'Invalid user UUID or directory filters.' : s === 429 ? 'Request limit reached; wait before refreshing.' : 'User directory unavailable or response invalid. No demo fallback.'; }
+export function directoryError(e: unknown) { const s = e instanceof DirectoryError ? e.status : 503; return s === 401 ? 'Sign in again to view the user directory.' : s === 403 ? 'Operations and Security Admin roles and verified MFA are required.' : s === 404 ? 'User not found or not accessible.' : s === 422 ? 'Invalid user UUID or directory filters.' : s === 429 ? 'Request limit reached. Wait before refreshing.' : 'User directory unavailable. Refresh to try again.'; }
 export function selectedFilters(raw: Record<string, string>): Filters { try {
     if (raw.email_verified && !['true', 'false'].includes(raw.email_verified) || raw.provider_access && !['banned', 'not_banned'].includes(raw.provider_access))
         throw Error();

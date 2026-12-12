@@ -1,11 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
 const bundle=require('./qa-browser-bundle.cjs');
 const {createHarness,id,cat}=require('./products-fixture.cjs');
-async function setup(page:Page,component='list',h=createHarness()){
+async function setup(page:Page,component='list',h=createHarness(),ur=false){
  const unexpected:string[]=[];
- const css=fs.readdirSync(path.resolve('.next/static/chunks')).filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync(path.resolve('.next/static/chunks',f),'utf8')).join('\n');
+ const css=require('./compiled-admin-css.cjs')();
  await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());
   if(url.origin==='https://products.test'&&url.pathname==='/admin/catalog-api'){
    const response=await h.dispatch(req.url(),{method:req.method(),headers:{'Content-Type':'application/json'},body:req.postData()??undefined});return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
@@ -17,14 +15,45 @@ async function setup(page:Page,component='list',h=createHarness()){
   unexpected.push(req.method()+' '+req.url());return route.abort();
  });
  await page.goto('https://products.test/admin/products'+(component==='new'?'/new':component==='detail'?'/'+id:''));
- await page.evaluate(({component,id})=>{Object.assign(window,{qaSecurity:{roles:['operations'],mfa_verified:true,capabilities:['catalog.manage']},qaProps:component==='detail'?{productId:id,initialEdit:true}:{},qaRole:{authenticatedRoles:['operations'],effectiveRole:'operations',selectedRole:'operations'}});}, {component,id});
+ await page.evaluate(({component,id,ur})=>{Object.assign(window,{qaUr:ur,qaSecurity:{roles:['operations'],mfa_verified:true,capabilities:['catalog.manage']},qaProps:component==='detail'?{productId:id,initialEdit:true,ur}:{ur},qaRole:{authenticatedRoles:['operations'],effectiveRole:'operations',selectedRole:'operations'}});}, {component,id,ur});
  await page.addScriptTag({content:bundle({componentPath:component==='list'?'../components/admin-products-list.tsx':component==='new'?'../components/admin-add-product.tsx':'../components/admin-product-details.tsx',exportName:component==='list'?'ProductsList':component==='new'?'AddProductForm':'AdminProductDetails',wrapperPath:'../components/admin-shell.tsx'})});
  return {h,unexpected,check:()=>expect(unexpected).toEqual([])};
 }
 test('list uses backend data, cursor paging, refresh and real UUID links',async({page})=>{
  const s=await setup(page);await expect(page.getByText('SafeReturn Sticker',{exact:true})).toBeVisible();await expect(page.getByText('PKR 12.50',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'View details'})).toHaveAttribute('href','/admin/products/'+id);
- await page.getByRole('button',{name:'Next page'}).click();await expect(page.getByText('No products on this page',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous page'}).click();await expect(page.getByText('SafeReturn Sticker',{exact:true})).toBeVisible();s.h.state.product.name='Fresh product';await page.getByRole('button',{name:'Refresh products'}).click();await expect(page.getByText('Fresh product',{exact:true})).toBeVisible();s.check();
+ await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.getByText('No products on this page',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous',exact:true}).click();await expect(page.getByText('SafeReturn Sticker',{exact:true})).toBeVisible();s.h.state.product.name='Fresh product';await page.getByRole('button',{name:'Refresh products'}).click();await expect(page.getByText('Fresh product',{exact:true})).toBeVisible();s.check();
 });
+for (const { width, ur } of [{width:360,ur:true},{width:1920,ur:false}]) {
+ test('directory views and page filters at '+width, async ({page})=>{
+  await page.setViewportSize({width,height:900});
+  const h=createHarness();
+  h.state.product.is_featured=true;
+  h.state.listItems=[h.state.product,{...h.state.product,id:'10000000-0000-4000-8000-000000000099',name:'Legacy bundle',commerce_model:'legacy_pair',qr_type:null}];
+  const s=await setup(page,'list',h,ur);
+  await expect(page.getByRole('heading',{name:'SafeReturn Sticker'})).toBeVisible();
+  await expect(page.getByText('Legacy bundle')).toHaveCount(0);
+  expect(h.state.calls.find((call:any)=>call.path==='/api/v1/admin/products')?.query).toMatchObject({commerce_model:'single_qr',limit:'20'});
+  const before=h.state.calls.filter((call:any)=>call.path==='/api/v1/admin/products').length;
+  const search=page.getByRole('searchbox');
+  await search.fill('missing');
+  await expect(page.getByText(ur?'اس صفحے پر کوئی نتیجہ نہیں':'No products on this page',{exact:true})).toBeVisible();
+  if (width===360) await page.screenshot({path:'../test-results/admin-phase5/products-empty.png'});
+  await search.fill('Sticker');
+  await page.getByLabel(ur?'مقصد':'QR purpose',{exact:true}).selectOption('ice');
+  await expect(page.getByText('SafeReturn Sticker',{exact:true})).toHaveCount(0);
+  await page.getByLabel(ur?'مقصد':'QR purpose',{exact:true}).selectOption('lost');
+  await expect(page.getByText('SafeReturn Sticker',{exact:true})).toBeVisible();
+  await page.screenshot({path:'../test-results/admin-phase5/products-grid-'+width+'.png'});
+  const table=page.getByRole('button',{name:ur?'جدول':'Table',exact:true});
+  await table.focus(); await page.keyboard.press('Enter');
+  await expect(table).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(h.state.calls.filter((call:any)=>call.path==='/api/v1/admin/products')).toHaveLength(before);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:'../test-results/admin-phase5/products-table-'+width+'.png'});
+  s.check();
+ });
+}
 test('draft create validates input, submits once and navigates to backend ID',async({page})=>{
  const s=await setup(page,'new');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Create draft',exact:true}).click();expect(s.h.state.calls.filter((c:any)=>c.method==='POST')).toHaveLength(0);
  await page.getByLabel('Product name',{exact:true}).fill('Created product');await page.getByLabel('Slug',{exact:true}).fill('created-product');await page.getByLabel('Price per copy (PKR)',{exact:true}).fill('17.25');await page.getByLabel('Category',{exact:true}).selectOption(cat);
@@ -46,16 +75,16 @@ test('pasting HTML source into the rich editor creates formatted content safely'
  await page.getByRole('button',{name:'Save changes',exact:true}).click();await expect(page.getByText('Product saved by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.description).toContain('<h2>SafeReturn</h2>');expect(s.h.state.product.description).not.toContain('style=');expect(s.h.state.product.description).not.toContain('<script');s.check();
 });
 test('category create and edit are real commands, not fixture persistence',async({page})=>{
- const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByText('Manage categories',{exact:true}).click();await page.getByLabel('Category name',{exact:true}).fill('Accessories');await page.getByLabel('Category slug',{exact:true}).fill('accessories');await page.getByRole('button',{name:'Create category',exact:true}).click();await expect(page.getByText('Category saved by the server.',{exact:true})).toBeVisible();await page.getByLabel('Category name',{exact:true}).fill('Updated accessories');await page.getByRole('button',{name:'Save category',exact:true}).click();await expect(page.getByRole('option',{name:'Updated accessories',exact:true}).first()).toHaveCount(1);expect(s.h.state.categories.some((c:any)=>c.name==='Updated accessories')).toBeTruthy();s.check();
+ const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByText('Manage categories',{exact:true}).click();await page.getByLabel('Category name',{exact:true}).fill('Accessories');await page.getByLabel('Category slug',{exact:true}).fill('accessories');await page.getByRole('button',{name:'Create category',exact:true}).click();await expect(page.getByText('Category saved by the server.',{exact:true})).toBeVisible();await page.getByLabel('Category name',{exact:true}).fill('Updated accessories');await page.getByRole('button',{name:'Save category',exact:true}).click();await expect(page.getByRole('option',{name:'Updated accessories · Active',exact:true}).first()).toHaveCount(1);expect(s.h.state.categories.some((c:any)=>c.name==='Updated accessories')).toBeTruthy();await page.screenshot({path:'../test-results/admin-phase5/category-management.png'});s.check();
 });
 test('variants preserve attributes and use product pricing without a size-price field',async({page})=>{
- const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Add variant'}).click();await page.getByLabel('Variant name',{exact:true}).fill('Large sticker');await page.getByLabel('SKU',{exact:true}).fill('LARGE-1');await page.getByLabel('Approved template reference',{exact:true}).selectOption('approved-template@1');await page.getByRole('button',{name:'Save variant'}).click();await expect(page.getByText('Size saved by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.variants[0].unit_price).toBe('12.50');await page.getByRole('button',{name:'Edit size',exact:true}).click();await page.getByLabel('Color',{exact:true}).fill('Blue');await page.getByRole('button',{name:'Save variant'}).click();await expect(page.getByText('vinyl / Blue',{exact:true})).toBeVisible();expect(s.h.state.product.variants[0].sku).toBe('LARGE-1');expect(s.h.state.product.variants[0].template_key).toBe('approved-template');s.check();
+ const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Add variant'}).click();await page.getByLabel('Variant name',{exact:true}).fill('Large sticker');await page.getByLabel('SKU',{exact:true}).fill('LARGE-1');await page.getByLabel('Approved template reference',{exact:true}).selectOption('approved-template@1');await page.getByRole('button',{name:'Save variant'}).click();await expect(page.getByText('Size saved by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.variants[0].unit_price).toBe('12.50');await page.getByRole('button',{name:'Edit size',exact:true}).click();await page.getByLabel('Color',{exact:true}).fill('Blue');await page.screenshot({path:'../test-results/admin-phase5/variant-editor.png'});await page.getByRole('button',{name:'Save variant'}).click();await expect(page.getByText('vinyl / Blue',{exact:true})).toBeVisible();expect(s.h.state.product.variants[0].sku).toBe('LARGE-1');expect(s.h.state.product.variants[0].template_key).toBe('approved-template');s.check();
 });
 test('public image authorization, upload, verified attach, metadata and unlink',async({page})=>{
- const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByLabel('Public raster file',{exact:true}).setInputFiles({name:'public.png',mimeType:'image/png',buffer:Buffer.from('synthetic-public-raster')});await page.getByLabel('New image description',{exact:true}).fill('Sticker artwork');await page.getByRole('button',{name:'Upload and attach image'}).click();await expect(page.getByText('Product image verified and attached by the server.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Edit image metadata'}).click();await page.getByLabel('Image alt text',{exact:true}).fill('Updated artwork');await page.getByLabel('Image sort order',{exact:true}).fill('2');await page.getByRole('button',{name:'Save image metadata'}).click();await expect(page.getByText('Updated artwork',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Edit image metadata'}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Remove image',exact:true}).click();await expect(page.getByText('Image link removed by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.images).toHaveLength(0);s.check();
+ const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByLabel('Public raster file',{exact:true}).setInputFiles({name:'public.png',mimeType:'image/png',buffer:Buffer.from('synthetic-public-raster')});await page.getByLabel('New image description',{exact:true}).fill('Sticker artwork');await page.getByRole('button',{name:'Upload and attach image'}).click();await expect(page.getByText('Product image verified and attached by the server.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Edit image metadata'}).click();await page.getByLabel('Image alt text',{exact:true}).fill('Updated artwork');await page.getByLabel('Image sort order',{exact:true}).fill('2');await page.screenshot({path:'../test-results/admin-phase5/image-management.png'});await page.getByRole('button',{name:'Save image metadata'}).click();await expect(page.getByText('Updated artwork',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Edit image metadata'}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Remove image',exact:true}).click();await expect(page.getByText('Image link removed by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.images).toHaveLength(0);s.check();
 });
 for(const status of [401,403,404,503])test('backend '+status+' stays visible without demo fallback',async({page})=>{
- const h=createHarness();h.state.status=status;const s=await setup(page,'list',h);await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('SafeReturn Sticker',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Next page'})).toBeDisabled();s.check();
+ const h=createHarness();h.state.status=status;const s=await setup(page,'list',h);await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('SafeReturn Sticker',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Next',exact:true})).toBeDisabled();if(status===503)await page.screenshot({path:'../test-results/admin-phase5/products-unavailable.png'});s.check();
 });
 test('mobile form stays within viewport and supports confirmed archive',async({page})=>{
  await page.setViewportSize({width:390,height:844});const s=await setup(page,'detail');await expect(page.getByLabel('Product name',{exact:true})).toBeVisible();await page.getByLabel('Product status',{exact:true}).selectOption('archived');await page.getByRole('button',{name:'Save changes',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'Confirm and save'}).click();await expect(page.getByText('Product saved by the server.',{exact:true})).toBeVisible();expect(s.h.state.product.lifecycle_status).toBe('archived');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();await page.locator('main').evaluate(el=>{el.scrollTop=0;});await page.screenshot({path:'../test-results/products-integration/mobile-products.png',fullPage:true});s.check();
@@ -83,7 +112,7 @@ test('creating the canonical category selects its returned ID and invalid public
  await page.getByLabel('Product status',{exact:true}).selectOption('published');await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByRole('button',{name:'Confirm and save',exact:true}).click();await expect(page.getByRole('alert')).toContainText('category slug qr-stickers');expect(h.state.calls.filter((c:any)=>c.method!=='GET')).toHaveLength(0);
  await page.getByText('Manage categories',{exact:true}).click();await page.getByLabel('Category name',{exact:true}).fill('QR Stickers');await page.getByLabel('Category slug',{exact:true}).fill('qr-stickers');await page.getByRole('button',{name:'Create category',exact:true}).click();
  await expect(page.getByLabel('Category',{exact:true})).toHaveValue(h.state.categories[0].id);
- await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByRole('button',{name:'Confirm and save',exact:true}).click();await expect(page.getByText('Product saved by the server.',{exact:true})).toBeVisible();expect(h.state.product.category_id).toBe(h.state.categories[0].id);expect(h.state.product.lifecycle_status).toBe('published');s.check();
+ await page.getByRole('button',{name:'Save changes',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.screenshot({path:'../test-results/admin-phase5/product-publication-confirmation.png'});await page.getByRole('button',{name:'Confirm and save',exact:true}).click();await expect(page.getByText('Product saved by the server.',{exact:true})).toBeVisible();expect(h.state.product.category_id).toBe(h.state.categories[0].id);expect(h.state.product.lifecycle_status).toBe('published');s.check();
 });
 
 test('published revision appears and saves its key/version without configured enrollment',async({page})=>{

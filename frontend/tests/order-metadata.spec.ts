@@ -1,14 +1,149 @@
-import {test,expect,type Page} from '@playwright/test';
-import fs from 'node:fs';import path from 'node:path';
-const bundle=require('./qa-browser-bundle.cjs'),{createHarness}=require('./order-metadata-fixture.cjs');
-async function setup(page:Page,h=createHarness(),detail=false){const unexpected:string[]=[],errors:string[]=[],workflowCalls:URL[]=[];page.on('pageerror',e=>errors.push(e.message));const css=require('./compiled-admin-css.cjs')()+'\n'+fs.readFileSync(path.resolve('components/admin-orders.module.css'),'utf8').replace(/\.screen/g,'.qa-screen');
- await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin==='https://metadata.test'&&url.pathname==='/admin/orders/metadata-api'){const r=await h.dispatch(req.url(),{method:req.method(),headers:{'Content-Type':'application/json'},body:req.postData()??undefined});return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()});}if(url.origin==='https://metadata.test'&&url.pathname==='/admin/orders/workflow-api'){workflowCalls.push(url);const o=h.state.rows[0];return route.fulfill({json:{...o,id:o.order_id,total_pkr:o.total_amount,fulfillment_status:'allocated',order_items:[{product_name_snapshot:'Reference stickers',quantity:3}]}});}if(url.origin==='https://metadata.test'&&req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><style>'+css+'</style></head><body><div id="root"></div></body></html>'});unexpected.push(req.url());await route.abort();});
- await page.goto('https://metadata.test/admin/orders'+(detail?'/00000000-0000-0000-0000-000000000001':''));await page.evaluate(({detail})=>Object.assign(window,{qaSecurity:{roles:['operations'],mfa_verified:true,capabilities:['orders.read']},qaProps:detail?{orderId:'00000000-0000-0000-0000-000000000001'}:{}}),{detail});await page.addScriptTag({content:bundle({componentPath:'../components/admin-orders.tsx',exportName:'AdminOrders',wrapperPath:'../components/admin-shell.tsx'})});return {h,workflowCalls,check:()=>{expect(unexpected).toEqual([]);expect(errors).toEqual([]);for(const c of h.state.calls){expect(new URL(c.url).pathname).toBe('/api/v1/admin/order-metadata');expect(c.options.method).toBe('GET');}}};}
-test('stored amounts, explicit legacy currency and scoped menu links',async({page})=>{const s=await setup(page);await expect(page.getByText('USD 99.99',{exact:true})).toBeVisible();await expect(page.getByText('PKR 12.50',{exact:true})).toBeVisible();const count=s.h.state.calls.length;await page.getByRole('button',{name:'Actions for SR-2'}).click();const id=s.h.state.rows[1].order_id;await expect(page.getByRole('link',{name:'View Order Details'})).toHaveAttribute('href','/admin/orders/'+id);await expect(page.getByRole('link',{name:'Create Shipment'})).toHaveAttribute('href','/admin/orders/'+id+'/shipment');await expect(page.locator('#actions-'+id).getByText('Verify Payment',{exact:true})).toHaveAttribute('aria-disabled','true');await page.keyboard.press('Escape');await expect(page.getByRole('link',{name:'View Order Details'})).toBeHidden();expect(s.h.state.calls.length).toBe(count);s.check();});
-test('cursor next previous refresh preserve filters and avoid duplicate rows',async({page})=>{const s=await setup(page);await expect(page.getByText('SR-1',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.getByText('SR-3',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeDisabled();await expect(page.getByText('SR-1',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Previous',exact:true}).click();await expect(page.getByText('SR-1',{exact:true})).toBeVisible();s.h.state.rows[0].total_amount='17.25';await page.getByRole('button',{name:'Refresh Orders'}).click();await expect(page.getByText('PKR 17.25',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Previous',exact:true})).toBeDisabled();s.check();});
-test('exact order lookup filters and empty results',async({page})=>{const s=await setup(page);await page.getByLabel('Exact order number',{exact:true}).fill('SR-2');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByText('SR-2',{exact:true})).toBeVisible();await expect(page.getByText('SR-1',{exact:true})).toHaveCount(0);expect(new URL(s.h.state.calls.at(-1).url).searchParams.get('order_number')).toBe('SR-2');await page.getByLabel('Order status',{exact:true}).selectOption('cancelled');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByText('No orders found',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Clear filters',exact:true}).click();await expect(page.getByText('SR-1',{exact:true})).toBeVisible();s.check();});
-test('invalid date filters fail before upstream request',async({page})=>{const s=await setup(page);await expect(page.getByText('SR-1',{exact:true})).toBeVisible();const count=s.h.state.calls.length;await page.getByLabel('created_from',{exact:true}).fill('invalid');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();expect(s.h.state.calls.length).toBe(count);s.check();});
-for(const status of [401,403,422,503])test('status '+status+' never falls back to mock orders',async({page})=>{const h=createHarness();h.state.status=status;const s=await setup(page,h);await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('SR-1',{exact:true})).toHaveCount(0);s.check();});
-test('malformed projection is rejected',async({page})=>{const h=createHarness();h.state.malformed=true;const s=await setup(page,h);await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('NEVER_RENDER')).toHaveCount(0);s.check();});
-test('direct detail URL loads only the selected order summary',async({page})=>{const s=await setup(page,createHarness(),true);await expect(page.getByRole('heading',{name:'SR-1'})).toBeVisible();await expect(page.getByText('Reference stickers × 3')).toBeVisible();expect(s.h.state.calls).toHaveLength(0);expect(s.workflowCalls).toHaveLength(1);expect(s.workflowCalls[0].searchParams.get('id')).toBe('00000000-0000-0000-0000-000000000001');s.check();});
-for(const [width,height]of [[1366,768],[1440,900],[768,1024],[375,667]])test('responsive metadata and actions '+width+'x'+height,async({page})=>{await page.setViewportSize({width,height});const h=createHarness();h.state.rows[0].order_number='SR-'+('X'.repeat(37));const s=await setup(page,h);await expect(page.getByText('USD 99.99',{exact:true})).toBeVisible();await page.getByRole('button',{name:/Actions for/}).first().click();await expect(page.getByRole('link',{name:'View Order Details'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.getByLabel('Exact order number').focus();await expect(page.getByLabel('Exact order number')).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByLabel('Order status',{exact:true})).toBeFocused();await page.screenshot({path:'../test-results/order-metadata/orders-'+width+'.png',fullPage:true});s.check();});
+﻿import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const bundle = require('./qa-browser-bundle.cjs');
+const { createHarness } = require('./order-metadata-fixture.cjs');
+
+async function setup(page: Page, harness = createHarness(), detail = false, query = '') {
+    const unexpected: string[] = [];
+    const errors: string[] = [];
+    const workflowCalls: URL[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const css = require('./compiled-admin-css.cjs')() + fs.readFileSync(path.resolve('components/admin-management.module.css'), 'utf8');
+    await page.route('**/*', async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin === 'https://metadata.test') {
+            if (url.pathname === '/admin/orders/metadata-api') {
+                const result = await harness.dispatch(request.url());
+                return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+            }
+            if (url.pathname === '/admin/orders/workflow-api') {
+                workflowCalls.push(url);
+                const row = harness.state.rows[0];
+                return route.fulfill({ json: { ...row, id: row.order_id, total_pkr: row.total_amount, fulfillment_status: 'allocated',
+                    order_items: [{ product_name_snapshot: 'Reference stickers', quantity: 3 }] } });
+            }
+            if (request.isNavigationRequest()) return route.fulfill({ contentType: 'text/html',
+                body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style></head><body><div id="root"></div></body></html>' });
+        }
+        unexpected.push(request.url());
+        return route.abort();
+    });
+    const id = '00000000-0000-0000-0000-000000000001';
+    await page.goto('https://metadata.test/admin/orders' + (detail ? '/' + id : '') + query);
+    await page.evaluate(({ detail, id }) => Object.assign(window, {
+        qaSecurity: { roles: ['operations'], mfa_verified: true, capabilities: ['orders.read'] },
+        qaProps: { ...(detail ? { orderId: id } : {}), capabilities: ['orders.read', 'printing.manage', 'fulfillment.manage'] },
+    }), { detail, id });
+    await page.addScriptTag({ content: bundle({ componentPath: '../components/admin-orders.tsx', exportName: 'AdminOrders', wrapperPath: '../components/admin-shell.tsx' }) });
+    return { harness, workflowCalls, check: () => {
+        expect(unexpected).toEqual([]);
+        expect(errors).toEqual([]);
+        for (const call of harness.state.calls) {
+            expect(new URL(call.url).pathname).toBe('/api/v1/admin/order-metadata/single-qr');
+            expect(call.options.method).toBe('GET');
+        }
+    } };
+}
+
+const number = (page: Page, value: string) => page.getByRole('link', { name: value, exact: true });
+
+test('stored amounts and state-aware Operations actions', async ({ page }) => {
+    const harness = createHarness();
+    harness.state.rows[1].payment_status = 'verified';
+    const fixture = await setup(page, harness);
+    await expect(page.getByText('USD 99.99', { exact: true })).toBeVisible();
+    await expect(page.getByText('PKR 12.50', { exact: true })).toBeVisible();
+    const actions = page.locator('summary').filter({ hasText: 'SR-2' });
+    await actions.click();
+    const id = harness.state.rows[1].order_id;
+    await expect(page.getByRole('link', { name: 'Order details', exact: true })).toHaveAttribute('href', '/admin/orders/' + id);
+    await expect(page.getByRole('link', { name: 'Shipment workflow' })).toHaveAttribute('href', '/admin/orders/' + id + '/shipment');
+    await expect(page.getByRole('link', { name: 'Payment records' })).toHaveCount(0);
+    await actions.click();
+    await expect(page.getByRole('link', { name: 'Shipment workflow' })).toBeHidden();
+    expect(harness.state.calls).toHaveLength(1);
+    fixture.check();
+});
+
+test('cursor next, previous and refresh preserve scope', async ({ page }) => {
+    const { harness, check } = await setup(page);
+    await expect(number(page, 'SR-1')).toBeVisible();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(number(page, 'SR-3')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    await expect(number(page, 'SR-1')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
+    await expect(number(page, 'SR-1')).toBeVisible();
+    harness.state.rows[0].total_amount = '17.25';
+    await page.getByRole('button', { name: 'Refresh orders' }).click();
+    await expect(page.getByText('PKR 17.25', { exact: true })).toBeVisible();
+    expect(new URL(harness.state.calls[1].url).searchParams.get('cursor')).toBe('opaque_next');
+    await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
+    check();
+});
+
+test('exact search, URL filters and empty state', async ({ page }) => {
+    const { harness, check } = await setup(page);
+    await page.getByLabel('Exact order number').fill('SR-2');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(number(page, 'SR-2')).toBeVisible();
+    await expect(number(page, 'SR-1')).toHaveCount(0);
+    expect(new URL(harness.state.calls.at(-1).url).searchParams.get('order_number')).toBe('SR-2');
+    await page.getByLabel('Order status', { exact: true }).selectOption('cancelled');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page.getByText('No matching orders', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Reset filters/ }).click();
+    await expect(number(page, 'SR-1')).toBeVisible();
+    check();
+});
+
+test('invalid date URL fails before upstream request', async ({ page }) => {
+    const { harness, check } = await setup(page, createHarness(), false, '?from=invalid');
+    await expect(page.getByRole('alert')).toContainText('Check the filters');
+    expect(harness.state.calls).toHaveLength(0);
+    check();
+});
+
+for (const status of [401, 403, 422, 503]) test('status ' + status + ' fails closed', async ({ page }) => {
+    const harness = createHarness();
+    harness.state.status = status;
+    const fixture = await setup(page, harness);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(number(page, 'SR-1')).toHaveCount(0);
+    fixture.check();
+});
+
+test('malformed projection is rejected', async ({ page }) => {
+    const harness = createHarness();
+    harness.state.malformed = true;
+    const fixture = await setup(page, harness);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText('NEVER_RENDER')).toHaveCount(0);
+    fixture.check();
+});
+
+test('direct detail URL only loads its authorized summary', async ({ page }) => {
+    const { harness, workflowCalls, check } = await setup(page, createHarness(), true);
+    await expect(page.getByRole('heading', { name: 'SR-1' })).toBeVisible();
+    await expect(page.getByText(/Reference stickers/)).toBeVisible();
+    expect(harness.state.calls).toHaveLength(0);
+    expect(workflowCalls).toHaveLength(1);
+    expect(workflowCalls[0].searchParams.get('id')).toBe('00000000-0000-0000-0000-000000000001');
+    check();
+});
+
+for (const width of [1920, 1440, 768, 360]) test('responsive directory at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const harness = createHarness();
+    const long = 'SR-' + 'X'.repeat(37);
+    harness.state.rows[0].order_number = long;
+    const fixture = await setup(page, harness);
+    await expect(number(page, long)).toBeVisible();
+    await page.locator('summary').filter({ hasText: long }).click();
+    await expect(page.getByRole('link', { name: 'Order details', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    fixture.check();
+});

@@ -1,32 +1,182 @@
 "use client";
+
 import Link from 'next/link';
-import {useState} from 'react';
-import {AdminCard,AdminEmptyState,AdminPageContainer,AdminPageHeader,AdminStatusBadge} from './admin-ui';
-import {useAdminRole} from './admin-shell';
-import {artifactPage,canReadArtifacts,metadataQuery,type ArtifactRecord} from '../lib/finance-storage-contract';
-import {useFinanceStorageRead} from '../lib/use-finance-storage-read';
-import styles from './admin-storage-retention.module.css';
-const root='/admin/storage';
-export function AdminStorageRetention({recordId,ur=false,admitted=false}:{recordId?:string;ur?:boolean;admitted?:boolean}){
-  const role=useAdminRole();return <div className={styles.screen} dir={ur?'rtl':'ltr'}><AdminPageContainer>
-    <AdminPageHeader title={recordId?'Storage Artifact Details':'Storage & Retention'} description="Review authorized private artifact metadata and recorded holds." actions={recordId&&<Link href={root} prefetch={false}>Back to Storage</Link>}/>
-    {!canReadArtifacts(role.authenticatedRoles)?<AdminEmptyState title="Access denied" description="A permitted staff role and verified MFA are required. Role preview does not grant artifact access."/>:!admitted?<AdminCard><section className={styles.body}><h2>Live Storage integration disabled</h2><p>No artifact records are loaded. Hold changes and cleanup actions are unavailable.</p></section></AdminCard>:<Artifacts key={recordId??'list'} recordId={recordId}/>}
-  </AdminPageContainer></div>;
+import { useEffect, useState } from 'react';
+import { AdminButton, AdminCard, AdminEmptyState, AdminLoading, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
+import { ManagementMetrics, ManagementTable } from './admin-management';
+import { useAdminRole } from './admin-shell';
+import { artifactPage, canReadArtifacts, metadataQuery, type ArtifactRecord } from '../lib/finance-storage-contract';
+import { useFinanceStorageRead } from '../lib/use-finance-storage-read';
+import management from './admin-management.module.css';
+import styles from './admin-operations.module.css';
+
+const root = '/admin/storage';
+const cleanFilters = { resource_type: '', order_id: '', job_id: '', limit: '50' };
+const jobStates = {
+  pending: ['Pending', 'زیرِ التوا'], leased: ['Assigned to a worker', 'ورکر کو تفویض'],
+  retry: ['Retry queued', 'دوبارہ کوشش قطار میں'], completed: ['Completed', 'مکمل'], dead: ['Attempts ended', 'کوششیں ختم'],
+};
+
+function artifactLabel(type: ArtifactRecord['resource_type'], ur: boolean) {
+  return type === 'print_artifact' ? (ur ? 'پرنٹ فائل' : 'Print artifact') : (ur ? 'ادائیگی کا ثبوت' : 'Payment evidence');
 }
-function Lifecycle({row}:{row:ArtifactRecord}){return <AdminStatusBadge label={row.deleted_at?'Deletion recorded':row.on_hold?'Hold reported':'No hold reported'} variant={row.on_hold?'warning':'neutral'}/>;}
-function Artifacts({recordId}:{recordId?:string}){
-  const read=useFinanceStorageRead(true,artifactPage,recordId);
-  const [type,setType]=useState(''),[order,setOrder]=useState(''),[job,setJob]=useState(''),[limit,setLimit]=useState('50'),[hold,setHold]=useState('all'),[filterError,setFilterError]=useState('');
-  const items=(read.data?.items??[]).filter(r=>(!recordId||r.id===recordId.toLowerCase())&&(hold==='all'||r.on_hold===(hold==='held')));
-  function apply(clear=false){try{const q=clear?new URLSearchParams():new URLSearchParams({limit});if(!clear){if(type)q.set('resource_type',type);if(order.trim())q.set('order_id',order.trim());if(job.trim())q.set('job_id',job.trim());}metadataQuery(q,'storage');setFilterError('');if(clear){setType('');setOrder('');setJob('');setLimit('50');setHold('all');}void read.load(q);}catch{read.clear();setFilterError('Invalid filters. Order and job references must be complete UUIDs.');}}
+
+function Lifecycle({ row, ur }: { row: ArtifactRecord; ur: boolean }) {
+  return <AdminStatusBadge variant={row.on_hold ? 'warning' : 'neutral'}
+    label={row.deleted_at ? (ur ? 'حذف کا اندراج ہے' : 'Deletion recorded')
+      : row.on_hold ? (ur ? 'برقرار رکھنے کی پابندی درج ہے' : 'Hold reported') : (ur ? 'کوئی حذف درج نہیں' : 'No deletion recorded')}/>;
+}
+
+export function AdminStorageRetention({ recordId, ur = false, admitted = false }: { recordId?: string; ur?: boolean; admitted?: boolean }) {
+  const allowed = canReadArtifacts(useAdminRole().authenticatedRoles);
+  return <AdminPageContainer>
+    <AdminPageHeader title={recordId ? (ur ? 'نجی فائل کی تفصیل' : 'Storage Artifact Details') : (ur ? 'ذخیرہ اور برقرار رکھنا' : 'Storage & Retention')}
+      description={ur ? 'نجی فائلوں کا میٹاڈیٹا، برقرار رکھنے کی حالت اور صفائی کے نتائج دیکھیں۔' : 'Review private artifact metadata, retention state and recorded cleanup.'}/>
+    {!allowed ? <AdminEmptyState kind="denied" ur={ur}/>
+      : !admitted ? <AdminEmptyState kind="restricted" ur={ur} title={ur ? 'ذخیرے کی براہِ راست معلومات غیر فعال ہیں' : 'Live Storage integration disabled'}/>
+        : <Artifacts key={recordId ?? 'list'} recordId={recordId} ur={ur}/>}
+  </AdminPageContainer>;
+}
+
+function Artifacts({ recordId, ur }: { recordId?: string; ur: boolean }) {
+  const read = useFinanceStorageRead(true, artifactPage, recordId);
+  const [filters, setFilters] = useState(cleanFilters);
+  const [hold, setHold] = useState('all');
+  const [invalid, setInvalid] = useState(false);
+  const t = (en: string, translation: string) => ur ? translation : en;
+  const page = read.data;
+  const items = (page?.items ?? []).filter(row => recordId ? row.id === recordId.toLowerCase()
+    : hold === 'all' || row.on_hold === (hold === 'held'));
+  const suffix = read.query.current.size ? '?' + read.query.current : '';
+  const columns = [
+    t('Artifact ID', 'فائل کا شناختی نمبر'), t('Type', 'قسم'), t('Recorded state', 'درج شدہ حالت'), t('Size (bytes)', 'سائز (بائٹس)'),
+    t('Retention until', 'برقرار رکھنے کی تاریخ'), t('Cleanup', 'صفائی'), t('Details', 'تفصیل'),
+  ];
+
+  useEffect(() => {
+    try {
+      const query = metadataQuery(new URLSearchParams(location.search), 'storage');
+      setFilters({
+        resource_type: query.get('resource_type') ?? '',
+        order_id: query.get('order_id') ?? '',
+        job_id: query.get('job_id') ?? '',
+        limit: query.get('limit') ?? '50',
+      });
+    } catch {
+      // The read hook displays the invalid query state.
+    }
+  }, []);
+
+  function apply(reset = false) {
+    try {
+      const query = new URLSearchParams();
+      if (reset) {
+        setFilters(cleanFilters);
+        setHold('all');
+      } else {
+        for (const [key, value] of Object.entries(filters)) if (value.trim()) query.set(key, value.trim());
+      }
+      const safe = metadataQuery(query, 'storage');
+      setInvalid(false);
+      void read.load(safe);
+    } catch {
+      setInvalid(true);
+    }
+  }
+
+  const refresh = <AdminButton variant="outline" disabled={read.busy || read.error === 'invalid'} onClick={() => void read.load(read.query.current)}>
+    {t('Refresh artifacts', 'فائلوں کا میٹاڈیٹا تازہ کریں')}
+  </AdminButton>;
+
   return <>
-    <p className={styles.notice}>Metadata only. No object contents or download links are loaded. An elapsed retention date or absent hold does not establish deletion eligibility.</p>
-    {!recordId&&<AdminCard><form className={styles.toolbar} onSubmit={e=>{e.preventDefault();apply();}}><label>Artifact type<select aria-label="Artifact type" value={type} onChange={e=>setType(e.target.value)}><option value="">All authorized types</option><option value="print_artifact">Print artifact</option><option value="payment_evidence">Payment evidence</option></select></label><label>Order reference<input maxLength={36} value={order} onChange={e=>setOrder(e.target.value)}/></label><label>Print job reference<input maxLength={36} value={job} onChange={e=>setJob(e.target.value)}/></label><label>Maximum records<select aria-label="Maximum records" value={limit} onChange={e=>setLimit(e.target.value)}>{[20,50,100].map(n=><option key={n}>{n}</option>)}</select></label><button disabled={read.busy}>Apply filters</button><button type="button" disabled={read.busy} onClick={()=>apply(true)}>Clear filters</button></form></AdminCard>}
-    <div className={styles.toolbar}><button disabled={read.busy} onClick={()=>void read.load(read.query.current)}>Refresh artifacts</button><label>Hold state (loaded records)<select aria-label="Hold state (loaded records)" value={hold} onChange={e=>setHold(e.target.value)}><option value="all">All</option><option value="held">Hold reported</option><option value="not-held">No hold reported</option></select></label></div>
-    {read.busy&&<p role="status">Loading artifact metadata…</p>}{(filterError||read.error)&&<p role="alert">{filterError||read.error}</p>}
-    {read.data&&!items.length&&<AdminEmptyState title={recordId?'Artifact not in this authorized result':'No artifacts in this result'} description="This is a bounded authorized result, not a complete inventory or a global absence assertion."/>}
-    {!recordId&&read.data&&!!items.length&&<AdminCard><div className={styles.scroll} role="region" aria-label="Storage artifact metadata" tabIndex={0}><table><thead><tr>{['Artifact ID','Type','Recorded state','Size','Retention until','Deletion recorded at','Details'].map(l=><th key={l} scope="col">{l}</th>)}</tr></thead><tbody>{items.map(r=><tr key={r.id}><td className={styles.mono}>{r.id}</td><td>{r.resource_type}</td><td><Lifecycle row={r}/></td><td>{r.size_bytes===null?'—':r.size_bytes+' bytes'}</td><td>{r.retention_until??'Not provided'}</td><td>{r.deleted_at??'—'}</td><td><Link prefetch={false} href={root+'/'+r.id+(read.query.current.size?'?'+read.query.current:'')}>View details</Link></td></tr>)}</tbody></table></div><p className={styles.count}>{items.length} shown; maximum {read.query.current.get('limit')??50}. The backend provides no cursor or complete total.</p></AdminCard>}
-    {recordId&&items.map(r=><AdminCard key={r.id}><section className={styles.body}><h2>Artifact metadata</h2><dl className={styles.facts}><div><dt>Recorded state</dt><dd><Lifecycle row={r}/></dd></div>{[['Artifact ID',r.id],['Type',r.resource_type],['Owner record reference',r.owner_id],['Format',r.format],['Size (bytes)',r.size_bytes],['Retention until',r.retention_until],['Deletion recorded at',r.deleted_at],['Hold reported',r.on_hold?'Yes':'No']].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value??'Not provided'}</dd></div>)}</dl><p>Created/updated timestamps and individual hold reasons are not provided in this view.</p><h2>Cleanup job metadata</h2>{r.cleanup_job?<dl className={styles.facts}>{[['Job ID',r.cleanup_job.id],['Status',r.cleanup_job.status],['Attempts',r.cleanup_job.attempt_count],['Safe failure code',r.cleanup_job.last_error_code]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value??'Not provided'}</dd></div>)}</dl>:<p>No cleanup job is reported.</p>}<p>A completed cleanup job alone does not prove provider object deletion.</p></section></AdminCard>)}
-    <AdminCard><section className={styles.body}><h2>Retention actions unavailable</h2><p>Creating or releasing holds and retrying cleanup are unavailable under the current safety policy. Releasing a hold can permit deletion; no deletion, bucket operation or object access is available here.</p></section></AdminCard>
+    {recordId && <div className={styles.actions}>
+      <Link className={management.link} href={root + suffix} prefetch={false}>{t('Back to Storage', 'ذخیرے پر واپس جائیں')}</Link>{refresh}
+    </div>}
+    {!recordId && <>
+      <p className={styles.hint}>{t('The current inventory read spans commerce models. Use an order or print job reference to focus the result.', 'موجودہ فہرست میں مختلف تجارتی ماڈل شامل ہیں۔ نتائج محدود کرنے کے لیے آرڈر یا پرنٹ کام کا حوالہ درج کریں۔')}</p>
+      {page && <ManagementMetrics items={[
+        { label: t('Metadata records loaded', 'حاصل شدہ میٹاڈیٹا ریکارڈ'), value: page.items.length },
+        { label: t('Holds reported in result', 'نتیجے میں درج پابندیاں'), value: page.items.filter(row => row.on_hold).length },
+        { label: t('Deletions recorded in result', 'نتیجے میں درج حذف'), value: page.items.filter(row => row.deleted_at).length },
+      ]}/>}
+      <AdminCard className={styles.panel}>
+        <form className={management.toolbar} onSubmit={event => { event.preventDefault(); apply(); }}>
+          <label className={management.field}>{t('Artifact type', 'فائل کی قسم')}
+            <select aria-label={t('Artifact type', 'فائل کی قسم')} value={filters.resource_type} onChange={event => setFilters({ ...filters, resource_type: event.target.value })}>
+              <option value="">{t('All authorized types', 'تمام مجاز اقسام')}</option>
+              <option value="print_artifact">{artifactLabel('print_artifact', ur)}</option>
+              <option value="payment_evidence">{artifactLabel('payment_evidence', ur)}</option>
+            </select>
+          </label>
+          <label className={management.field}>{t('Order reference', 'آرڈر کا حوالہ')}
+            <input dir="ltr" autoComplete="off" maxLength={36} value={filters.order_id} onChange={event => setFilters({ ...filters, order_id: event.target.value })}/>
+          </label>
+          <label className={management.field}>{t('Print job reference', 'پرنٹ کام کا حوالہ')}
+            <input dir="ltr" autoComplete="off" maxLength={36} value={filters.job_id} onChange={event => setFilters({ ...filters, job_id: event.target.value })}/>
+          </label>
+          <label className={management.field}>{t('Maximum records', 'ریکارڈ کی زیادہ سے زیادہ تعداد')}
+            <select aria-label={t('Maximum records', 'ریکارڈ کی زیادہ سے زیادہ تعداد')} value={filters.limit} onChange={event => setFilters({ ...filters, limit: event.target.value })}>
+              {[...new Set(['20', '50', '100', filters.limit])].sort((a, b) => Number(a) - Number(b)).map(limit => <option key={limit}>{limit}</option>)}
+            </select>
+          </label>
+          <AdminButton type="submit" disabled={read.busy}>{t('Apply filters', 'فلٹر لگائیں')}</AdminButton>
+          <AdminButton type="button" variant="outline" disabled={read.busy} onClick={() => apply(true)}>{t('Clear filters', 'فلٹر صاف کریں')}</AdminButton>
+        </form>
+        {invalid && <p role="alert">{t('Invalid filters. Enter complete UUIDs for order or job references.', 'فلٹر غلط ہیں۔ آرڈر یا پرنٹ کام کا مکمل UUID درج کریں۔')}</p>}
+        <div className={management.toolbar}>
+          <label className={management.field}>{t('Hold state (loaded records)', 'پابندی (حاصل شدہ ریکارڈ)')}
+            <select aria-label={t('Hold state (loaded records)', 'پابندی (حاصل شدہ ریکارڈ)')} value={hold} onChange={event => setHold(event.target.value)}>
+              <option value="all">{t('All', 'تمام')}</option><option value="held">{t('Hold reported', 'پابندی درج ہے')}</option>
+              <option value="not-held">{t('No hold reported', 'کوئی پابندی درج نہیں')}</option>
+            </select>
+          </label>
+          {refresh}
+        </div>
+      </AdminCard>
+    </>}
+    {read.busy && <AdminLoading ur={ur}/>}
+    {read.error && <p role="alert">{read.error === 'denied'
+      ? t('Access denied. Verify your staff session.', 'رسائی مسترد ہوئی۔ عملے کے سیشن کی تصدیق کریں۔')
+      : read.error === 'invalid' ? t('Invalid record reference or filters.', 'ریکارڈ کا حوالہ یا فلٹر غلط ہے۔') : t('Artifact metadata unavailable. Refresh to try again.', 'فائل کا میٹاڈیٹا دستیاب نہیں۔ دوبارہ تازہ کریں۔')}</p>}
+    {page && !items.length && <AdminEmptyState ur={ur} kind={page.items.length ? 'noMatches' : 'noRecords'}
+      title={recordId ? t('Artifact unavailable in the linked result', 'منسلک نتیجے میں فائل دستیاب نہیں') : t('No artifacts in this result', 'اس نتیجے میں کوئی فائل نہیں')}/>}
+    {!recordId && page && <AdminCard className={styles.panel}>
+      {!!items.length && <ManagementTable columns={columns} label={t('Storage artifact metadata', 'نجی فائلوں کا میٹاڈیٹا')}>
+        {items.map(row => {
+          const cells = [
+            <bdi key="id">{row.id}</bdi>, artifactLabel(row.resource_type, ur), <Lifecycle key="state" row={row} ur={ur}/>,
+            <bdi key="size">{row.size_bytes ?? '—'}</bdi>, <bdi key="retention">{row.retention_until ?? '—'}</bdi>,
+            row.cleanup_job ? jobStates[row.cleanup_job.status][ur ? 1 : 0] : '—',
+            <Link key="detail" className={management.link} prefetch={false} href={root + '/' + row.id + suffix}>{t('View details', 'تفصیل دیکھیں')}</Link>,
+          ];
+          return <tr role="row" key={row.id}>{cells.map((cell, index) => <td role="cell" key={columns[index]} data-label={columns[index]}>{cell}</td>)}</tr>;
+        })}
+      </ManagementTable>}
+      <p className={styles.hint}>{t('Records shown', 'دکھائے گئے ریکارڈ')} <bdi>{items.length} / {page.items.length}</bdi>. {t('The backend provides no cursor or complete total.', 'بیک اینڈ اگلا صفحہ یا مکمل تعداد فراہم نہیں کرتا۔')}</p>
+    </AdminCard>}
+    {recordId && items.map(row => <div className={styles.split} key={row.id}>
+      <AdminCard className={styles.panel}>
+        <h2>{t('Artifact metadata', 'فائل کا میٹاڈیٹا')}</h2>
+        <div><Lifecycle row={row} ur={ur}/></div>
+        <dl className={management.facts}>
+          {[
+            [columns[0], row.id], [columns[1], artifactLabel(row.resource_type, ur)], [t('Owner record reference', 'متعلقہ ریکارڈ کا حوالہ'), row.owner_id],
+            [t('Format', 'فارمیٹ'), row.format], [columns[3], row.size_bytes], [columns[4], row.retention_until],
+            [t('Deletion recorded at', 'حذف کے اندراج کا وقت'), row.deleted_at], [t('Hold reported', 'پابندی درج ہے'), row.on_hold ? t('Yes', 'ہاں') : t('No', 'نہیں')],
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value ?? '—'}</bdi></dd></div>)}
+        </dl>
+        <p className={styles.hint}>{t('Object availability requires a separate storage check.', 'فائل کی دستیابی جانچنے کے لیے ذخیرے کی علیحدہ جانچ درکار ہے۔')}</p>
+      </AdminCard>
+      <AdminCard className={styles.panel}>
+        <h2>{t('Cleanup job metadata', 'صفائی کے کام کا میٹاڈیٹا')}</h2>
+        {row.cleanup_job ? <dl className={management.facts}>{[
+          [t('Job ID', 'کام کا شناختی نمبر'), row.cleanup_job.id], [t('Status', 'حالت'), jobStates[row.cleanup_job.status][ur ? 1 : 0]],
+          [t('Attempts', 'کوششیں'), row.cleanup_job.attempt_count], [t('Recorded failure code', 'درج شدہ ناکامی کا کوڈ'), row.cleanup_job.last_error_code],
+        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value ?? '—'}</bdi></dd></div>)}</dl>
+          : <p>{t('No cleanup job is reported.', 'صفائی کا کوئی کام درج نہیں۔')}</p>}
+        <h3>{t('Retention actions unavailable', 'برقرار رکھنے کی کارروائیاں دستیاب نہیں')}</h3>
+        <p className={styles.hint}>{t('Hold changes and cleanup retries remain restricted.', 'پابندی میں تبدیلی اور صفائی کی دوبارہ کوشش محدود ہے۔')}</p>
+      </AdminCard>
+    </div>)}
   </>;
 }

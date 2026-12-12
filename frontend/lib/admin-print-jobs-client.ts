@@ -21,5 +21,6 @@ export async function printRead(kind: 'jobs' | 'counts' | 'order' | 'detail', op
 }
 catch {
     throw new PrintMetadataError(422);
-} const r = await fetch('/admin/print-jobs/metadata-api?' + p, { method: 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ?? AbortSignal.timeout(15000) }); if (!r.ok)
+} const deadline = AbortSignal.timeout(15000);
+    const r = await fetch('/admin/print-jobs/metadata-api?' + p, { method: 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline }); if (!r.ok)
     throw new PrintMetadataError(r.status); const raw = await r.json(); return kind === 'jobs' ? parsePage(raw, Number(p.get('limit') ?? 20)) : kind === 'counts' ? parseCounts(raw) : kind === 'order' ? parseOrder(raw) : parseDetail(raw, options.id!); }

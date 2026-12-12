@@ -1,7 +1,13 @@
 import type { staffSecurity } from "./staff";
 import { mfaFailure } from "./mfa-error";
 import { mfaReturn } from "./mfa-return";
-export type MfaState = { error?: string; factor?: string; secret?: string };
+export type MfaState = { error?: string; errorCode?: string; factor?: string; secret?: string; qr?: string };
+
+function enrollmentQr(value: unknown) {
+  return typeof value === "string" && value.length < 65536 && value.startsWith("data:image/svg+xml;utf-8,")
+    ? value : undefined;
+}
+
 export async function runMfa(previous: MfaState, form: FormData, origin: string | null, expectedOrigin: string, authenticate: typeof staffSecurity): Promise<MfaState & { destination?: string }> {
   let destination: string | undefined;
   try {
@@ -20,21 +26,25 @@ export async function runMfa(previous: MfaState, form: FormData, origin: string 
     const mode = form.get("mode");
     if (mode === "enroll") {
       // Explicit user interaction only. Never remove existing factors automatically.
-      if (factors.data.all.some(f => f.factor_type === "totp")) return { error: "An authenticator already exists. Verify it, or use recovery guidance." };
+      if (factors.data.all.some(f => f.factor_type === "totp")) return { error: "An authenticator already exists. Verify it, or use recovery guidance.", errorCode: "exists" };
       const result = await session.client.auth.mfa.enroll({ factorType: "totp", friendlyName: "SafeReturn staff" });
       if (result.error) throw new Error();
-      return { factor: result.data.id, secret: result.data.totp.secret };
+      return {
+        factor: result.data.id,
+        secret: result.data.totp.secret,
+        qr: enrollmentQr(result.data.totp.qr_code),
+      };
     }
     if (mode !== "verify") throw new Error();
     const factorId = String(form.get("factor") ?? "");
     if (!factors.data.all.some(f => f.id === factorId && f.factor_type === "totp")) throw new Error();
     const code = String(form.get("code") ?? "");
-    if (!/^\d{6}$/.test(code)) return { factor: previous.factor, secret: previous.secret, error: "Enter a six-digit authenticator code." };
+    if (!/^\d{6}$/.test(code)) return { factor: previous.factor, secret: previous.secret, qr: enrollmentQr(previous.qr), error: "Enter a six-digit authenticator code.", errorCode: "format" };
     const result = await session.client.auth.mfa.challengeAndVerify({ factorId, code });
     if (result.error) {
       const failure = mfaFailure(result.error);
       console.info(`MFA verification rejected: category=${failure.reason}`);
-      return { factor: previous.factor, secret: previous.secret, error: failure.message };
+      return { factor: previous.factor, secret: previous.secret, qr: enrollmentQr(previous.qr), error: failure.message, errorCode: failure.reason };
     }
     // Provider success alone is insufficient: recheck signed token + live AAL and roles.
     const fresh = await authenticate();

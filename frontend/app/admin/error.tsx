@@ -1,2 +1,12 @@
-"use client";
-export default function ErrorState({ reset }: { reset: () => void }) { return <main className="container section"><h1>Staff console unavailable / عملے کا کنسول دستیاب نہیں</h1><p role="alert">Please try again. / دوبارہ کوشش کریں۔</p><button className="button" onClick={reset}>Try again / دوبارہ کوشش کریں</button></main>; }
+﻿"use client";
+
+import { useContext } from "react";
+import { AdminLanguageContext } from "../../components/admin-language";
+import { AdminButton, AdminEmptyState } from "../../components/admin-ui";
+import { adminMessages } from "../../lib/admin-messages";
+
+export default function ErrorState({ reset }: { reset: () => void }) {
+  const ur = useContext(AdminLanguageContext);
+  return <AdminEmptyState kind="failed" ur={ur} heading="h1"
+    action={<AdminButton onClick={reset}>{adminMessages[ur ? "ur" : "en"].retry}</AdminButton>}/>;
+}

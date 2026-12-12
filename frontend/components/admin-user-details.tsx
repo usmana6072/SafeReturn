@@ -1,7 +1,36 @@
-"use client";
 import { AdminCard, AdminStatusBadge } from './admin-ui';
 import type { Detail } from '../lib/users-contract';
-import styles from './admin-users.module.css';
-export function AdminUserDetails({ detail }: {
-    detail: Detail;
-}) { const u = detail.user, s = detail.application_suspension; return <><AdminCard><section className={styles.details} aria-label="User metadata"><h2>User metadata</h2><dl>{[['User ID', u.user_id], ['Registered at', u.registered_at], ['Email verification', u.email_verified ? 'Verified' : 'Not verified'], ['Provider access', u.provider_access]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p>Metadata as of {detail.as_of}. Provider access is not application suspension, session validity or MFA enrollment.</p><h2>Application account state</h2>{s.status === 'ready' ? <><AdminStatusBadge variant="neutral" label={s.state}/><p>Revision: {s.revision}</p><p>State as of {s.as_of}</p></> : <p>Application suspension state unavailable. No state or revision is inferred.</p>}<p>Name, email address, phone, address, medical data, QR ownership and last login are not supplied by this directory.</p></section></AdminCard><AdminCard><section className={styles.details} aria-label="Account governance prerequisites"><h2>Account governance unavailable</h2><p>Suspend Account, Restore Account and Escalate Recovery Case require an independently approved case-to-user binding, executor/action/reason/revision approval and current custodian evidence. No approved safe workflow or existing approval context is available here. These actions cannot be submitted.</p><p>A current account revision or backend commands-available flag alone does not establish case authorization. No case or revision is fabricated. Recovery escalation records a referral; it does not reset passwords, reset MFA or restore access.</p></section></AdminCard></>; }
+import management from './admin-management.module.css';
+import styles from './admin-operations.module.css';
+
+export function AdminUserDetails({ detail, ur }: { detail: Detail; ur: boolean }) {
+  const user = detail.user;
+  const state = detail.application_suspension;
+  const facts = [
+    [ur ? 'صارف کا شناختی نمبر' : 'User ID', user.user_id],
+    [ur ? 'اندراج کا وقت' : 'Registered at', user.registered_at],
+    [ur ? 'ای میل کی تصدیق' : 'Email verification', user.email_verified ? (ur ? 'تصدیق شدہ' : 'Verified') : (ur ? 'غیر مصدقہ' : 'Not verified')],
+    [ur ? 'فراہم کنندہ کی رسائی' : 'Provider access', user.provider_access === 'banned' ? (ur ? 'ممنوع' : 'Banned') : (ur ? 'غیر ممنوع' : 'Not banned')],
+  ];
+
+  return <div className={styles.split}>
+    <AdminCard className={styles.panel}>
+      <h2>{ur ? 'صارف کے اندراج کی معلومات' : 'User metadata'}</h2>
+      <dl className={management.facts}>{facts.map(([label, value]) =>
+        <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>
+      <p className={styles.hint}>{ur ? 'مشاہدے کا وقت' : 'Observed at'} <bdi>{detail.as_of}</bdi></p>
+    </AdminCard>
+    <AdminCard className={styles.panel}>
+      <h2>{ur ? 'ایپ میں اکاؤنٹ کی حالت' : 'Application account state'}</h2>
+      {state.status === 'ready' ? <>
+        <AdminStatusBadge variant={state.state === 'suspended' ? 'warning' : 'neutral'}
+          label={ur ? (state.state === 'suspended' ? 'معطل' : 'فعال') : state.state}/>
+        <dl className={management.facts}>
+          <div><dt>{ur ? 'ریکارڈ کا ورژن' : 'Revision'}</dt><dd>{state.revision}</dd></div>
+          <div><dt>{ur ? 'حالت کا مشاہدہ' : 'State as of'}</dt><dd><bdi>{state.as_of}</bdi></dd></div>
+        </dl>
+      </> : <p>{ur ? 'ایپ میں معطلی کی حالت دستیاب نہیں۔' : 'Application suspension state unavailable. No state or revision is inferred.'}</p>}
+      <p className={styles.hint}>{ur ? 'فراہم کنندہ کی رسائی اور ایپ میں معطلی الگ ریکارڈ ہیں۔ یہ معلومات صرف دیکھنے کے لیے ہیں۔' : 'Provider access and application suspension are recorded separately. This workspace is read-only.'}</p>
+    </AdminCard>
+  </div>;
+}

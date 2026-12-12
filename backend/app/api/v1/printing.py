@@ -40,6 +40,7 @@ router = APIRouter(tags=["printing"], route_class=CatalogRoute)
 class PrintJobRequest(Closed):
     reason: str = Field(min_length=4, max_length=500)
     expected_revision: int = Field(ge=0, strict=True)
+    failed_job_id: UUID | None = None
 
 
 class DownloadRequest(Closed):
@@ -206,7 +207,7 @@ def frozen(session, s, job):
     )
 
 
-def enqueue(session, s, oid, expected_revision, reason):
+def enqueue(session, s, oid, expected_revision, reason, failed_job_id=None):
     from app.db.template_registry import gate, order_specs, registry_manifest
     gate(session)
     registry=order_specs(session,oid)
@@ -233,6 +234,12 @@ def enqueue(session, s, oid, expected_revision, reason):
     )
     if expected_revision != (previous["job_revision"] if previous else 0):
         fail(409, "VERSION_MISMATCH")
+    if failed_job_id is not None and (
+        previous is None or previous["id"] != failed_job_id or previous["status"] != "failed"
+        or not session.execute(text("SELECT commerce_model='single_qr' FROM public.orders WHERE id=:id"),
+                               {"id": oid}).scalar_one()
+    ):
+        fail(409, "PRINT_JOB_NOT_RETRYABLE")
     if previous and previous["status"] in {"queued", "rendering"}:
         state = session.execute(
             text(
@@ -298,7 +305,7 @@ def create_print_job(
             raise AccessError(503)
         try:
             return enqueue(
-                context.session, s, order_id, body.expected_revision, body.reason
+                context.session, s, order_id, body.expected_revision, body.reason, body.failed_job_id
             )
         except PrintUnavailable:
             raise AccessError(503) from None
@@ -307,7 +314,7 @@ def create_print_job(
         context,
         request,
         "print.enqueue",
-        {"order_id": str(order_id), **body.model_dump()},
+        {"order_id": str(order_id), **body.model_dump(exclude_none=True)},
         work,
     )
 
@@ -334,7 +341,10 @@ def get_print_job(job_id: UUID, context: Authenticated):
     r = (
         context.session.execute(
             text(
-                "SELECT id,order_id,job_revision,status,template_fingerprint,attempt_count,failure_code FROM public.print_jobs WHERE id=:id"
+                """SELECT j.id,j.order_id,j.job_revision,j.status,j.template_fingerprint,j.attempt_count,j.failure_code,
+                   o.order_number,j.created_at,
+                   NOT EXISTS (SELECT 1 FROM public.print_jobs n WHERE n.order_id=j.order_id AND n.job_revision>j.job_revision) AS is_latest
+                   FROM public.print_jobs j JOIN public.orders o ON o.id=j.order_id WHERE j.id=:id"""
             ),
             {"id": job_id},
         )
@@ -346,7 +356,7 @@ def get_print_job(job_id: UUID, context: Authenticated):
     artifacts = (
         context.session.execute(
             text(
-                "SELECT id,format,size_bytes,sha256_hex,deleted_at FROM public.print_artifacts WHERE print_job_id=:id"
+                "SELECT id,format,size_bytes,sha256_hex,deleted_at,retention_until FROM public.print_artifacts WHERE print_job_id=:id"
             ),
             {"id": job_id},
         )

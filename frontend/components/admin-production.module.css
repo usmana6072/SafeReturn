@@ -1,0 +1,10 @@
+﻿.identifier { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.fieldset { display:grid; gap:10px; min-inline-size:0; border:1px solid var(--admin-border); border-radius:var(--admin-control-radius); padding:10px; }
+.fieldset legend { color:var(--admin-text); padding-inline:5px; font-weight:650; }
+.check { display:flex; align-items:flex-start; gap:8px; overflow-wrap:anywhere; }
+.check input { margin-block-start:4px; flex:none; accent-color:var(--admin-primary); }
+.linkRow { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
+.amount { font-variant-numeric:tabular-nums; }
+.file { display:grid; gap:8px; padding-block:8px; border-block-end:1px solid var(--admin-border); min-inline-size:0; }
+.file:last-child { border-block-end:0; }
+.activeStatus { color:var(--admin-primary); font-weight:600; }

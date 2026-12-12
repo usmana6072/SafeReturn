@@ -35,7 +35,7 @@ CANARY = "PRIVATE_DIRECTORY_CANARY"
 class Store(MemoryDatabase):
     def __init__(self, actor):
         super().__init__(actor, uuid4())
-        self.roles = {"security_admin"}
+        self.roles = {"operations", "security_admin"}
         self.sid = uuid4()
         self.sql = sqlite3.connect(":memory:", check_same_thread=False)
         self.sql.execute(
@@ -198,6 +198,8 @@ def get(env, suffix="", **kwargs):
         {"operations", "finance"},
         {"security_admin"},
         {"security_admin", "support", "superadmin"},
+        {"operations", "security_admin"},
+        {"owner"},
     ],
 )
 @pytest.mark.parametrize("suffix", ["", "/count", "/" + str(UUID(int=1))])
@@ -205,7 +207,8 @@ def test_roles(env, roles, suffix):
     env[1].add(1)
     env[1].roles = roles
     r = get(env, suffix)
-    assert r.status_code == (200 if "security_admin" in roles else 403)
+    permitted = "owner" in roles or {"operations", "security_admin"} <= roles
+    assert r.status_code == (200 if permitted else 403)
     assert r.headers["cache-control"] == "private, no-store"
     assert r.headers["x-content-type-options"] == "nosniff"
 
@@ -254,6 +257,14 @@ def test_final_assurance_recheck(env, change, expected):
     env[1].add(1)
     env[1].hook = lambda db: setattr(db, change, set() if change == "roles" else False)
     assert get(env).status_code == expected
+    assert env[1].rollbacks == 1
+
+
+@pytest.mark.parametrize("role", ["operations", "security_admin"])
+def test_final_assurance_rechecks_each_directory_role(env, role):
+    env[1].add(1)
+    env[1].hook = lambda db: db.roles.remove(role)
+    assert get(env).status_code == 403
     assert env[1].rollbacks == 1
 
 

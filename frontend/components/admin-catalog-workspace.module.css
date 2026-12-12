@@ -1,0 +1,48 @@
+.toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    align-items: end;
+    gap: .75rem;
+    padding: 1rem;
+}
+.toolbar label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 650; }
+.toolbar input, .toolbar select {
+    width: 100%;
+    min-height: 2.6rem;
+    padding-inline: .65rem;
+    border: 1px solid var(--admin-control-border, #b9c7be);
+    border-radius: .55rem;
+    background: var(--admin-surface, #fffdf7);
+}
+.toolbarActions, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.scope { padding: 0 1rem 1rem; font-size: .8rem; color: var(--admin-secondary, #6d5f55); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .85rem; }
+.product { min-width: 0; display: grid; padding: .85rem; gap: .65rem; }
+.product h2, .identity { font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.metadata { font-size: .8rem; color: var(--admin-secondary, #6d5f55); overflow-wrap: anywhere; }
+.media {
+    display: grid;
+    place-items: center;
+    min-height: 6rem;
+    aspect-ratio: 2.35;
+    overflow: hidden;
+    border-radius: .55rem;
+    background: var(--admin-subtle, #f0ebe4);
+    color: var(--admin-secondary, #6d5f55);
+    font-size: .8rem;
+}
+.media img { width: 100%; height: 100%; object-fit: contain; }
+.thumb { width: 3rem; min-height: 3rem; aspect-ratio: 1; flex: none; }
+.thumb span { font-size: .65rem; text-align: center; }
+.specs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; font-size: .85rem; }
+.specs dt { font-size: .75rem; color: var(--admin-secondary, #6d5f55); }
+.specs dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.link { color: var(--admin-primary-hover, #075d57); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.primaryLink { background: var(--admin-primary, #174d47); color: #fff; border-radius: .55rem; padding: .65rem .9rem; font-size: .875rem; font-weight: 650; }
+.link:focus-visible, .primaryLink:focus-visible, .toolbar :focus-visible { outline: 2px solid var(--admin-primary, #174d47); outline-offset: 3px; }
+.sectionTitle { font-size: .9rem; font-weight: 700; padding-block-start: .75rem; border-block-start: 1px solid var(--admin-border, #ded5c9); }
+.checks { display: grid; gap: .4rem; font-size: .85rem; }
+.checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+@media (min-width: 850px) {
+    .search { grid-column: span 2; }
+}

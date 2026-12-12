@@ -16,4 +16,4 @@ export default async function Page({ params, searchParams }: {
 }
 catch {
     return <AdminPage path="/admin/payments" capability="payments.review">{(_s, ur) => <AdminNotice ur={ur}/>}</AdminPage>;
-} return <AdminPage path="/admin/payments" capability="payments.review">{(s, ur) => s.roles.includes('finance') ? <AdminPayments ur={ur} orderId={order} attemptId={attempt}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }
+} return <AdminPage path="/admin/payments" capability="payments.review">{(s, ur) => s.roles.includes('finance') ? <AdminPayments capabilities={s.capabilities} ur={ur} orderId={order} attemptId={attempt}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }

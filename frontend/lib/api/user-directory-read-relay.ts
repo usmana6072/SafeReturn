@@ -4,7 +4,7 @@ import { verifiedSession } from '../auth/server';
 import { staffState, StaffAccessError } from '../auth/staff';
 import { authConfig } from '../auth/config';
 import { validateOrigin } from './transport';
-import { uuid, parsePage, parseDetail, parseTotal, type Filters } from '../users-contract';
+import { canReadUserDirectory, uuid, parsePage, parseDetail, parseTotal, type Filters } from '../users-contract';
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const codes = new Set(['AUTH_REQUIRED', 'FORBIDDEN', 'NOT_FOUND', 'INVALID_QUERY', 'INVALID_CURSOR']);
 async function bounded(response: Response | NextRequest, max: number): Promise<unknown> {
@@ -44,7 +44,7 @@ export async function userDirectoryReadRelay(request: NextRequest) {
         if (!session)
             return error(401);
         const security = await staffState(session.token);
-        if (!security.mfa_verified || !security.roles.includes('security_admin') || !security.capabilities.includes('users.manage'))
+        if (!security.mfa_verified || !canReadUserDirectory(security.roles) || !security.capabilities.includes('users.manage'))
             return error(403);
         if (request.body || request.headers.has('content-encoding') || request.headers.has('transfer-encoding') || Number(request.headers.get('content-length') ?? 0) !== 0)
             return error(422);
@@ -120,7 +120,7 @@ export async function userDirectoryReadRelay(request: NextRequest) {
         const result = kind === 'list' ? parsePage(value, limit) : kind === 'detail' ? parseDetail(value, id!) : parseTotal(value, selected);
         // Current roles/MFA are authoritative at relay completion as well as entry.
         const final = await staffState(session.token);
-        if (!final.mfa_verified || !final.roles.includes('security_admin') || !final.capabilities.includes('users.manage'))
+        if (!final.mfa_verified || !canReadUserDirectory(final.roles) || !final.capabilities.includes('users.manage'))
             return error(403);
         return NextResponse.json(result, { status: response.status, headers });
     }

@@ -1,16 +1,54 @@
 """Phase 3 DTO/orchestration checks, not PostgreSQL RLS or commit evidence."""
 
+import os
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
-from uuid import uuid4
+from uuid import UUID, uuid4
+from sqlalchemy import create_engine, text
 
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.api.v1 import catalog
+
+
+@pytest.mark.skipif(
+    os.environ.get("SAFERETURN_INDEPENDENT_FINANCE_REHEARSAL") != "1",
+    reason="Requires disposable loopback PostgreSQL",
+)
+def test_admin_single_qr_scope_precedes_cursor_pagination(monkeypatch):
+    from integration.independent_finance_local import local_cluster
+
+    ids = [UUID(int=i) for i in (1, 2, 3, 4)]
+    monkeypatch.setattr(catalog, "guard", lambda context: None)
+    with local_cluster("0039_single_qr_catalog") as (url, _, _):
+        engine = create_engine(url, hide_parameters=True)
+        try:
+            with engine.begin() as conn:
+                for i, product_id in enumerate(ids):
+                    conn.execute(
+                        text(
+                            "INSERT INTO public.products "
+                            "(id, slug, name, price_per_copy, commerce_model, qr_type) "
+                            "VALUES (:id, :slug, :slug, 12.50, :model, :purpose)"
+                        ),
+                        {"id": product_id, "slug": f"scope-test-{i}",
+                         "model": "single_qr" if i % 2 else "legacy_pair",
+                         "purpose": "lost" if i % 2 else None},
+                    )
+                ctx = SimpleNamespace(session=conn)
+                first = catalog.admin_products(ctx, limit=1, commerce_model="single_qr")
+                second = catalog.admin_products(ctx, limit=1, cursor=UUID(first["next_cursor"]), commerce_model="single_qr")
+                unscoped = catalog.admin_products(ctx, limit=4)
+                assert [item["id"] for item in first["items"]] == [str(ids[1])]
+                assert [item["id"] for item in second["items"]] == [str(ids[3])]
+                assert second["next_cursor"] is None
+                assert [item["id"] for item in unscoped["items"]] == list(map(str, ids))
+        finally:
+            engine.dispose()
 
 
 def request_body(**changes):

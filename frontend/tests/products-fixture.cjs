@@ -17,7 +17,7 @@ function createHarness(){
  throw Error('Unapproved import '+name);
  },fetch:upstream};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,sandbox,{filename:file});return module.exports;};
- async function upstream(url,options){const u=new URL(url),p=u.pathname,m=options.method;state.calls.push({path:p,method:m,options});
+ async function upstream(url,options){const u=new URL(url),p=u.pathname,m=options.method;state.calls.push({path:p,method:m,options,query:Object.fromEntries(u.searchParams)});
  // Any unrelated API is a test failure before a request can be dispatched.
  const c=load(path.resolve(__dirname,'../lib/admin-products-contract.ts'));
  if(p.startsWith('/api/v1/admin/print-templates')){if(m!=='GET')throw Error('Unexpected template mutation');load(path.resolve(__dirname,'../lib/admin-templates-contract.ts')).templateTarget(p.replace('/api/v1',''),m);}else c.target(p.replace('/api/v1',''),m);
@@ -28,7 +28,7 @@ function createHarness(){
  if(p.startsWith('/api/v1/admin/print-templates')){if(state.templateStatus)return Response.json({error:{code:state.templateCode}},{status:state.templateStatus});if(p==='/api/v1/admin/print-templates')return Response.json(state.templatePages?.[u.searchParams.get('cursor')??'start']??{as_of:'2026-10-25T12:00:00Z',items:state.publishedTemplates,next_cursor:null});const tid=p.split('/').at(-1);const d=state.revisionPages?.[tid+'@'+(u.searchParams.get('revisions_cursor')??'start')]??state.publishedDetails[tid];return d?Response.json(d):Response.json({error:{code:'NOT_FOUND'}},{status:404});}
  if(p.endsWith('/approved-templates'))return Response.json({as_of:'2026-10-23T00:00:00Z',items:[{template_key:'approved-template',template_version:1}]});
  if(p.endsWith('/categories'))return Response.json({items:state.categories});
- if(p==='/api/v1/admin/products')return Response.json({items:u.searchParams.has('cursor')?[]:[state.product],next_cursor:u.searchParams.has('cursor')?null:id});
+ if(p==='/api/v1/admin/products')return Response.json({items:u.searchParams.has('cursor')?[]:(state.listItems ?? [state.product]),next_cursor:u.searchParams.has('cursor')?null:id});
  if(p.endsWith('/'+state.product.id))return Response.json(state.product);
  return Response.json({},{status:404});
  }

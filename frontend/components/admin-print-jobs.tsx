@@ -1,127 +1,333 @@
-"use client";
-import { useEffect, useRef, useState } from 'react';
+﻿'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
-import { useAdminRole } from './admin-shell';
-import { printRead, printError } from '../lib/admin-print-jobs-client';
+import { useSearchParams } from 'next/navigation';
+import { AdminButton, AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
+import { ManagementMetrics, ManagementPager, ManagementStatus, ManagementTable } from './admin-management';
+import { AdminPhysicalQA } from './admin-physical-qa';
 import { RestartPrintJobButton } from './restart-print-job-button';
-import { states, filterKeys, orderStates, paymentStates, fulfillmentStates, countLabel, type JobPage, type Counts, type Detail, type OrderJob } from '../lib/admin-print-jobs-contract';
-import styles from './admin-print-jobs.module.css';
-const blank = { job_id: '', order_id: '', order_number: '', job_status: '', order_status: '', payment_status: '', fulfillment_status: '', created_from: '', created_before: '', sort: 'newest' };
-export function AdminPrintJobs({ jobId, initialOrderId, ur = false }: {
-    jobId?: string;
-    initialOrderId?: string;
-    ur?: boolean;
-    liveConsoleAvailable?: boolean;
-}) {
-    const { authenticatedRoles } = useAdminRole(), allowed = authenticatedRoles.includes('operations');
-    const initial = { ...blank, order_id: initialOrderId ?? '' };
-    const [form, setForm] = useState(initial), [active, setActive] = useState(initial), [page, setPage] = useState<JobPage | null>(null), [counts, setCounts] = useState<Counts | null>(null), [detail, setDetail] = useState<Detail | null>(null), [history, setHistory] = useState<(string | undefined)[]>([undefined]), [error, setError] = useState(''), [countError, setCountError] = useState(''), [busy, setBusy] = useState(false), [order, setOrder] = useState(initialOrderId ?? ''), [orderJobs, setOrderJobs] = useState<OrderJob[] | null>(null), [orderShown, setOrderShown] = useState(''), [orderError, setOrderError] = useState(''), [orderBusy, setOrderBusy] = useState(false);
-    const controller = useRef<AbortController | null>(null), sequence = useRef(0), orderController = useRef<AbortController | null>(null), orderSequence = useRef(0);
-    const [downloading, setDownloading] = useState(false), [downloadUrl, setDownloadUrl] = useState<string | null>(null), [downloadError, setDownloadError] = useState('');
-    const downloadController = useRef<AbortController | null>(null);
-    const pdfUrl = useRef<string | null>(null);
-    function clearPdfUrl() {
-        if (pdfUrl.current) URL.revokeObjectURL(pdfUrl.current);
-        pdfUrl.current = null;
+import { useAdminRole } from './admin-shell';
+import { printRead, PrintMetadataError } from '../lib/admin-print-jobs-client';
+import { states, fulfillmentStates, orderStates, paymentStates, type Artifact, type Counts, type Detail, type JobPage } from '../lib/admin-print-jobs-contract';
+import { orderStatus } from '../lib/order-status';
+import { applyProductionFilters, productionBound, ProductionFeedback, productionText, productionTimestamp, useProductionPage } from './admin-production';
+import styles from './admin-management.module.css';
+import production from './admin-production.module.css';
+
+const labels = {
+    queued: ['Waiting for worker', 'کارکن کا انتظار'], rendering: ['Rendering PDF', 'پی ڈی ایف تیار ہو رہی ہے'],
+    ready: ['PDF ready', 'پی ڈی ایف تیار'], downloaded: ['PDF downloaded', 'پی ڈی ایف ڈاؤن لوڈ ہو گئی'],
+    qa_passed: ['Physical QA passed', 'عملی جانچ کامیاب'], failed: ['Failed', 'ناکام'],
+    superseded: ['Superseded', 'نئے ورژن سے تبدیل'], deleted: ['Deleted', 'حذف شدہ'],
+} as const;
+const active = (state?: string) => state === 'queued' || state === 'rendering';
+const available = (state: string) => ['ready', 'downloaded', 'qa_passed'].includes(state);
+
+function printLabel(status: string, ur: boolean) {
+    return labels[status as keyof typeof labels]?.[ur ? 1 : 0] ?? orderStatus(status, ur);
+}
+function PrintBadge({ value, ur }: { value: string; ur: boolean }) {
+    return <AdminStatusBadge label={printLabel(value, ur)} ur={ur} variant={value === 'failed' ? 'danger'
+        : value === 'qa_passed' || value === 'ready' || value === 'downloaded' ? 'success'
+        : active(value) ? 'info' : 'neutral'}/>;
+}
+function printList(q: URLSearchParams, signal: AbortSignal) {
+    return printRead('jobs', { query: q, signal }) as Promise<JobPage>;
+}
+
+function PrintDirectory({ ur, initialOrderId }: { ur: boolean; initialOrderId?: string }) {
+    const params = useSearchParams();
+    const search = params.toString();
+    const t = productionText(ur);
+    const [showFilters, setShowFilters] = useState(false);
+    const filters = new URLSearchParams({ commerce_model: 'single_qr' });
+    if (initialOrderId) filters.set('order_id', initialOrderId);
+    for (const key of ['job_id','order_number','job_status','order_status','payment_status','fulfillment_status']) {
+        const value = params.get(key);
+        if (value) filters.set(key, value);
     }
-    async function download(artifactId: string, expectedBytes: number) {
-        if (!jobId || downloadController.current) return;
-        const ctrl = new AbortController();
-        downloadController.current = ctrl;
-        clearPdfUrl();
-        setDownloading(true);
-        setDownloadError('');
-        setDownloadUrl(null);
-        try {
-            const params = new URLSearchParams({ job: jobId, artifact: artifactId });
-            const response = await fetch('/admin/print-jobs/download-api?' + params, { method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(35000)]) });
-            if (!response.ok || response.headers.get('content-type') !== 'application/pdf') {
-                throw Error([401, 403].includes(response.status) ? 'Sign in with the Operations role and MFA to download.' : [404, 409, 410].includes(response.status) ? 'This print file is no longer available. Refresh the job.' : 'The print file could not be downloaded. Try again.');
+    if (params.get('from')) filters.set('created_from', productionBound(params.get('from')!));
+    if (params.get('through')) filters.set('created_before', productionBound(params.get('through')!, true));
+    const countKey = filters.toString();
+    filters.set('sort', params.get('sort') ?? 'newest');
+    const page = useProductionPage(filters.toString(), printList);
+    const [countResult, setCountResult] = useState<{ key: string; value?: Counts }>();
+    const [countRefresh, setCountRefresh] = useState(0);
+    useEffect(() => {
+        const abort = new AbortController();
+        (printRead('counts', { query: new URLSearchParams(countKey), signal: abort.signal }) as Promise<Counts>)
+            .then(value => { if (!abort.signal.aborted) setCountResult({ key: countKey, value }); })
+            .catch(() => { if (!abort.signal.aborted) setCountResult({ key: countKey }); });
+        return () => abort.abort();
+    }, [countKey, countRefresh]);
+    const counts = countResult?.key === countKey ? countResult.value : undefined;
+    const metrics = [
+        [t('Matching jobs', 'مماثل کام'), counts?.matching_jobs],
+        [t('Waiting for worker', 'کارکن کا انتظار'), counts?.by_job_status.queued],
+        [t('Rendering PDF', 'پی ڈی ایف کی تیاری'), counts?.by_job_status.rendering],
+        [t('Failed', 'ناکام'), counts?.by_job_status.failed],
+    ] as const;
+    const columns = [t('Order', 'آرڈر'), t('Revision', 'ورژن'), t('Job status', 'کام کی حالت'), t('Created', 'بنانے کی تاریخ'),
+        t('Attempts', 'کوششیں'), t('Fulfillment', 'تکمیل'), t('Action', 'کارروائی')];
+    const scoped = initialOrderId ? new URLSearchParams({ orderId: initialOrderId }) : undefined;
+    return <>
+        <AdminPageHeader title={t('Print Jobs', 'پرنٹ کے کام')}
+            description={t('Track single QR print production, artwork files, and physical inspection.', 'سنگل QR پرنٹ کی تیاری، فائلیں اور عملی جانچ دیکھیں۔')}
+            actions={initialOrderId && <Link className={styles.link} href="/admin/print-jobs" prefetch={false}>{t('All print jobs', 'تمام پرنٹ کے کام')}</Link>}/>
+        <ManagementMetrics items={metrics.map(([label, count]) => ({ label, value: count
+            ? new Intl.NumberFormat(ur ? 'ur-PK' : 'en-PK').format(count.value) + (count.is_exact ? '' : '+') : '—' }))}/>
+        {countResult?.key === countKey && !counts && <p role="status">{t('Print statistics are unavailable.', 'پرنٹ کے اعداد دستیاب نہیں۔')}</p>}
+        <AdminCard className={styles.section}>
+            <h2>{initialOrderId ? t('Order revisions', 'آرڈر کے پرنٹ ورژن') : t('Production directory', 'پرنٹ ریکارڈ')}</h2>
+            <form key={search} className={styles.toolbar} onSubmit={event => {
+                event.preventDefault();
+                applyProductionFilters('/admin/print-jobs', new FormData(event.currentTarget), scoped);
+            }}>
+                <label className={styles.field}>{t('Exact order number', 'درست آرڈر نمبر')}
+                    <input name="order_number" maxLength={40} dir="ltr" defaultValue={params.get('order_number') ?? ''}/>
+                </label>
+                <AdminButton className={styles.mobileFilters} variant="outline" aria-expanded={showFilters}
+                    aria-controls="print-filters" onClick={() => setShowFilters(value => !value)}>{t('More filters', 'مزید فلٹر')}</AdminButton>
+                <div id="print-filters" className={styles.advancedFields} data-open={showFilters}>
+                <label className={styles.field}>{t('Job UUID', 'کام کی شناخت')}
+                    <input name="job_id" maxLength={36} dir="ltr" defaultValue={params.get('job_id') ?? ''}/>
+                </label>
+                {([
+                    ['job_status', t('Job status', 'کام کی حالت'), states],
+                    ['order_status', t('Order status', 'آرڈر کی حالت'), orderStates],
+                    ['payment_status', t('Payment status', 'ادائیگی کی حالت'), paymentStates],
+                    ['fulfillment_status', t('Fulfillment status', 'تکمیل کی حالت'), fulfillmentStates],
+                ] as const).map(([name, label, options]) => <label className={styles.field} key={name}>{label}
+                    <select name={name} aria-label={label} defaultValue={params.get(name) ?? ''}>
+                        <option value="">{t('Any', 'کوئی بھی')}</option>
+                        {options.map(value => <option value={value} key={value}>{name === 'job_status' ? printLabel(value, ur) : orderStatus(value, ur)}</option>)}
+                    </select>
+                </label>)}
+                <label className={styles.field}>{t('Created from (PKT)', 'ابتدائی تاریخ (پاکستان)')}
+                    <input name="from" type="date" dir="ltr" defaultValue={params.get('from') ?? ''}/>
+                </label>
+                <label className={styles.field}>{t('Created through (PKT)', 'آخری تاریخ (پاکستان)')}
+                    <input name="through" type="date" dir="ltr" defaultValue={params.get('through') ?? ''}/>
+                </label>
+                <label className={styles.field}>{t('Sort', 'ترتیب')}
+                    <select name="sort" defaultValue={params.get('sort') ?? 'newest'}><option value="newest">{t('Newest first', 'نئے پہلے')}</option>
+                        <option value="oldest">{t('Oldest first', 'پرانے پہلے')}</option></select>
+                </label>
+                </div>
+                <AdminButton type="submit">{t('Apply filters', 'فلٹر لگائیں')}</AdminButton>
+                <AdminButton variant="outline" onClick={() => applyProductionFilters('/admin/print-jobs', new FormData(), scoped)}>{t('Reset filters', 'فلٹر صاف کریں')}</AdminButton>
+                <AdminButton variant="outline" onClick={() => { page.refresh(); setCountRefresh(count => count + 1); }}>{t('Refresh print jobs', 'پرنٹ کے کام تازہ کریں')}</AdminButton>
+            </form>
+            <ProductionFeedback {...page} t={t}/>
+            {page.data && (page.data.items.length ? <ManagementTable label={t('Print jobs table', 'پرنٹ کے کاموں کی جدول')} columns={columns}>
+                {page.data.items.map(job => <tr role="row" key={job.job_id}>
+                    <td role="cell" data-label={columns[0]}><bdi>{job.order_number}</bdi></td>
+                    <td role="cell" data-label={columns[1]}><bdi>{job.job_revision}</bdi></td>
+                    <td role="cell" data-label={columns[2]}><PrintBadge value={job.job_status} ur={ur}/></td>
+                    <td role="cell" data-label={columns[3]}><bdi>{productionTimestamp(job.created_at, ur)}</bdi></td>
+                    <td role="cell" data-label={columns[4]}><bdi>{job.attempt_count}</bdi></td>
+                    <td role="cell" data-label={columns[5]}><ManagementStatus value={job.fulfillment_status} ur={ur}/></td>
+                    <td role="cell" data-label={columns[6]}><Link className={styles.link} prefetch={false} href={'/admin/print-jobs/' + job.job_id}
+                        aria-label={t('Open job for', 'اس آرڈر کا کام کھولیں') + ' ' + job.order_number + ' · ' + job.job_revision}>
+                        {t('Open job', 'کام کھولیں')}</Link></td>
+                </tr>)}
+            </ManagementTable> : <AdminEmptyState ur={ur} title={t('No matching print jobs', 'کوئی مماثل پرنٹ کام نہیں')}
+                description={t('Try a different filter or order number.', 'دوسرا فلٹر یا آرڈر نمبر آزمائیں۔')}/>)}
+            {page.data && <ManagementPager count={page.data.items.length} busy={page.busy} next={page.next} previous={page.previous} ur={ur}/>}
+        </AdminCard>
+    </>;
+}
+
+function PrintDetail({ jobId, ur, capabilities }: { jobId: string; ur: boolean; capabilities: readonly string[] }) {
+    const t = productionText(ur);
+    const [detail, setDetail] = useState<Detail>();
+    const [readFailed, setReadFailed] = useState(false);
+    const [version, setVersion] = useState(0);
+    const [historyVersion, setHistoryVersion] = useState(0);
+    const [inspection, setInspection] = useState<{ approved: boolean; reason: string }>();
+    const [download, setDownload] = useState<{ id: string; url?: string; error?: number }>();
+    const [downloading, setDownloading] = useState('');
+    const downloadingRef = useRef<AbortController | null>(null);
+    const urlRef = useRef<string | null>(null);
+    useEffect(() => () => { downloadingRef.current?.abort(); if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
+    useEffect(() => {
+        let timer: number | undefined;
+        let request: AbortController | undefined;
+        let disposed = false;
+        let monitor = false;
+        let interval = 5000;
+        function schedule() {
+            window.clearTimeout(timer);
+            if (!disposed && monitor && !document.hidden) timer = window.setTimeout(() => void read(), interval);
+        }
+        async function read() {
+            if (disposed || request) return;
+            const controller = new AbortController();
+            request = controller;
+            try {
+                const item = await printRead('detail', { id: jobId, signal: controller.signal }) as Detail;
+                if (disposed || controller.signal.aborted) return;
+                setDetail(item);
+                setReadFailed(false);
+                monitor = active(item.status);
+                interval = 5000;
+            } catch (error) {
+                if (disposed || controller.signal.aborted) return;
+                setReadFailed(true);
+                if (error instanceof PrintMetadataError && [401,403,404,422].includes(error.status)) {
+                    monitor = false;
+                    setDetail(undefined);
+                } else interval = Math.min(30000, interval * 2);
+            } finally {
+                request = undefined;
+                schedule();
             }
+        }
+        function visible() {
+            if (document.hidden) window.clearTimeout(timer);
+            else if (monitor) { window.clearTimeout(timer); void read(); }
+        }
+        document.addEventListener('visibilitychange', visible);
+        void read();
+        return () => {
+            disposed = true;
+            window.clearTimeout(timer);
+            request?.abort();
+            document.removeEventListener('visibilitychange', visible);
+        };
+    }, [jobId, version]);
+
+    async function downloadPdf(artifact: Artifact) {
+        if (downloadingRef.current) return;
+        const abort = new AbortController();
+        downloadingRef.current = abort;
+        setDownloading(artifact.id);
+        setDownload(undefined);
+        if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = null; }
+        let status = 503;
+        try {
+            const response = await fetch('/admin/print-jobs/download-api?' + new URLSearchParams({ job: jobId, artifact: artifact.id }),
+                { method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(35000)]) });
+            if (!response.ok) { status = response.status; throw Error(); }
+            if (response.headers.get('content-type')?.split(';')[0].trim() !== 'application/pdf') throw Error();
             const file = await response.blob();
-            if (ctrl.signal.aborted) return;
-            if (file.size !== expectedBytes) throw Error('The print file was incomplete. Try downloading it again.');
+            if (abort.signal.aborted) return;
+            if (file.size !== artifact.size_bytes) throw Error();
             const url = URL.createObjectURL(file);
-            pdfUrl.current = url;
+            urlRef.current = url;
             const link = document.createElement('a');
             link.href = url;
             link.download = 'SR-print.pdf';
             document.body.append(link);
             try { link.click(); } finally { link.remove(); }
-            setDownloadUrl(url);
-            void loadDetail();
-        } catch (error) {
-            if (!ctrl.signal.aborted) setDownloadError(error instanceof Error ? error.message : 'The print file could not be downloaded. Try again.');
+            setDownload({ id: artifact.id, url });
+            setVersion(count => count + 1);
+        } catch {
+            if (!abort.signal.aborted) setDownload({ id: artifact.id, error: status });
         } finally {
-            if (downloadController.current === ctrl) { downloadController.current = null; setDownloading(false); }
+            if (downloadingRef.current === abort) { downloadingRef.current = null; setDownloading(''); }
         }
     }
-    function filters(f: typeof blank) { const q = new URLSearchParams(); for (const key of filterKeys)
-        if (f[key])
-            q.set(key, f[key]); return q; }
-    async function load(f = active, cursor?: string, stack: (string | undefined)[] = [undefined], withCounts = true) { controller.current?.abort(); const ctrl = new AbortController(); controller.current = ctrl; const seq = ++sequence.current; setBusy(true); setError(''); setPage(null); if (withCounts) {
-        setCounts(null);
-        setCountError('');
-    } const q = filters(f); q.set('sort', f.sort); q.set('limit', '20'); if (cursor)
-        q.set('cursor', cursor); const result = await Promise.allSettled([printRead('jobs', { query: q, signal: ctrl.signal }), ...(withCounts ? [printRead('counts', { query: filters(f), signal: ctrl.signal })] : [])]); if (seq !== sequence.current)
-        return; setActive(f); setHistory(stack); const jobs = result[0]; if (jobs.status === 'fulfilled')
-        setPage(jobs.value as JobPage);
-    else if (!ctrl.signal.aborted)
-        setError(printError(jobs.reason)); if (withCounts) {
-        const c = result[1];
-        if (c.status === 'fulfilled')
-            setCounts(c.value as Counts);
-        else if (!ctrl.signal.aborted)
-            setCountError(printError(c.reason));
-    } setBusy(false); }
-    async function loadDetail() { controller.current?.abort(); const ctrl = new AbortController(); controller.current = ctrl; const seq = ++sequence.current; setBusy(true); setError(''); setDetail(null); try {
-        const d = await printRead('detail', { id: jobId, signal: ctrl.signal }) as Detail;
-        if (seq === sequence.current)
-            setDetail(d);
-    }
-    catch (e) {
-        if (seq === sequence.current && !ctrl.signal.aborted)
-            setError(printError(e));
-    }
-    finally {
-        if (seq === sequence.current)
-            setBusy(false);
-    } }
-    async function findOrder(e: React.FormEvent) { e.preventDefault(); orderController.current?.abort(); const ctrl = new AbortController(); orderController.current = ctrl; const seq = ++orderSequence.current; setOrderBusy(true); setOrderError(''); setOrderJobs(null); try {
-        const p = await printRead('order', { id: order, signal: ctrl.signal }) as {
-            items: OrderJob[];
-        };
-        if (seq !== orderSequence.current)
-            return;
-        setOrderJobs(p.items);
-        setOrderShown(order);
-    }
-    catch (e) {
-        if (seq === orderSequence.current && !ctrl.signal.aborted)
-            setOrderError(printError(e));
-    }
-    finally {
-        if (seq === orderSequence.current)
-            setOrderBusy(false);
-    } }
-    useEffect(() => { if (allowed) {
-        if (jobId !== undefined)
-            void loadDetail();
-        else
-            void load(initial);
-        setDownloadUrl(null);
-        setDownloadError('');
-    } return () => { controller.current?.abort(); orderController.current?.abort(); downloadController.current?.abort(); clearPdfUrl(); sequence.current++; orderSequence.current++; }; }, [allowed, jobId, initialOrderId]);
-    if (!allowed)
-        return <p role="alert">Current Operations role and MFA are required for print metadata.</p>;
-    const badge = (status: string) => <AdminStatusBadge label={status} variant={status === 'failed' ? 'danger' : status === 'qa_passed' ? 'success' : 'neutral'}/>;
-    return <div className={styles.screen} dir={ur ? 'rtl' : 'ltr'}><AdminPageContainer><AdminPageHeader title={jobId === undefined ? 'Print Jobs' : 'Print Job Details'} description="Print job status and private PDF downloads" badge={<AdminStatusBadge label="Backend metadata" variant="info"/>} actions={jobId !== undefined ? <Link href="/admin/print-jobs" prefetch={false}>Back to Print Jobs</Link> : undefined}/><p className={styles.notice}>Print jobs are created after payment verification and QR allocation. Download your PDF, check the print, then create the shipment.</p>
- {jobId !== undefined ? <><button disabled={busy || downloading} onClick={() => void loadDetail()}>Refresh Print Job</button>{downloadUrl && <p role="status">PDF ready. <a href={downloadUrl} download="SR-print.pdf">Save PDF</a></p>}{downloadError && <p role="alert">{downloadError}</p>}{busy && <p role="status">Loading print metadata…</p>}{error && <p role="alert" className={styles.notice}>{error}</p>}{detail && <><AdminCard><section className={styles.body}><h2>Job metadata</h2><dl className={styles.facts}>{[['Job ID', detail.id], ['Order ID', detail.order_id], ['Revision', String(detail.job_revision)], ['Attempt count', String(detail.attempt_count)], ['Template fingerprint', detail.template_fingerprint], ['Recorded failure category', detail.failure_category ?? 'None recorded']].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{badge(detail.status)}<p>Creation/update timestamps and a template key/version are not supplied by this detail endpoint. </p></section></AdminCard><RestartPrintJobButton detail={detail}/><AdminCard><section className={styles.body}><h2>Artifact metadata</h2><p>PDFs are available once a job is ready.</p>{!detail.artifacts.length && <p>No artifact metadata returned.</p>}</section>{detail.artifacts.length > 0 && <div className={styles.scroll} role="region" tabIndex={0} aria-label="Artifact metadata"><table><thead><tr>{['Artifact ID', 'Format', 'Bytes', 'Checksum', 'Deleted at', 'Download'].map(k => <th key={k} scope="col">{k}</th>)}</tr></thead><tbody>{detail.artifacts.map(a => <tr key={a.id}><td className={styles.mono}>{a.id}</td><td>{a.format}</td><td>{a.size_bytes}</td><td className={styles.mono}>{a.sha256_hex}</td><td>{a.deleted_at ?? 'Not recorded'}</td><td>{detail.typed_order && ['ready', 'downloaded', 'qa_passed'].includes(detail.status) && a.format === 'pdf' && !a.deleted_at && <button type="button" disabled={downloading} onClick={() => void download(a.id, a.size_bytes)}>{downloading ? 'Downloading…' : 'Download PDF'}</button>}</td></tr>)}</tbody></table></div>}</AdminCard>{["downloaded", "qa_passed"].includes(detail.status) && <Link href={`/admin/orders/${detail.order_id}/shipment`} prefetch={false}>Create shipment</Link>}</>}</> : <>
- <AdminCard><form className={styles.toolbar} onSubmit={e => { e.preventDefault(); void load(form); }}>{(['job_id', 'order_id', 'order_number'] as const).map(k => <label key={k}>{k === 'job_id' ? 'Job UUID' : k === 'order_id' ? 'Order UUID' : 'Exact order number'}<input aria-label={k} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })}/></label>)}{([['job_status', states], ['order_status', orderStates], ['payment_status', paymentStates], ['fulfillment_status', fulfillmentStates]] as const).map(([k, values]) => <label key={k}>{k.replaceAll('_', ' ')}<select aria-label={k} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })}><option value="">All</option>{values.map(s => <option key={s}>{s}</option>)}</select></label>)}{(['created_from', 'created_before'] as const).map(k => <label key={k}>{k === 'created_from' ? 'Created from (inclusive RFC3339)' : 'Created before (exclusive RFC3339)'}<input aria-label={k} placeholder="2026-10-01T00:00:00Z" value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })}/></label>)}<label>Sort<select aria-label="Sort" value={form.sort} onChange={e => setForm({ ...form, sort: e.target.value })}><option value="oldest">Oldest</option><option value="newest">Newest</option></select></label><button disabled={busy} className={styles.primary}>Apply filters</button><button type="button" disabled={busy} onClick={() => { setForm(blank); void load(blank); }}>Clear filters</button><button type="button" disabled={busy} onClick={() => void load(active)}>Refresh Print Jobs</button></form></AdminCard>
- {counts ? <><p>Counts as of {counts.as_of}. Matching the applied filters, independent of this page cursor.</p><div className={styles.metrics}>{[['Matching jobs', counts.matching_jobs], ['Affected orders', counts.affected_orders]].map(([label, c]) => <AdminCard key={label as string}><div className={styles.metric}><span>{label as string}</span><strong>{countLabel(c as Counts['matching_jobs'])}</strong></div></AdminCard>)}</div><AdminCard><section className={styles.body}><h2>Counts by recorded job status</h2><dl className={styles.facts}>{states.map(s => <div key={s}><dt>{s}</dt><dd>{countLabel(counts.by_job_status[s])}</dd></div>)}</dl><p>1000+ is a lower bound, including when exactly 1000. Counts are not summed into an exact total.</p></section></AdminCard></> : <p role={countError ? 'alert' : 'status'} className={styles.notice}>{countError ? 'Counts unavailable. ' + countError : 'Loading job counts…'}</p>}
- {busy && <p role="status">Loading print metadata…</p>}{error && <p role="alert" className={styles.notice}>{error}</p>}{page && <AdminCard><section className={styles.body}><h2>Print jobs</h2><p>List as of {page.as_of}. This is not the counts request timestamp or a transaction snapshot across pages.</p></section>{!page.items.length ? <AdminEmptyState title="No print jobs found" description="No records match the applied filters."/> : <div className={styles.scroll} role="region" aria-label="Print jobs table" tabIndex={0}><table><thead><tr>{['Job ID / revision', 'Order reference', 'Recorded job status', 'Created', 'Attempts', 'Failure category'].map(k => <th key={k} scope="col">{k}</th>)}</tr></thead><tbody>{page.items.map(j => <tr key={j.job_id}><td className={styles.mono}><Link href={'/admin/print-jobs/' + j.job_id} prefetch={false}>{j.job_id}</Link><p>Revision {j.job_revision}</p></td><td><p>{j.order_number}</p><p className={styles.mono}>{j.order_id}</p><p>Recorded order/payment/fulfillment: {j.order_status} / {j.payment_status} / {j.fulfillment_status}</p></td><td>{badge(j.job_status)}</td><td>{j.created_at}</td><td>{j.attempt_count}</td><td>{j.failure_category ?? 'None recorded'}</td></tr>)}</tbody></table></div>}<div className={styles.body}><div className={styles.actions}><button disabled={busy || history.length < 2} onClick={() => { const prior = history.slice(0, -1); void load(active, prior.at(-1), prior, false); }}>Previous</button><button disabled={busy || !page.next_cursor} onClick={() => void load(active, page.next_cursor!, [...history, page.next_cursor!], false)}>Next</button></div></div></AdminCard>}
- <AdminCard><section className={styles.body}><h2>Find Jobs by Order</h2><p>Use an already-known order UUID. This does not fetch order details, discover ownership or establish whether an order exists.</p><form onSubmit={findOrder} className={styles.actions}><label>Known order UUID<input aria-label="Known order UUID" required value={order} onChange={e => setOrder(e.target.value)}/></label><button disabled={orderBusy}>Find Jobs by Order</button></form>{orderBusy && <p role="status">Loading order-linked job metadata…</p>}{orderError && <p role="alert">{orderError}</p>}{orderJobs && <><p className={styles.mono}>Order context: {orderShown}</p>{!orderJobs.length ? <p>No print jobs returned for this order UUID. Order existence is not established by this response.</p> : <><p>Revision descending. This endpoint has no cursor/total; oversized history is unavailable rather than silently truncated.</p>{orderJobs.map(j => <div key={j.id} className={styles.actions}><Link href={'/admin/print-jobs/' + j.id} prefetch={false}>{j.id}</Link>{badge(j.status)}<span>Revision {j.job_revision}</span><span>{j.failure_category ?? 'No failure category recorded'}</span></div>)}</>}</>}</section></AdminCard>
- </>}</AdminPageContainer></div>;
+
+    const printPdf = detail?.artifacts.find(file => file.format === 'pdf' && !file.deleted_at
+        && (!file.retention_until || Date.parse(file.retention_until) > Date.now()));
+    return <>
+        <AdminPageHeader title={t('Print Job Details', 'پرنٹ کے کام کی تفصیل')}
+            description={detail?.order_number}
+            actions={<Link className={styles.link} href="/admin/print-jobs" prefetch={false}>{t('Back to print jobs', 'پرنٹ کے کاموں پر واپس')}</Link>}/>
+        {!detail && !readFailed && <p role="status">{t('Loading print job…', 'پرنٹ کام لوڈ ہو رہا ہے…')}</p>}
+        {readFailed && <p className={styles.notice} role="alert">{t('The latest job status could not be loaded.', 'پرنٹ کام کی تازہ حالت دستیاب نہیں۔')}</p>}
+        <div className={styles.actions}><AdminButton variant="outline" onClick={() => setVersion(count => count + 1)}>{t('Refresh Print Job', 'پرنٹ کام تازہ کریں')}</AdminButton>
+            {active(detail?.status) && <span className={production.activeStatus} role="status">{t('Monitoring current status', 'موجودہ حالت کی نگرانی جاری ہے')}</span>}
+        </div>
+        {inspection && <p className={styles.notice} role="status">{inspection.approved
+            ? t('Physical inspection passed.', 'عملی جانچ کامیاب ہو گئی۔')
+            : t('Failed inspection recorded for this revision.', 'اس ورژن کی ناکام جانچ درج ہو گئی۔')} <bdi>{inspection.reason}</bdi></p>}
+        {detail && <><div className={styles.columns}>
+            <AdminCard className={styles.section}>
+                <h2>{t('Production record', 'پرنٹ ریکارڈ')}</h2>
+                <div><PrintBadge value={detail.status} ur={ur}/></div>
+                <dl className={styles.facts}>
+                    <div><dt>{t('Job ID', 'کام کی شناخت')}</dt><dd className={production.identifier}><bdi>{detail.id}</bdi></dd></div>
+                    <div><dt>{t('Revision', 'ورژن')}</dt><dd><bdi>{detail.job_revision}</bdi></dd></div>
+                    <div><dt>{t('Created', 'بنانے کی تاریخ')}</dt><dd><bdi>{productionTimestamp(detail.created_at ?? null, ur)}</bdi></dd></div>
+                    <div><dt>{t('Attempts', 'کوششیں')}</dt><dd><bdi>{detail.attempt_count}</bdi></dd></div>
+                    <div><dt>{t('Template fingerprint', 'ٹیمپلیٹ فنگر پرنٹ')}</dt><dd className={production.identifier}><bdi>{detail.template_fingerprint}</bdi></dd></div>
+                    {detail.failure_category && <div><dt>{t('Recorded failure', 'درج ناکامی')}</dt><dd>{detail.failure_category === 'PHYSICAL_QA_FAILED'
+                        ? t('Physical QA failed', 'عملی جانچ ناکام') : t('Print failure recorded', 'پرنٹ کی ناکامی درج ہے')}</dd></div>}
+                </dl>
+                <div className={production.linkRow}>
+                    {capabilities.includes('orders.read') && <Link className={styles.link} prefetch={false} href={'/admin/orders/' + detail.order_id}>{t('Order details', 'آرڈر کی تفصیل')}</Link>}
+                    {detail.is_latest && printPdf && detail.typed_order && available(detail.status) &&
+                        <a className={styles.link} href="#physical-qa">{t('Physical QA', 'عملی جانچ')}</a>}
+                    {capabilities.includes('fulfillment.manage') && detail.typed_order && detail.is_latest && detail.status === 'qa_passed' &&
+                        <Link className={styles.link} prefetch={false} href={'/admin/orders/' + detail.order_id + '/shipment'}>{t('Shipment and readiness', 'ترسیل اور اہلیت')}</Link>}
+                </div>
+            </AdminCard>
+            <AdminCard className={styles.section}>
+                <h2>{t('PDF artifacts', 'پی ڈی ایف فائلیں')}</h2>
+                {!detail.artifacts.length && <p>{t('No artifacts recorded for this revision.', 'اس ورژن کی کوئی فائل درج نہیں۔')}</p>}
+                {detail.artifacts.map(artifact => {
+                    const expired = !!artifact.retention_until && Date.parse(artifact.retention_until) <= Date.now();
+                    const eligible = detail.typed_order && available(detail.status) && artifact.format === 'pdf' && !artifact.deleted_at && !expired;
+                    const result = download?.id === artifact.id ? download : undefined;
+                    return <div className={production.file} key={artifact.id}>
+                        <p><strong><bdi>{artifact.format.toUpperCase()}</bdi></strong> · <bdi>{new Intl.NumberFormat(ur ? 'ur-PK' : 'en-PK', {
+                            style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1,
+                        }).format(artifact.size_bytes / 1024)}</bdi></p>
+                        <p className={production.identifier}>SHA-256 <bdi>{artifact.sha256_hex}</bdi></p>
+                        {artifact.deleted_at ? <p>{t('Deleted', 'حذف شدہ')} · <bdi>{productionTimestamp(artifact.deleted_at, ur)}</bdi></p>
+                            : expired ? <p>{t('Artifact expired', 'فائل کی میعاد ختم')}</p> : null}
+                        {eligible && <div className={styles.actions}><AdminButton loading={downloading === artifact.id} disabled={Boolean(downloading)}
+                            onClick={() => void downloadPdf(artifact)}>{downloading === artifact.id ? t('Downloading…', 'ڈاؤن لوڈ ہو رہی ہے…') : t('Download PDF', 'پی ڈی ایف ڈاؤن لوڈ کریں')}</AdminButton>
+                            {result?.url && <a className={styles.link} href={result.url} download="SR-print.pdf">{t('Save PDF', 'پی ڈی ایف محفوظ کریں')}</a>}</div>}
+                        {result?.error && <p role="alert">{[404,409,410].includes(result.error)
+                            ? t('This print file is no longer available. Refresh the job.', 'یہ پرنٹ فائل اب دستیاب نہیں۔ کام تازہ کریں۔')
+                            : t('The print file could not be downloaded. Try again.', 'پرنٹ فائل ڈاؤن لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔')}</p>}
+                    </div>;
+                })}
+            </AdminCard>
+        </div>
+        <RestartPrintJobButton detail={detail} latest={detail.is_latest === true} orderNumber={detail.order_number} ur={ur}
+            onQueued={() => { setVersion(count => count + 1); setHistoryVersion(count => count + 1); }}/>
+        {detail.typed_order && detail.is_latest && printPdf && available(detail.status) &&
+            <AdminPhysicalQA key={printPdf.sha256_hex} detail={detail} ur={ur} orderNumber={detail.order_number}
+                onRecorded={(approved, reason) => {
+                    setInspection({ approved, reason });
+                    setVersion(count => count + 1);
+                    setHistoryVersion(count => count + 1);
+                }}/>}
+        <RevisionHistory key={detail.order_id + ':' + historyVersion} detail={detail} ur={ur}/>
+        </>}
+    </>;
+}
+
+function RevisionHistory({ detail, ur }: { detail: Detail; ur: boolean }) {
+    const t = productionText(ur);
+    const query = new URLSearchParams({ commerce_model: 'single_qr', order_id: detail.order_id, sort: 'newest', limit: '10' });
+    const page = useProductionPage(query.toString(), printList);
+    const columns = [t('Revision', 'ورژن'), t('Status', 'حالت'), t('Created', 'بنانے کی تاریخ')];
+    return <AdminCard className={styles.section}>
+        <h2>{t('Revision history', 'ورژن کی تاریخ')}</h2>
+        <ProductionFeedback {...page} t={t}/>
+        {page.data && <><ManagementTable label={t('Print revision history', 'پرنٹ ورژن کی تاریخ')} columns={columns}>
+            {page.data.items.map(job => <tr role="row" key={job.job_id}>
+                <td role="cell" data-label={columns[0]}><Link className={styles.link} href={'/admin/print-jobs/' + job.job_id} prefetch={false}
+                    aria-current={job.job_id === detail.id ? 'page' : undefined}>
+                    {t('Revision', 'ورژن')} <bdi>{job.job_revision}</bdi></Link></td>
+                <td role="cell" data-label={columns[1]}><PrintBadge value={job.job_status} ur={ur}/></td>
+                <td role="cell" data-label={columns[2]}><bdi>{productionTimestamp(job.created_at, ur)}</bdi></td>
+            </tr>)}
+        </ManagementTable><ManagementPager count={page.data.items.length} busy={page.busy} next={page.next} previous={page.previous} ur={ur}/></>}
+    </AdminCard>;
+}
+
+export function AdminPrintJobs({ jobId, initialOrderId, ur = false, capabilities = [] }: {
+    jobId?: string; initialOrderId?: string; ur?: boolean; capabilities?: readonly string[]; liveConsoleAvailable?: boolean;
+}) {
+    const { authenticatedRoles } = useAdminRole();
+    if (!authenticatedRoles.includes('operations')) return <p role="alert">{ur ? 'پرنٹ تک رسائی کی اجازت درکار ہے۔' : 'Operations permission is required for print jobs.'}</p>;
+    return <AdminPageContainer>{jobId ? <PrintDetail key={jobId} jobId={jobId} ur={ur} capabilities={capabilities}/>
+        : <PrintDirectory ur={ur} initialOrderId={initialOrderId}/>}</AdminPageContainer>;
 }

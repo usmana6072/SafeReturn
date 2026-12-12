@@ -1,6 +1,8 @@
 // Independent metadata contract; no legacy order/fulfillment imports.
 export const orderStates = ['draft', 'placed', 'processing', 'fulfilled', 'cancelled'] as const;
 export const paymentStates = ['awaiting_transfer', 'proof_submitted', 'under_review', 'verified', 'rejected', 'refunded'] as const;
+export const fulfillmentStates = ['unallocated', 'allocated', 'packed', 'dispatched', 'delivered', 'exception'] as const;
+export const countKeys = ['orders', 'awaiting_transfer', 'verified', 'delivered'] as const;
 export type OrderMetadata = {
     order_id: string;
     order_number: string;
@@ -10,11 +12,13 @@ export type OrderMetadata = {
     total_amount: string;
     created_at: string;
     placed_at: string | null;
+    fulfillment_status?: string;
 };
 export type MetadataPage = {
     items: OrderMetadata[];
     next_cursor: string | null;
     as_of: string;
+    counts?: Record<typeof countKeys[number], number> | null;
 };
 function bad(): never { throw Error('Invalid metadata contract'); }
 function obj(v: unknown, keys: string[]): Record<string, unknown> { if (!v || typeof v !== 'object' || Array.isArray(v))
@@ -38,6 +42,21 @@ export function metadataQuery(p: URLSearchParams) { const out = new URLSearchPar
     if (p.getAll(k).length !== 1)
         bad();
     switch (k) {
+        case 'model':
+            one(v, ['single_qr']);
+            break;
+        case 'fulfillment_status':
+            if (p.get('model') !== 'single_qr') bad();
+            one(v, fulfillmentStates);
+            break;
+        case 'review':
+            if (p.get('model') !== 'single_qr') bad();
+            one(v, ['required']);
+            break;
+        case 'counts':
+            if (p.get('model') !== 'single_qr') bad();
+            one(v, ['1']);
+            break;
         case 'order_number':
             str(v, 40);
             break;
@@ -73,6 +92,25 @@ export function metadataPage(raw: unknown, limit = 20): MetadataPage { const p =
     bad(); return { order_id: id, order_number: str(o.order_number, 40), order_status: one(o.order_status, orderStates), payment_status: one(o.payment_status, paymentStates), currency_code: currency, total_amount: amount, created_at: date(o.created_at), placed_at: o.placed_at === null ? null : date(o.placed_at) }; }); if (new Set(items.map(i => i.order_id)).size !== items.length)
     bad(); const next = cursor(p.next_cursor); if (next && !items.length)
     bad(); return { items, next_cursor: next, as_of: date(p.as_of) }; }
+export function singleMetadataPage(raw: unknown, limit: number): MetadataPage {
+    const { items, counts, ...page } = obj(raw, ['items', 'counts', 'next_cursor', 'as_of']);
+    if (!Array.isArray(items) || items.length > limit) bad();
+    const fulfillment: string[] = [];
+    const base = metadataPage({ ...page, items: items.map(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) bad();
+        const { fulfillment_status, ...row } = item as Record<string, unknown>;
+        fulfillment.push(one(fulfillment_status, fulfillmentStates));
+        return row;
+    }) }, limit);
+    const statusCounts = counts === null ? null : obj(counts, [...countKeys]);
+    if (statusCounts && Object.values(statusCounts).some(value => typeof value !== 'number' ||
+        !Number.isInteger(value) || value < 0 || value > 1000)) bad();
+    return {
+        ...base,
+        items: base.items.map((row, index) => ({ ...row, fulfillment_status: fulfillment[index] })),
+        counts: statusCounts as MetadataPage['counts'],
+    };
+}
 export function historicalAmount(o: OrderMetadata) { return o.currency_code + ' ' + o.total_amount; }
 export class MetadataError extends Error {
     constructor(public status: number) { super('Metadata request failed'); }
@@ -83,5 +121,9 @@ export async function fetchMetadata(params: URLSearchParams, signal?: AbortSigna
 }
 catch {
     throw new MetadataError(422);
-} const r = await fetch('/admin/orders/metadata-api?' + q, { method: 'GET', cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(15000) }); if (!r.ok)
-    throw new MetadataError(r.status); return metadataPage(await r.json(), Number(q.get('limit') ?? 20)); }
+} const timeout = AbortSignal.timeout(15000);
+    const r = await fetch('/admin/orders/metadata-api?' + q, { method: 'GET', cache: 'no-store', redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!r.ok) throw new MetadataError(r.status);
+    const parse = q.has('model') ? singleMetadataPage : metadataPage;
+    return parse(await r.json(), Number(q.get('limit') ?? 20));
+}

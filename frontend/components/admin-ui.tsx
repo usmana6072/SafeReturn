@@ -1,84 +1,49 @@
-import React, { type ReactNode } from "react";
-import Link from "next/link";
+﻿import React, { type ComponentProps, type ReactNode } from "react";
 import { AdminIcon, type AdminIconName } from "./admin-icons";
+import { adminMessages, adminStates, adminStatusLabels } from "../lib/admin-messages";
+import styles from "./admin-workspace.module.css";
 
-// --- 1. STATUS BADGE ---
 export type AdminBadgeVariant = "success" | "warning" | "danger" | "info" | "neutral";
 
-export interface AdminStatusBadgeProps {
-  label: string;
+export function AdminStatusBadge({ label, variant = "neutral", dot = true, className = "", ur = false }: {
+  label?: string;
   variant?: AdminBadgeVariant;
   dot?: boolean;
   className?: string;
+  ur?: boolean;
+}) {
+  const tone = Object.hasOwn(adminStatusLabels, variant) ? variant : "neutral";
+  return <span className={`${styles.badge} ${styles[tone]} ${className}`}>
+    {dot && <span className={styles.badgeDot} aria-hidden="true"/>}
+    <span>{label || adminStatusLabels[tone][ur ? 1 : 0]}</span>
+  </span>;
 }
 
-export function AdminStatusBadge({
-  label,
-  variant = "neutral",
-  dot = true,
-  className = "",
-}: AdminStatusBadgeProps) {
-  let style = "bg-slate-100 text-slate-700 border-slate-200";
-  let dotColor = "bg-slate-400";
+type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "icon";
 
-  switch (variant) {
-    case "success":
-      style = "bg-emerald-50 text-emerald-800 border-emerald-200";
-      dotColor = "bg-emerald-500";
-      break;
-    case "warning":
-      style = "bg-amber-50 text-amber-800 border-amber-200";
-      dotColor = "bg-amber-500";
-      break;
-    case "danger":
-      style = "bg-red-50 text-red-800 border-red-200";
-      dotColor = "bg-red-500";
-      break;
-    case "info":
-      style = "bg-sky-50 text-sky-800 border-sky-200";
-      dotColor = "bg-sky-500";
-      break;
-  }
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${style} ${className}`}
-    >
-      {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />}
-      <span>{label}</span>
-    </span>
-  );
+export function AdminButton({ variant = "primary", loading = false, disabled, className = "", children, ...props }:
+  ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean }) {
+  return <button type="button" {...props} disabled={disabled || loading} aria-busy={loading || undefined}
+    className={`${styles.button} ${styles[variant]} ${className}`}>{children}</button>;
 }
 
-// --- 2. CARD PRIMITIVE ---
-export function AdminCard({
-  children,
-  className = "",
-}: {
+interface ContainerProps {
   children: ReactNode;
   className?: string;
-}) {
-  return (
-    <div
-      className={`bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden ${className}`}
-    >
-      {children}
-    </div>
-  );
 }
 
-// --- 3. PAGE CONTAINER ---
-export function AdminPageContainer({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <div className={`w-full max-w-7xl mx-auto space-y-6 ${className}`}>{children}</div>;
+export function AdminCard({ children, className = "" }: ContainerProps) {
+  return <div className={`${styles.card} ${className}`}>{children}</div>;
 }
 
-// --- 4. PAGE HEADER ---
+export function AdminPageContainer({ children, className = "" }: ContainerProps) {
+  return <div className={`${styles.page} ${className}`}>{children}</div>;
+}
+
+export function AdminDetailSection({ title, children, className = "" }: ContainerProps & { title: string }) {
+  return <section className={`${styles.detailSection} ${className}`}><h2>{title}</h2>{children}</section>;
+}
+
 export interface AdminPageHeaderProps {
   title: string;
   description?: string;
@@ -86,107 +51,42 @@ export interface AdminPageHeaderProps {
   actions?: ReactNode;
 }
 
-export function AdminPageHeader({
-  title,
-  description,
-  badge,
-  actions,
-}: AdminPageHeaderProps) {
-  return (
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200">
-      <div className="space-y-1">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-            {title}
-          </h1>
-          {badge}
-        </div>
-        {description && <p className="text-xs text-slate-500 max-w-2xl">{description}</p>}
-      </div>
-      {actions && <div className="flex items-center gap-2.5 shrink-0">{actions}</div>}
+export function AdminPageHeader({ title, description, badge, actions }: AdminPageHeaderProps) {
+  return <header className={styles.pageHeader}>
+    <div>
+      <div className={styles.titleRow}><h1>{title}</h1>{badge}</div>
+      {description && <p>{description}</p>}
     </div>
-  );
+    {actions && <div className={styles.pageActions}>{actions}</div>}
+  </header>;
 }
 
-// --- 5. EMPTY / NOTICE STATE ---
 export interface AdminEmptyStateProps {
+  kind?: keyof typeof adminStates;
   icon?: AdminIconName;
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   action?: ReactNode;
   className?: string;
+  ur?: boolean;
+  heading?: "h1" | "h2" | "h3";
 }
 
-export function AdminEmptyState({
-  icon = "info",
-  title,
-  description,
-  action,
-  className = "",
-}: AdminEmptyStateProps) {
-  return (
-    <div
-      className={`flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-slate-300 bg-white space-y-3 ${className}`}
-    >
-      <div className="p-3 bg-slate-100 text-slate-500 rounded-full">
-        <AdminIcon name={icon} className="w-6 h-6" />
-      </div>
-      <h3 className="text-sm font-bold text-slate-800">{title}</h3>
-      <p className="text-xs text-slate-500 max-w-sm leading-relaxed">{description}</p>
-      {action && <div className="pt-2">{action}</div>}
-    </div>
-  );
+export function AdminEmptyState({ kind = "noRecords", icon, title, description, action, className = "", ur = false,
+  heading: Heading = "h3" }: AdminEmptyStateProps) {
+  const [en, urLabel, stateIcon, tone] = adminStates[kind];
+  return <section className={`${styles.state} ${styles[tone]} ${className}`} data-kind={kind}>
+    <span className={styles.stateIcon}><AdminIcon name={icon ?? stateIcon}/></span>
+    <Heading>{title ?? (ur ? urLabel : en)}</Heading>
+    <p>{description ?? adminMessages[ur ? "ur" : "en"][kind]}</p>
+    {action && <div className={styles.pageActions}>{action}</div>}
+  </section>;
 }
 
-// --- 6. PLACEHOLDER FOR UPCOMING SCREENS ---
-export interface AdminPlaceholderProps {
-  screenNumber?: number;
-  screenName: string;
-  description?: string;
+export function AdminLoading({ ur }: { ur: boolean }) {
+  return <div className={styles.loading} role="status">
+    <p>{adminMessages[ur ? "ur" : "en"].loading}</p>
+    <div aria-hidden="true" className={styles.loadingTitle}/>
+    <div aria-hidden="true" className={styles.loadingPanel}/>
+  </div>;
 }
-
-export function AdminPlaceholder({
-  screenNumber,
-  screenName,
-  description,
-}: AdminPlaceholderProps) {
-  return (
-    <AdminPageContainer>
-      <AdminPageHeader
-        title={screenName}
-        description={description || "Administrative console module."}
-        badge={
-          <AdminStatusBadge
-            label={screenNumber ? `Screen ${screenNumber} · Upcoming` : "Upcoming Screen"}
-            variant="info"
-          />
-        }
-      />
-
-      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-4 shadow-xs">
-        <div className="mx-auto w-12 h-12 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center">
-          <AdminIcon name="layout-dashboard" className="w-6 h-6" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-900">
-            {screenName} is ready for implementation
-          </h2>
-          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            The shared admin shell and design system foundation are active. This module will be
-            implemented in a subsequent step per the implementation plan.
-          </p>
-        </div>
-        <div className="pt-2">
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition-colors"
-          >
-            <AdminIcon name="chevron-left" className="w-3.5 h-3.5" />
-            <span>Return to Staff Workspace</span>
-          </Link>
-        </div>
-      </div>
-    </AdminPageContainer>
-  );
-}
-

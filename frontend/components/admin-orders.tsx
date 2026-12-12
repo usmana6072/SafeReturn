@@ -1,116 +1,195 @@
-"use client";
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
+import { useSearchParams } from 'next/navigation';
+import { AdminButton, AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader } from './admin-ui';
+import { ManagementMetrics, ManagementPager, ManagementStatus, ManagementTable, managementDate, type OrderActionsAccess } from './admin-management';
 import { useAdminRole } from './admin-shell';
 import { OrderDetails } from './admin-order-workflow';
-import { fetchMetadata, historicalAmount, metadataError, orderStates, paymentStates, type OrderMetadata, type MetadataPage } from '../lib/admin-order-metadata';
-import styles from './admin-orders.module.css';
-export function OrderStateBadge({ value }: {
-    value?: string;
-    payment?: boolean;
-}) { return <AdminStatusBadge label={value ?? 'Unknown'} variant={value === 'verified' || value === 'fulfilled' ? 'success' : 'neutral'}/>; }
-const empty = { order_number: '', order_status: '', payment_status: '', created_from: '', created_before: '', sort: 'newest' };
+import { countKeys, fetchMetadata, fulfillmentStates, historicalAmount, MetadataError, orderStates, paymentStates, type MetadataPage } from '../lib/admin-order-metadata';
+import { orderStatus } from '../lib/order-status';
+import styles from './admin-management.module.css';
 
-function OrderActions({ order, operations, finance, ur }: { order: OrderMetadata; operations: boolean; finance: boolean; ur: boolean }) {
-    const id = `actions-${order.order_id}`;
-    const detail = `/admin/orders/${order.order_id}`;
-    const actions = [
-        [ur ? 'ترسیل بنائیں' : 'Create Shipment', `${detail}/shipment`, operations],
-        [ur ? 'ادائیگی کی تصدیق' : 'Verify Payment', `/admin/payments?orderId=${order.order_id}`, finance],
-        [ur ? 'پرنٹ کام دیکھیں' : 'View Print Job', `/admin/print-jobs?orderId=${order.order_id}`, operations],
-        [ur ? 'آرڈر کی تفصیل دیکھیں' : 'View Order Details', detail, true],
-    ] as const;
-    return <>
-        <button type="button" className={styles.actionButton} popoverTarget={id}
-            aria-label={`${ur ? 'آرڈر کے اختیارات' : 'Actions for'} ${order.order_number}`}
-            onClick={event => {
-                const menu = document.getElementById(id);
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (menu) {
-                    menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 210))}px`;
-                    menu.style.top = `${rect.bottom + 180 > window.innerHeight ? Math.max(8, rect.top - 170) : rect.bottom + 4}px`;
-                }
-            }}>⋮</button>
-        <div id={id} popover="auto" className={styles.actionMenu}>
-            {actions.map(([label, href, permitted]) => permitted
-                ? <Link key={href} href={href} prefetch={false} onClick={() => document.getElementById(id)?.hidePopover()}>{label}</Link>
-                : <span key={href} aria-disabled="true">{label}</span>)}
-        </div>
-    </>;
+const defaults = { order_number: '', order_status: '', payment_status: '', fulfillment_status: '', from: '', through: '', sort: 'newest', limit: '20' };
+type Filters = typeof defaults;
+
+function urlFilters(params: URLSearchParams): Filters {
+    const result = { ...defaults };
+    for (const key of Object.keys(result) as (keyof Filters)[]) result[key] = params.get(key) ?? defaults[key];
+    return result;
 }
 
-export function AdminOrders({ orderId, ur = false }: {
-    orderId?: string;
-    ur?: boolean;
-    liveConsoleAvailable?: boolean;
-}) {
-    const { authenticatedRoles } = useAdminRole(), allowed = authenticatedRoles.some(r => ['operations', 'finance'].includes(r));
-    const [form, setForm] = useState(empty), [active, setActive] = useState(empty), [page, setPage] = useState<MetadataPage | null>(null), [history, setHistory] = useState<(string | undefined)[]>([undefined]), [busy, setBusy] = useState(false), [error, setError] = useState('');
-    const request = useRef<AbortController | null>(null), sequence = useRef(0);
-    async function load(filters = active, cursor?: string, stack: (string | undefined)[] = [undefined]) { request.current?.abort(); const ctrl = new AbortController(); request.current = ctrl; const seq = ++sequence.current; setBusy(true); setError(''); setPage(null); try {
-        const q = new URLSearchParams({ limit: '20' });
-        for (const [k, v] of Object.entries(filters))
-            if (v)
-                q.set(k, v);
-        if (cursor)
-            q.set('cursor', cursor);
-        const data = await fetchMetadata(q, ctrl.signal);
-        if (seq !== sequence.current)
-            return;
-        setPage(data);
-        setHistory(stack);
-        setActive(filters);
-    }
-    catch (e) {
-        if (seq === sequence.current && !ctrl.signal.aborted)
-            setError(metadataError(e));
-    }
-    finally {
-        if (seq === sequence.current)
-            setBusy(false);
-    } }
-    useEffect(() => { if (orderId === undefined && allowed)
-        void load(empty); return () => { request.current?.abort(); sequence.current++; }; }, [orderId, allowed]);
-    const t = (en: string, u: string) => ur ? u : en;
-    const isOperations = authenticatedRoles.includes('operations');
-    const isFinance = authenticatedRoles.includes('finance');
-    const renderedTable = useMemo(() => {
-        if (!page) return null;
-        if (!page.items.length) {
-            return <AdminEmptyState title="No orders found" description="No records match the current filters."/>;
-        }
-        return (
-            <div className={styles.scroll} role="region" tabIndex={0} aria-label="Orders table">
-                <table className={styles.ordersTable}>
-                    <thead>
-                        <tr>{['Actions', 'Order number / ID', 'Created', 'Order status', 'Payment status', 'Historical total'].map(s => <th key={s} scope="col">{s}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                        {page.items.map(o => (
-                            <tr key={o.order_id}>
-                                <td><OrderActions order={o} operations={isOperations} finance={isFinance} ur={ur}/></td>
-                                <td className={styles.mono}><span>{o.order_number}</span><br />{o.order_id}</td>
-                                <td>{o.created_at}</td>
-                                <td><OrderStateBadge value={o.order_status}/></td>
-                                <td><OrderStateBadge value={o.payment_status}/></td>
-                                <td className={styles.money}>{historicalAmount(o)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        );
-    }, [page, isOperations, isFinance, ur]);
+function dateBound(value: string, exclusive: boolean) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const stamp = Date.parse(value + 'T00:00:00+05:00');
+    return Number.isFinite(stamp) ? new Date(stamp + (exclusive ? 86400000 : 0)).toISOString() : value;
+}
 
-    if (!allowed)
-        return <p role="alert">Your authenticated role cannot view order metadata.</p>;
-    if (orderId !== undefined)
-        return <OrderDetails key={orderId} orderId={orderId} ur={ur} />;
-    return <div className={styles.screen} dir={ur ? 'rtl' : 'ltr'}><AdminPageContainer><AdminPageHeader title={t('Orders & Sales', 'آرڈرز اور فروخت')}/><AdminCard><form className={styles.toolbar} onSubmit={e => { e.preventDefault(); void load(form); }}>
- <label>Exact order number<input aria-label="Exact order number" value={form.order_number} maxLength={40} onChange={e => setForm({ ...form, order_number: e.target.value })}/></label>
- <label>Order status<select aria-label="Order status" value={form.order_status} onChange={e => setForm({ ...form, order_status: e.target.value })}><option value="">All</option>{orderStates.map(s => <option key={s}>{s}</option>)}</select></label><label>Payment status<select aria-label="Payment status" value={form.payment_status} onChange={e => setForm({ ...form, payment_status: e.target.value })}><option value="">All</option>{paymentStates.map(s => <option key={s}>{s}</option>)}</select></label>
- {(['created_from', 'created_before'] as const).map(k => <label key={k}>{k === 'created_from' ? 'Created from (inclusive RFC3339)' : 'Created before (exclusive RFC3339)'}<input aria-label={k} placeholder="2026-10-01T00:00:00Z" value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })}/></label>)}
- <label>Sort<select aria-label="Sort" value={form.sort} onChange={e => setForm({ ...form, sort: e.target.value })}><option value="newest">Newest</option><option value="oldest">Oldest</option></select></label><button disabled={busy}>Apply filters</button><button type="button" disabled={busy} onClick={() => { setForm(empty); void load(empty); }}>Clear filters</button><button type="button" disabled={busy} onClick={() => void load(active)}>Refresh Orders</button></form>
- {busy && <p role="status">Loading order metadata…</p>}{error && <p role="alert" className={styles.notice}>{error}</p>}{page && <><p className={styles.footer}>Creation watermark: {page.as_of}. Statuses can change between pages.</p>{renderedTable}<div className={styles.footer}><button disabled={busy || history.length < 2} onClick={() => { const previous = history.slice(0, -1); void load(active, previous.at(-1), previous); }}>Previous</button><button disabled={busy || !page.next_cursor} onClick={() => void load(active, page.next_cursor!, [...history, page.next_cursor!])}>Next</button></div></>}</AdminCard></AdminPageContainer></div>;
+function OrdersDirectory({ ur, access }: { ur: boolean; access: OrderActionsAccess }) {
+    const search = useSearchParams().toString();
+    const [pagination, setPagination] = useState<{ search: string; cursors: string[] }>({ search, cursors: [] });
+    const [reload, setReload] = useState(0);
+    const [showFilters, setShowFilters] = useState(false);
+    const [result, setResult] = useState<{ key: string; page?: MetadataPage; error?: unknown }>();
+    const [counts, setCounts] = useState<MetadataPage['counts']>();
+    const cursors = pagination.search === search ? pagination.cursors : [];
+    const cursor = cursors.at(-1);
+    const key = JSON.stringify([search, cursor, reload]);
+    const current = result?.key === key ? result : undefined;
+    const active = urlFilters(new URLSearchParams(search));
+    const t = (en: string, u: string) => ur ? u : en;
+
+    useEffect(() => {
+        const filters = urlFilters(new URLSearchParams(search));
+        const query = new URLSearchParams({ model: 'single_qr' });
+        for (const field of ['order_number', 'order_status', 'payment_status', 'fulfillment_status', 'sort', 'limit'] as const)
+            if (filters[field]) query.set(field, filters[field]);
+        if (filters.from) query.set('created_from', dateBound(filters.from, false));
+        if (filters.through) query.set('created_before', dateBound(filters.through, true));
+        if (cursor) query.set('cursor', cursor);
+        else query.set('counts', '1');
+        const ctrl = new AbortController();
+        fetchMetadata(query, ctrl.signal).then(page => {
+            if (ctrl.signal.aborted) return;
+            setResult({ key, page });
+            if (page.counts) setCounts(page.counts);
+        }).catch(error => {
+            if (!ctrl.signal.aborted) setResult({ key, error });
+        });
+        return () => ctrl.abort();
+    }, [search, cursor, key]);
+
+    function apply(filters: Partial<Filters>) {
+        const params = new URLSearchParams(search);
+        for (const field of Object.keys(defaults) as (keyof Filters)[]) {
+            const value = filters[field] ?? defaults[field];
+            if (value && value !== defaults[field]) params.set(field, value);
+            else params.delete(field);
+        }
+        const query = params.toString();
+        setPagination({ search: query, cursors: [] });
+        if (query !== search) window.history.pushState(null, '', query ? '?' + query : '/admin/orders');
+    }
+
+    const labels = [t('Single QR orders', 'سنگل QR آرڈرز'), t('Awaiting transfer', 'منتقلی کا انتظار'),
+        t('Payment verified', 'تصدیق شدہ ادائیگی'), t('Delivered', 'پہنچ گئے')];
+    const columns = [t('Order number', 'آرڈر نمبر'), t('Created', 'بنانے کی تاریخ'), t('Order', 'آرڈر'),
+        t('Payment', 'ادائیگی'), t('Fulfillment', 'تکمیل'), t('Total', 'کل رقم'), t('Actions', 'کارروائیاں')];
+    const activeCount = (Object.keys(defaults) as (keyof Filters)[]).filter(field => active[field] !== defaults[field]).length;
+    const tabs = [
+        { label: t('All orders', 'تمام آرڈرز'), filter: {} },
+        { label: labels[1], filter: { order_status: 'placed', payment_status: 'awaiting_transfer' } },
+        { label: labels[2], filter: { payment_status: 'verified' } },
+        { label: labels[3], filter: { fulfillment_status: 'delivered' } },
+    ];
+    const page = current?.page;
+    return <AdminPageContainer>
+        <AdminPageHeader title={t('Orders', 'آرڈرز')} description={t('Browse single QR orders and open their payment and fulfillment records.', 'سنگل QR آرڈرز اور ان کی ادائیگی اور تکمیل کے ریکارڈ دیکھیں۔')}/>
+        <ManagementMetrics items={countKeys.map((field, index) => ({
+            label: labels[index],
+            value: counts?.[field] === undefined ? '—'
+                : counts[field] === 1000 ? '1,000+' : new Intl.NumberFormat(ur ? 'ur-PK' : 'en-PK').format(counts[field]),
+        }))}/>
+        <AdminCard className={styles.section}>
+            <div className={styles.tabs} aria-label={t('Order views', 'آرڈر کی اقسام')}>
+                {tabs.map(({ label, filter }) => {
+                    const selected = (['order_status', 'payment_status', 'fulfillment_status'] as const)
+                        .every(field => active[field] === (filter[field] ?? ''));
+                    return <AdminButton key={label} variant={selected ? 'primary' : 'outline'} aria-pressed={selected}
+                        onClick={() => apply({ ...active, order_status: '', payment_status: '', fulfillment_status: '', ...filter })}>{label}</AdminButton>;
+                })}
+            </div>
+            <form key={search} className={styles.toolbar} onSubmit={event => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                apply(Object.fromEntries(data) as Filters);
+            }}>
+                <label className={styles.field}>{t('Exact order number', 'درست آرڈر نمبر')}
+                    <input name="order_number" defaultValue={active.order_number} dir="ltr" maxLength={40}/>
+                </label>
+                <AdminButton className={styles.mobileFilters} variant="outline" aria-expanded={showFilters} aria-controls="order-filters"
+                    onClick={() => setShowFilters(value => !value)}>{t('More filters', 'مزید فلٹر')}</AdminButton>
+                <div className={styles.advancedFields} id="order-filters" data-open={showFilters}>
+                {([
+                    ['order_status', t('Order status', 'آرڈر کی حالت'), orderStates],
+                    ['payment_status', t('Payment status', 'ادائیگی کی حالت'), paymentStates],
+                    ['fulfillment_status', t('Fulfillment status', 'تکمیل کی حالت'), fulfillmentStates],
+                ] as const).map(([name, label, states]) => <label className={styles.field} key={name}>{label}
+                    <select name={name} aria-label={label} defaultValue={active[name]}>
+                        <option value="">{t('Any', 'کوئی بھی')}</option>
+                        {states.map(state => <option key={state} value={state}>{orderStatus(state, ur)}</option>)}
+                    </select>
+                </label>)}
+                <label className={styles.field}>{t('Created from (PKT)', 'ابتدائی تاریخ (پاکستان)')}
+                    <input type="date" name="from" defaultValue={active.from} dir="ltr"/>
+                </label>
+                <label className={styles.field}>{t('Created through (PKT)', 'آخری تاریخ (پاکستان)')}
+                    <input type="date" name="through" defaultValue={active.through} dir="ltr"/>
+                </label>
+                <label className={styles.field}>{t('Sort', 'ترتیب')}
+                    <select name="sort" defaultValue={active.sort}><option value="newest">{t('Newest first', 'نئے پہلے')}</option>
+                        <option value="oldest">{t('Oldest first', 'پرانے پہلے')}</option></select>
+                </label>
+                <label className={styles.field}>{t('Page size', 'صفحے پر ریکارڈ')}
+                    <select name="limit" defaultValue={active.limit}>{['20','50','100'].map(limit => <option key={limit}>{limit}</option>)}</select>
+                </label>
+                </div>
+                <AdminButton type="submit">{t('Apply filters', 'فلٹر لگائیں')}</AdminButton>
+                {activeCount > 0 && <AdminButton variant="outline" onClick={() => apply({})}>{t('Reset filters', 'فلٹر صاف کریں')} ({activeCount})</AdminButton>}
+                <AdminButton variant="outline" onClick={() => { setPagination({ search, cursors: [] }); setReload(reload + 1); }}>
+                    {t('Refresh orders', 'آرڈرز تازہ کریں')}
+                </AdminButton>
+            </form>
+            {!current && <p role="status">{t('Loading orders…', 'آرڈرز لوڈ ہو رہے ہیں…')}</p>}
+            {current?.error !== undefined && <div className={styles.notice} role="alert">
+                <p>{current.error instanceof MetadataError && current.error.status === 422
+                    ? t('Check the filters or restart from the first page.', 'فلٹر چیک کریں یا پہلے صفحے سے شروع کریں۔')
+                    : t('The single QR order directory is unavailable.', 'سنگل QR آرڈر ڈائریکٹری دستیاب نہیں۔')}</p>
+                <AdminButton variant="outline" onClick={() => { setPagination({ search, cursors: [] }); setReload(reload + 1); }}>
+                    {t('Reload first page', 'پہلا صفحہ دوبارہ لوڈ کریں')}
+                </AdminButton>
+            </div>}
+            {page && (page.items.length ? <ManagementTable label={t('Orders table', 'آرڈرز کی جدول')} columns={columns}>
+                {page.items.map(order => {
+                    const details = '/admin/orders/' + order.order_id;
+                    const back = new URLSearchParams(search);
+                    back.delete('lang');
+                    const detailHref = back.size ? details + '?' + new URLSearchParams({ return: back.toString() }) : details;
+                    return <tr role="row" key={order.order_id}>
+                        <td role="cell" data-label={columns[0]}><Link className={styles.link} href={detailHref} prefetch={false}><bdi>{order.order_number}</bdi></Link></td>
+                        <td role="cell" data-label={columns[1]}><bdi>{managementDate(order.created_at, ur)}</bdi></td>
+                        <td role="cell" data-label={columns[2]}><ManagementStatus value={order.order_status} ur={ur}/></td>
+                        <td role="cell" data-label={columns[3]}><ManagementStatus value={order.payment_status} ur={ur}/></td>
+                        <td role="cell" data-label={columns[4]}><ManagementStatus value={order.fulfillment_status ?? ''} ur={ur}/></td>
+                        <td role="cell" data-label={columns[5]} className={styles.money}><bdi>{historicalAmount(order)}</bdi></td>
+                        <td role="cell" data-label={columns[6]}><details className={styles.menu}>
+                            <summary>{t('Open', 'کھولیں')} <span className="sr-only"><bdi>{order.order_number}</bdi></span></summary>
+                            <div><Link href={detailHref} prefetch={false}>{t('Order details', 'آرڈر کی تفصیل')}</Link>
+                                {access.payment && order.placed_at && <Link href={'/admin/payments?orderId=' + order.order_id} prefetch={false}>{t('Payment records', 'ادائیگی کا ریکارڈ')}</Link>}
+                                {access.print && order.payment_status === 'verified' &&
+                                    <Link href={'/admin/print-jobs?orderId=' + order.order_id} prefetch={false}>{t('Print jobs', 'پرنٹ کے کام')}</Link>}
+                                {access.shipment && order.payment_status === 'verified' &&
+                                    <Link href={details + '/shipment'} prefetch={false}>{t('Shipment workflow', 'ترسیل کا عمل')}</Link>}
+                            </div>
+                        </details></td>
+                    </tr>;
+                })}
+            </ManagementTable> : <AdminEmptyState ur={ur} title={t('No matching orders', 'کوئی مماثل آرڈر نہیں')} description={t('Try a different order number or filter.', 'دوسرا آرڈر نمبر یا فلٹر آزمائیں۔')}/>)}
+            {page && <ManagementPager count={page.items.length} busy={false} ur={ur}
+                previous={cursors.length ? () => setPagination({ search, cursors: cursors.slice(0, -1) }) : undefined}
+                next={page.next_cursor ? () => setPagination({ search, cursors: [...cursors, page.next_cursor!] }) : undefined}/>}
+        </AdminCard>
+    </AdminPageContainer>;
+}
+
+export function AdminOrders({ orderId, ur = false, capabilities }: { orderId?: string; ur?: boolean; capabilities?: readonly string[]; liveConsoleAvailable?: boolean }) {
+    const { authenticatedRoles } = useAdminRole();
+    if (!authenticatedRoles.some(role => role === 'operations' || role === 'finance'))
+        return <p role="alert">{ur ? 'آرڈرز دیکھنے کی اجازت نہیں۔' : 'Your role cannot view orders.'}</p>;
+    const operations = authenticatedRoles.includes('operations');
+    const has = (capability: string) => capabilities?.includes(capability) ?? false;
+    const access = { payment: authenticatedRoles.includes('finance') && has('payments.review'),
+        print: operations && has('printing.manage'), shipment: operations && has('fulfillment.manage') };
+    return orderId ? <OrderDetails key={orderId} orderId={orderId} ur={ur} access={access}/> : <OrdersDirectory ur={ur} access={access}/>;
 }

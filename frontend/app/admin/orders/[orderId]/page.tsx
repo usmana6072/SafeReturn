@@ -8,4 +8,4 @@ export default async function Page({ params }: {
     params: Promise<{
         orderId: string;
     }>;
-}) { const { orderId } = await params; if (!uuid(orderId)) notFound(); return <AdminPage path="/admin/orders" capability="orders.read">{(security, ur) => security.roles.some(r => ['operations', 'finance'].includes(r)) ? <AdminOrders orderId={orderId} ur={ur}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }
+}) { const { orderId } = await params; if (!uuid(orderId)) notFound(); return <AdminPage path="/admin/orders" capability="orders.read">{(security, ur) => security.roles.some(r => ['operations', 'finance'].includes(r)) ? <AdminOrders orderId={orderId} ur={ur} capabilities={security.capabilities}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }

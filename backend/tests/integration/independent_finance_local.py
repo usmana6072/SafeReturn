@@ -68,7 +68,7 @@ def local_cluster(revision='0052_typed_finance_audit'):
         url=URL.create('postgresql+psycopg',username=user,password=password,host='127.0.0.1',port=port,database='finance_template')
         engine=create_engine(url,hide_parameters=True)
         with engine.begin() as c:
-            c.execute(text('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN'))
+            c.execute(text('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN'))
             c.execute(text('CREATE SCHEMA auth'))
             c.execute(text('CREATE TABLE auth.users(id uuid PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now(),email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz,is_anonymous boolean DEFAULT false)'))
             c.execute(text('CREATE TABLE auth.sessions(id uuid PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now(),user_id uuid REFERENCES auth.users(id),aal text,not_after timestamptz)'))

@@ -222,7 +222,9 @@ def read(
 
 
 def finish(context: AuthContext) -> None:
-    require_staff(authorize(context.session, context.principal), "security_admin")
+    current = authorize(context.session, context.principal)
+    require_staff(current, "operations")
+    require_staff(current, "security_admin")
 
 
 def application_state(

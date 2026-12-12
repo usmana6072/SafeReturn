@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from time import perf_counter
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -376,13 +377,100 @@ def test_payment_queue_evidence_approval_allocation_and_pdf():
                 assert call("GET", "/me/shipments").json()["items"][0]["status"] == "delivered"
                 assert client.request("GET", scan).json()["lost_item"]["label"] == "Browser bag"
                 return
-            with database.engine.connect() as c:
-                assert c.execute(text("SELECT count(*) FROM public.print_job_qa WHERE print_job_id=:id"), {"id": job["id"]}).scalar_one() == 0
+            directory = "/admin/fulfillment/single-qr/shipments"
+            ready = directory + "?view=ready"
+            production = "/admin/print-jobs?commerce_model=single_qr"
+            assert client.request("GET", "/api/v1" + directory).status_code == 401
+            assert call("GET", directory).status_code == 403
+            assert call("GET", production).status_code == 403
+            assert call("GET", ready, finance=True).json()["items"] == []
+            guarded_shipping = shipping | {"require_physical_qa": True}
+            strict_dispatch = call("POST", shipment_path, guarded_shipping, finance=True)
+            assert strict_dispatch.status_code == 409, strict_dispatch.text
+            assert strict_dispatch.json()["error"]["code"] == "PHYSICAL_QA_REQUIRED"
+            legacy_number = "LEGACY-" + uuid4().hex
+            with database.engine.begin() as c:
+                actor(c, customer)
+                legacy_id = c.execute(text("""
+                    INSERT INTO public.orders(order_number,customer_user_id,subtotal_pkr,total_pkr)
+                    VALUES(:number,:customer,1,1) RETURNING id
+                """), {"number": legacy_number, "customer": customer}).scalar_one()
+                actor(c, staff)
+                c.execute(text("""
+                    INSERT INTO public.print_jobs(order_id,job_revision,status,template_fingerprint,render_config)
+                    VALUES(:id,1,'failed',:fingerprint,'{}')
+                """), {"id": legacy_id, "fingerprint": "b" * 64})
+            assert len(call("GET", "/admin/print-jobs?order_number=" + legacy_number, finance=True).json()["items"]) == 1
+            assert call("GET", production + "&order_number=" + legacy_number, finance=True).json()["items"] == []
+            started = perf_counter()
+            assert call("GET", production + "&job_status=downloaded", finance=True).json()["items"][0]["job_id"] == job["id"]
+            print(f"Scoped print list ASGI {(perf_counter() - started) * 1000:.0f} ms")
+            counts = call("GET", "/admin/print-jobs/counts?commerce_model=single_qr", finance=True)
+            assert counts.status_code == 200, counts.text
+            assert counts.json()["by_job_status"]["downloaded"] == {"value": 1, "is_exact": True}
+            qa_path = f"/admin/print-jobs/{job['id']}/physical-qa"
+            requirements = call("GET", qa_path, finance=True).json()
+            observations = {
+                "approved": True, "artifact_sha256": requirements["artifact_sha256"],
+                "observed": requirements["expected"],
+                "scan_passed": True, "actual_scale_passed": True, "logo_quiet_zone_passed": True,
+                "bilingual_passed": True, "cutting_packaging_passed": True,
+                "reason": "Synthetic physical inspection", "inspected_item_ids": [
+                    item["id"] for item in requirements["inspection_items"]
+                ],
+            }
+            retry = {"failed_job_id": job["id"], "expected_revision": job["job_revision"], "reason": "Synthetic failed job retry"}
+            assert call("POST", jobs, retry, finance=True).status_code == 409
+            assert call("POST", qa_path, observations, finance=False).status_code == 403
+            assert call("POST", qa_path, observations | {"inspected_item_ids": []}, finance=True).json()["error"]["code"] == "ITEM_QA_MISMATCH"
+            assert call("POST", qa_path, observations | {"artifact_sha256": "0" * 64}, finance=True).json()["error"]["code"] == "PHYSICAL_QA_MISMATCH"
+            wrong_count = [observations["observed"][0] | {"copies": 1}, *observations["observed"][1:]]
+            assert call("POST", qa_path, observations | {"observed": wrong_count}, finance=True).status_code == 422
+            failed_qa = call("POST", qa_path, observations | {"approved": False, "scan_passed": False}, finance=True)
+            assert failed_qa.status_code == 200, failed_qa.text
+            assert failed_qa.json()["status"] == "failed"
+            assert call("GET", ready, finance=True).json()["items"] == []
+
+            retry_key = str(uuid4())
+            queued = call("POST", jobs, retry, key=retry_key, finance=True)
+            assert queued.status_code == 202, queued.text
+            assert queued.json()["status"] == "queued"
+            assert call("POST", jobs, retry, key=retry_key, finance=True).json() == queued.json()
+            assert call("POST", jobs, retry, finance=True).status_code == 409
+            listed = call("GET", production + "&sort=newest&limit=1", finance=True).json()
+            assert listed["items"][0]["job_id"] == queued.json()["job_id"]
+            assert call("GET", production + "&sort=newest&limit=1&cursor=" + listed["next_cursor"], finance=True).json()["items"][0]["job_id"] == job["id"]
+            assert call("GET", qa_path, finance=True).json()["error"]["code"] == "PRINT_REVISION_CHANGED"
+            assert run_one(database, settings, storage)
+            replacement = queued.json()["job_id"]
+            new_detail = call("GET", f"/admin/print-jobs/{replacement}", finance=True).json()
+            assert new_detail["is_latest"] is True
+            replacement_pdf = f"/admin/print-jobs/{replacement}/artifacts/{new_detail['artifacts'][0]['id']}/download"
+            assert call("POST", replacement_pdf, finance=True).status_code == 200
+            assert call("GET", ready, finance=True).json()["items"] == []
+            new_qa = f"/admin/print-jobs/{replacement}/physical-qa"
+            observed = call("GET", new_qa, finance=True).json()
+            approved_qa = call("POST", new_qa, observations | {"artifact_sha256": observed["artifact_sha256"]}, finance=True)
+            assert approved_qa.status_code == 200, approved_qa.text
+            assert approved_qa.json()["status"] == "qa_passed"
+            started = perf_counter()
+            ready_response = call("GET", ready, finance=True)
+            print(f"Dispatch queue ASGI {(perf_counter() - started) * 1000:.0f} ms")
+            assert ready_response.status_code == 200, ready_response.text
+            assert ready_response.json()["items"][0]["order_id"] == str(oid)
+            assert ready_response.headers["cache-control"] == "private, no-store"
             shipment_key = str(uuid4())
-            shipment = call("POST", shipment_path, shipping, key=shipment_key, finance=True)
+            shipment = call("POST", shipment_path, guarded_shipping, key=shipment_key, finance=True)
             assert shipment.status_code == 201, shipment.text
             shipment_id = shipment.json()["shipment_id"]
-            assert call("POST", shipment_path, shipping, key=shipment_key, finance=True).json() == shipment.json()
+            started = perf_counter()
+            projected = call("GET", directory + "?shipment_id=" + shipment_id, finance=True)
+            print(f"Shipment detail ASGI {(perf_counter() - started) * 1000:.0f} ms")
+            assert projected.status_code == 200, projected.text
+            assert projected.json()["items"][0]["status"] == "dispatched"
+            assert "customer_user_id" not in projected.text and "shipping_address" not in projected.text
+            assert call("GET", ready, finance=True).json()["items"] == []
+            assert call("POST", shipment_path, guarded_shipping, key=shipment_key, finance=True).json() == shipment.json()
             assert call("POST", shipment_path, shipping, finance=True).json()["error"]["code"] == "SHIPMENT_EXISTS"
             assert call("GET", "/me/shipments", finance=True).json()["items"] == []
             assert client.request("GET", "/api/v1/me/shipments").status_code == 401
@@ -423,6 +511,13 @@ def test_payment_queue_evidence_approval_allocation_and_pdf():
             assert call("PATCH", shipment_path, delivery_body, key=delivered_key, finance=True).json() == updated.json()
             assert call("PATCH", shipment_path, delivery_body, finance=True).status_code == 412
             check_buyer("delivered")
+            delivered_rows = call("GET", directory + "?status=delivered", finance=True).json()
+            assert delivered_rows["items"][0]["shipment_id"] == shipment_id
+            assert delivered_rows["counts"] == {"dispatched": 0, "delivered": 1, "exception": 0}
+            settings.single_qr_dashboard_enabled = True
+            report = call("GET", "/admin/reports/single-qr?period=7d", finance=True)
+            assert report.status_code == 200, report.text
+            assert report.json()["fulfillment"] == {"dispatched": 1, "delivered": 1}
             from unittest.mock import MagicMock
             from app.workers.notifications import process_one
             provider = MagicMock()

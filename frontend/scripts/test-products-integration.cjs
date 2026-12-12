@@ -9,7 +9,11 @@ async function main(){const h=createHarness(),{state,relay}=h;const contract=h.l
  state.authorized=false;await status(get('/admin/products'),401);assert.equal(state.calls.length,0);state.authorized=true;
  state.mfa=false;await status(get('/admin/products'),403);state.mfa=true;state.role='support';await status(get('/admin/products'),403);state.role='security_admin';await status(get('/admin/products'),200);state.role='operations';
  await status(get('/admin/products'),200);await status(get('/admin/products/'+id),200);await status(get('/admin/catalog/categories'),200);await status(get('/admin/catalog/approved-templates'),200);
- await status(get('/admin/products',{cursor:id,limit:'10'}),200);
+ await status(get('/admin/products',{cursor:id,limit:'10',commerce_model:'single_qr'}),200);
+ assert.deepEqual(state.calls.at(-1).query,{commerce_model:'single_qr',limit:'10',cursor:id});
+ await status(get('/admin/products',{commerce_model:'legacy_pair'}),422);
+ await status(get('/admin/products/'+id,{commerce_model:'single_qr'}),422);
+ await status(relay.GET(new NextRequest('https://products.test/admin/catalog-api?path=/admin/products&commerce_model=single_qr&commerce_model=single_qr')),422);
  for(const path of ['/admin/qr-inventory/batches','/admin/orders/'+id+'/qr-allocation','/admin/support-cases/'+id+'/independent-qr','/admin/tag-pairs','/admin/orders','/admin/dashboard/summary']){const before=state.calls.length;await status(get(path),422);assert.equal(state.calls.length,before);}
  for(const extra of [{limit:'101'},{cursor:'../private'},{owner_id:id}])await status(get('/admin/products',extra),422);
  await status(get('/admin/products/'+id,{limit:'2'}),422);
@@ -31,6 +35,8 @@ async function main(){const h=createHarness(),{state,relay}=h;const contract=h.l
  state.malformed=true;await status(get('/admin/products'),503);state.malformed=false;
  for(const method of ['HEAD','OPTIONS','PUT','PATCH','DELETE'])await status(relay[method](),405);
  assert.throws(()=>contract.productBody({...product,lifecycle_status:'published'},true));assert.throws(()=>contract.variantBody({...variant,unit_price:'1.00'}));
+ assert.throws(()=>contract.variantBody({...variant,size_mm:'14.99'}));
+ assert.equal(contract.variantBody({...variant,size_mm:'15.00'}).size_mm,'15.00');
  const partial=contract.parseProduct({...state.product,price_per_copy:null,variants:[{...v,unit_price:null}],images:[]});assert.equal(partial.price_per_copy,null);assert.equal(partial.variants[0].unit_price,null);
  for(const call of state.calls){if(call.path.startsWith('/api/v1/admin/print-templates')){assert.equal(call.method,'GET');h.load(require('node:path').resolve(__dirname,'../lib/admin-templates-contract.ts')).templateTarget(call.path.replace('/api/v1',''),call.method);}else contract.target(call.path.replace('/api/v1',''),call.method);assert.equal(call.options.cache,'no-store');assert.equal(call.options.redirect,'error');}
  console.log('PASS '+checks+' relay/contract checks; all 13 product routes, role/MFA/CSRF, sizes, replay/conflicts, media phases, bounds/redaction and default-deny. No network/DB requests.');

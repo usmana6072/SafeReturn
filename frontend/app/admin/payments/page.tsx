@@ -8,5 +8,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     const { orderId } = await searchParams;
     if (orderId !== undefined && (typeof orderId !== 'string' || !uuid(orderId))) notFound();
     return <AdminPage path="/admin/payments" capability="payments.review">{(s, ur) => s.roles.includes('finance')
-        ? <AdminPayments key={orderId ?? 'queue'} ur={ur} orderId={orderId}/> : <AdminNotice ur={ur} denied/>}</AdminPage>;
+        ? <AdminPayments capabilities={s.capabilities} key={orderId ?? 'queue'} ur={ur} orderId={orderId}/> : <AdminNotice ur={ur} denied/>}</AdminPage>;
 }

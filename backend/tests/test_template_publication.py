@@ -326,6 +326,8 @@ def test_retirement_and_bounded_binding_metadata(registry):
         "as_of": "2026-10-21T00:00:00Z",
     }
     db.roles = {"security_admin"}
+    assert client.get(BINDINGS, headers=headers()).status_code == 403
+    db.roles = {"operations"}
     assert (
         client.get(BINDINGS + "?active=false&limit=1", headers=headers()).status_code
         == 200

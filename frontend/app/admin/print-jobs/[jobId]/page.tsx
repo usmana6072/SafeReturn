@@ -6,4 +6,4 @@ export default async function Page({ params }: {
     params: Promise<{
         jobId: string;
     }>;
-}) { const { jobId } = await params; return <AdminPage path="/admin/print-jobs" capability="printing.manage">{(s, ur) => s.roles.includes('operations') ? <AdminPrintJobs ur={ur} jobId={jobId}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }
+}) { const { jobId } = await params; return <AdminPage path="/admin/print-jobs" capability="printing.manage">{(s, ur) => s.roles.includes('operations') ? <AdminPrintJobs ur={ur} capabilities={s.capabilities} jobId={jobId}/> : <AdminNotice ur={ur} denied/>}</AdminPage>; }

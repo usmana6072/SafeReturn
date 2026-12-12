@@ -1,155 +1,71 @@
-"use client";
+﻿"use client";
 
-import React from "react";
+import React, { useState, type MouseEvent, type FocusEvent } from "react";
 import Link from "next/link";
 import { AdminIcon } from "./admin-icons";
 import { ADMIN_SECTIONS, type AdminNavigationItem } from "../lib/admin-navigation";
+import { adminMessages } from "../lib/admin-messages";
+import styles from "./admin-workspace.module.css";
 
-export interface AdminSidebarProps {
-  collapsed: boolean;
-  onToggleCollapse: () => void;
+interface AdminSidebarProps {
+  collapsed?: boolean;
+  activePath?: string;
   currentPath: string;
   ur: boolean;
   items: AdminNavigationItem[];
-  onItemClick?: () => void;
-  showCollapseControl?: boolean;
+  onNavigate?: (path: string) => void;
+  onClose?: () => void;
 }
 
-export function AdminSidebar({
-  collapsed,
-  onToggleCollapse,
-  currentPath,
-  ur,
-  items,
-  onItemClick,
-  showCollapseControl = true,
-}: AdminSidebarProps) {
-  // Group items by section to preserve logical hierarchy
-  const sections = ADMIN_SECTIONS.map((sec) => ({
-    ...sec,
-    items: items.filter((item) => item.section === sec.id),
-  })).filter((sec) => sec.items.length > 0);
+export function AdminSidebar({ collapsed, activePath, currentPath, ur, items, onNavigate, onClose }: AdminSidebarProps) {
+  const t = adminMessages[ur ? "ur" : "en"];
+  const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
+
+  function showTooltip(event: MouseEvent<HTMLAnchorElement> | FocusEvent<HTMLAnchorElement>, label: string) {
+    if (!collapsed) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltip({ label, top: rect.top + rect.height / 2 });
+  }
 
   return (
-    <aside
-      className={`bg-slate-900 text-slate-300 ${
-        collapsed ? "w-16" : "w-64"
-      } transition-all duration-200 flex flex-col h-full z-20 border-r border-slate-800 shrink-0`}
-      aria-label={ur ? "سائیڈ بار" : "Sidebar"}
-    >
-      {/* 1. Header Branding & Collapse Control */}
-      <div className="h-14 flex items-center justify-between px-3.5 border-b border-slate-800 text-white shrink-0">
-        <Link
-          href="/admin"
-          prefetch={false}
-          className={`flex items-center space-x-2 font-bold text-base truncate ${
-            collapsed ? "hidden" : "flex"
-          }`}
-          onClick={onItemClick}
-        >
-          <img src="/icon-192.png" width="32" height="32" alt="" className="rounded-md shrink-0" />
-          <span className="tracking-tight flex items-center gap-1.5">
-            <span>SafeReturn</span>
-            <span className="text-[11px] font-medium text-sky-400 bg-sky-950/70 border border-sky-800/60 px-1.5 py-0.5 rounded">
-              ADMIN
-            </span>
-          </span>
+    <aside className={styles.sidebar}>
+      <div className={styles.brandBar}>
+        <Link href="/admin" prefetch={false} className={styles.brand} aria-label={`SafeReturn · ${t.admin}`} onNavigate={() => onNavigate?.("/admin")}>
+          <img src="/icon-192.png" alt="" width={34} height={34} className={styles.brandLogo}/>
+          <span className={styles.brandText}><strong lang="en" dir="ltr">SafeReturn</strong><small>{t.admin}</small></span>
         </Link>
-
-        {collapsed && (
-          <Link
-            href="/admin"
-            prefetch={false}
-            className="mx-auto flex items-center justify-center"
-            title="SafeReturn Admin"
-            onClick={onItemClick}
-          >
-            <img src="/icon-192.png" width="32" height="32" alt="" className="rounded-md" />
-          </Link>
-        )}
-
-        {showCollapseControl && <button
-          type="button"
-          onClick={onToggleCollapse}
-          className="p-1.5 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-          title={
-            collapsed
-              ? ur
-                ? "سائیڈ بار کھولیں"
-                : "Expand sidebar"
-              : ur
-              ? "سائیڈ بار سکیڑیں"
-              : "Collapse sidebar"
-          }
-          aria-label={
-            collapsed
-              ? ur
-                ? "سائیڈ بار کھولیں"
-                : "Expand sidebar"
-              : ur
-              ? "سائیڈ بار سکیڑیں"
-              : "Collapse sidebar"
-          }
-        >
-          <AdminIcon
-            name={collapsed ? "chevron-right" : "chevron-left"}
-            className="w-4 h-4"
-          />
+        {onClose && <button type="button" autoFocus onClick={onClose} className={styles.drawerClose} aria-label={t.closeMenu}>
+          <AdminIcon name="x"/>
         </button>}
       </div>
-
-      {/* 2. Scrollable Navigation List */}
-      <nav
-        aria-label={ur ? "عملے کا مینو" : "Staff navigation"}
-        className="flex-1 overflow-y-auto p-2 space-y-4"
-      >
-        {sections.map((section) => (
-          <div key={section.id} className="space-y-1">
-            {!collapsed && (
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pt-1 pb-1">
-                {ur ? section.labelUr : section.labelEn}
-              </div>
-            )}
-            <div className="space-y-0.5">
-              {section.items.map((item) => {
-                const isActive =
-                  currentPath === item.path ||
-                  (item.path !== "/admin" && currentPath.startsWith(item.path + "/"));
-
-                const label = ur ? item.labelUr : item.labelEn;
-
-                return (
-                  <Link
-                    key={item.path}
-                    href={item.path}
-                    prefetch={false}
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={onItemClick}
-                    title={collapsed ? label : undefined}
-                    className={`w-full flex items-center ${
-                      collapsed ? "justify-center px-2" : "justify-start px-3"
-                    } py-2 rounded-lg text-xs font-medium transition-colors ${
-                      isActive
-                        ? "bg-sky-600 text-white font-semibold shadow-xs"
-                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-                    }`}
-                  >
-                    <AdminIcon
-                      name={item.icon}
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? "text-white" : "text-slate-400"
-                      }`}
-                    />
-                    {!collapsed && <span className="ml-3 truncate">{label}</span>}
-                  </Link>
-                );
-              })}
+      <nav aria-label={t.navigation} className={styles.navigation} onScroll={() => setTooltip(null)}>
+        {ADMIN_SECTIONS.map(section => {
+          const group = items.filter(item => item.section === section);
+          if (!group.length) return null;
+          return (
+            <div key={section} className={styles.navGroup} role="group" aria-label={t[section]}>
+              <p className={styles.navHeading} aria-hidden="true">{t[section]}</p>
+              <ul>
+                {group.map(item => {
+                  const label = item.label[ur ? 1 : 0];
+                  return <li key={item.path}>
+                    <Link href={item.path} prefetch={false} className={styles.navItem}
+                      aria-current={item.path === activePath ? (item.path === currentPath ? "page" : "location") : undefined}
+                      aria-label={label} onNavigate={() => onNavigate?.(item.path)}
+                      onFocus={event => showTooltip(event, label)} onBlur={() => setTooltip(null)}
+                      onMouseEnter={event => showTooltip(event, label)} onMouseLeave={() => setTooltip(null)}
+                      onKeyDown={event => { if (event.key === "Escape") setTooltip(null); }}>
+                      <AdminIcon name={item.icon} className={styles.navIcon}/>
+                      <span className={styles.navLabel}>{label}</span>
+                    </Link>
+                  </li>;
+                })}
+              </ul>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
-
+      {collapsed && tooltip && <span aria-hidden="true" className={styles.tooltip} style={{ top: tooltip.top }}>{tooltip.label}</span>}
     </aside>
   );
 }
-

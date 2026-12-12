@@ -9,7 +9,7 @@ const get=h=>h.dispatch('https://products.test/admin/catalog-api?path=/admin/cat
 (async()=>{
  let checks=0;
  const h=createHarness();h.state.publishedTemplates=[template];h.state.publishedDetails[tid]={template,revisions:[revision(1),revision(2),revision(3,'draft'),revision(4,'pending_qa'),revision(5,'retired')],next_cursor:null};
- let r=await get(h);assert.equal(r.status,200);let body=await r.json();assert.deepEqual(body.items,[{template_key:'approved-template',template_version:1},{template_key:'approved-template',template_version:2}]);checks++;
+ let r=await get(h);assert.equal(r.status,200);let body=await r.json();assert.deepEqual(body.items,[1,2].map(template_version=>({template_key:'approved-template',template_version,name:'Published design',width_mm:'55.00',height_mm:'80.00',symbol_mm:'35.00',english_caption:true,urdu_caption:true})));checks++;
  assert(h.state.calls.every(c=>c.method==='GET'&&c.options.cache==='no-store'&&c.options.redirect==='error'));checks++;
  h.state.publishedDetails[tid].template={...template,lifecycle_status:'retired'};r=await get(h);assert.deepEqual((await r.json()).items,[{template_key:'approved-template',template_version:1}]);checks++;
  for(const status of [401,403,503]){const fail=createHarness();fail.state.templateStatus=status;r=await get(fail);assert.equal(r.status,status);assert(!(await r.text()).includes('synthetic-only-token'));checks++;}

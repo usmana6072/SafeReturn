@@ -15,5 +15,15 @@ for(const body of [{id:id(1),confirmed:false},{id:id(1),confirmed:true,reason:'t
 test('CSRF rejected before upstream',async()=>{const h=createHarness(),p=post();p.headers.Origin='https://other.invalid';assert.equal((await h.dispatch(false,p)).status,403);assert.equal(h.state.calls.length,0);});
 for(const method of ['POST','DELETE','PATCH','PUT','HEAD','OPTIONS'])test('storage quarantines '+method+' including missing reason',async()=>{const h=createHarness();assert.equal((await h.dispatch(true,{method})).status,405);assert.equal(h.state.authCalls,0);assert.equal(h.state.calls.length,0);});
 for(const role of ['finance','security_admin','superadmin','operations'])test('actual role matrix '+role,async()=>{const h=createHarness();h.state.roles=[role];assert.equal((await h.dispatch(true)).status,200);assert.equal((await h.dispatch(false)).status,role==='operations'?403:200);});
-test('all six production gates literal false',()=>{const h=createHarness(),g=h.load(path.resolve(__dirname,'../lib/finance-storage-gate.ts'));assert.equal(Object.keys(g).length,6);for(const f of Object.values(g))assert.equal(f(),false);});
+test('production admits finance and artifact reads and keeps mutation gates closed',()=>{
+  const h=createHarness(),g=h.load(path.resolve(__dirname,'../lib/finance-storage-gate.ts'));
+  assert.deepEqual(Object.fromEntries(Object.entries(g).map(([name, gate])=>[name, gate()])), {
+    financeSyncReadAdmitted:true,
+    financeSyncRetryAdmitted:false,
+    storageReadAdmitted:true,
+    retentionHoldCreateAdmitted:false,
+    retentionHoldReleaseAdmitted:false,
+    cleanupRetryAdmitted:false,
+  });
+});
 test('pages never mount legacy finance/storage console',()=>{for(const p of ['app/admin/finance/sheet-sync/page.tsx','app/admin/finance/sheet-sync/[syncId]/page.tsx','app/admin/storage/page.tsx','app/admin/storage/[recordId]/page.tsx']){const s=fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');assert(!/FinanceStorageAdmin|view=live|localStorage/.test(s));}});

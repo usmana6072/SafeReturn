@@ -484,7 +484,7 @@ def test_trend_partial_failure_and_no_global_series_for_support(env):
     assert series["shipments_dispatched"]["buckets"] == []
     assert series["notifications_created"]["status"] == "ready"
     db.roles = {"support"}
-    assert read(env, "trends").json()["series"] == []
+    assert read(env, "trends").status_code == 403
 
 
 def test_outer_commit_failure_safe_and_immutable(env, caplog):
@@ -496,12 +496,12 @@ def test_outer_commit_failure_safe_and_immutable(env, caplog):
     assert list(db.sql.iterdump()) == before
 
 
-def test_offline_migration_capture_canonical_openapi_and_no_writer(env):
+def test_offline_migration_capture_canonical_openapi_and_no_writer(env, tmp_path):
     file = FILE.with_suffix(".py")
     spec = importlib.util.spec_from_file_location("dashboard_migration", file)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    output = Path(__file__).parents[2] / "output/task57b"
+    output = tmp_path
     for operation in ("upgrade", "downgrade"):
         buffer = io.StringIO()
         context = MigrationContext.configure(

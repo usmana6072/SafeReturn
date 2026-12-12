@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     print_template_asset_root: str | None = None
     print_template_public_origin: str | None = None
     dashboard_enabled: bool = False
+    single_qr_dashboard_enabled: bool = False
     staff_directory_enabled: bool = False
     qr_lifecycle_enabled: bool = False
     qr_lifecycle_web_origin: str | None = None

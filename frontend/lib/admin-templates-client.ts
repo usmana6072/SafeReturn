@@ -67,7 +67,8 @@ export async function templateRequest<T>(path: string, options: {
         templateBody(action, options.body);
     let response: Response;
     try {
-        response = await fetch('/admin/templates/api' + (write ? '' : '?' + q), { method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ?? AbortSignal.timeout(action === 'preview' || action === 'submit' ? 90000 : 25000), headers: write ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' }, body: write ? JSON.stringify({ path, method, body: options.body, key: options.key, version: options.version }) : undefined });
+        const deadline = AbortSignal.timeout(action === 'preview' || action === 'submit' ? 90000 : 25000);
+        response = await fetch('/admin/templates/api' + (write ? '' : '?' + q), { method: write ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, deadline]) : deadline, headers: write ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' }, body: write ? JSON.stringify({ path, method, body: options.body, key: options.key, version: options.version }) : undefined });
     }
     catch {
         throw new TemplateApiError(503);

@@ -47,10 +47,13 @@ export async function POST(request: NextRequest) {
     const raw = await request.text();
     if (raw.length > 1024) return fail(422);
     const body = JSON.parse(raw);
-    if (
-      !body || typeof body !== 'object' || Array.isArray(body)
-      || Object.keys(body).length !== 1 || typeof body.job_id !== 'string'
-    ) return fail(422);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.job_id !== 'string') return fail(422);
+    const legacy = Object.keys(body).length === 1;
+    const key = request.headers.get('idempotency-key');
+    if (!legacy && (Object.keys(body).length !== 3 || !Number.isSafeInteger(body.expected_revision) ||
+        body.expected_revision < 1 || typeof body.reason !== 'string' || body.reason.trim() !== body.reason ||
+        body.reason.length < 4 || body.reason.length > 500 ||
+        !key || !/^[A-Za-z0-9._:-]{8,160}$/.test(key))) return fail(422);
     const jobId = uuid(body.job_id);
     const origin = validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '');
     const authHeaders = { Authorization: `Bearer ${session.token}`, Accept: 'application/json' };
@@ -61,24 +64,27 @@ export async function POST(request: NextRequest) {
     );
     if (!detailResponse.ok) return fail([401, 403, 404].includes(detailResponse.status) ? detailResponse.status : 503);
     const detail = parseDetail(await detailResponse.json(), jobId, true);
-    if (detail.status !== 'failed') return fail(409);
-
-    const orderResponse = await guardedBackendFetch(
-      `${origin}/api/v1/admin/orders/${detail.order_id}/print-jobs`,
-      { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000), headers: authHeaders },
-    );
-    if (!orderResponse.ok) return fail([401, 403, 404].includes(orderResponse.status) ? orderResponse.status : 503);
-    const orderJobs = parseOrder(await orderResponse.json(), true).items;
-    if (orderJobs[0]?.id !== jobId || orderJobs[0]?.status !== 'failed') return fail(409);
+    if (legacy) {
+      if (detail.status !== 'failed') return fail(409);
+      const orderResponse = await guardedBackendFetch(
+        `${origin}/api/v1/admin/orders/${detail.order_id}/print-jobs`,
+        { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000), headers: authHeaders },
+      );
+      if (!orderResponse.ok) return fail([401, 403, 404].includes(orderResponse.status) ? orderResponse.status : 503);
+      const orderJobs = parseOrder(await orderResponse.json(), true).items;
+      if (orderJobs[0]?.id !== jobId || orderJobs[0]?.status !== 'failed') return fail(409);
+    } else if (!detail.typed_order || detail.job_revision !== body.expected_revision ||
+        !['failed', 'superseded'].includes(detail.status)) return fail(409);
 
     const retryResponse = await guardedFailedPrintJobRetryFetch(
       `${origin}/api/v1/admin/orders/${detail.order_id}/print-jobs`,
       {
         method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000),
-        headers: { ...authHeaders, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+        headers: { ...authHeaders, 'Content-Type': 'application/json', 'Idempotency-Key': legacy ? randomUUID() : key! },
         body: JSON.stringify({
           expected_revision: detail.job_revision,
-          reason: `Retry failed PDF job ${jobId}`,
+          reason: legacy ? `Retry failed PDF job ${jobId}` : body.reason,
+          ...(!legacy ? { failed_job_id: jobId } : {}),
         }),
       },
     );
@@ -89,7 +95,7 @@ export async function POST(request: NextRequest) {
       || typeof result.job_id !== 'string' || typeof result.revision !== 'number'
       || result.status !== 'queued'
     ) return fail(503);
-    return NextResponse.json(result, { status: 202, headers });
+    return NextResponse.json({ job_id: uuid(result.job_id), revision: result.revision, status: 'queued' }, { status: 202, headers });
   } catch (error) {
     if (error instanceof StaffAccessError) return fail(error.status === 401 ? 401 : 403);
     return fail(503);

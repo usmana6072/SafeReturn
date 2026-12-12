@@ -5,6 +5,9 @@ export type Detail = { as_of: string; user: User; application_suspension: Accoun
 export type Page = { as_of: string; items: User[]; next_cursor: string | null };
 export type Filters = { user_id: string | null; email_verified: boolean | null; provider_access: 'banned' | 'not_banned' | null };
 export type Total = { as_of: string; definition: 'retained_nonanonymous_auth_registrations_v1'; filters: Filters; count: { value: number; is_exact: boolean } };
+export function canReadUserDirectory(roles: readonly string[]) {
+  return roles.includes('operations') && roles.includes('security_admin');
+}
 export type Action = 'suspend' | 'restore' | 'recovery';
 export type Command = { case_id: string; expected_revision: number; reason_code: string; confirmed: true };
 export type Receipt = { user_id: string; case_id: string; action: 'suspend' | 'restore' | 'recovery_escalated'; revision: number; event_id: string; occurred_at: string; state?: 'active' | 'suspended'; fresh_sign_in_required?: true; status?: 'referred' };

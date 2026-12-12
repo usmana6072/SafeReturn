@@ -1,0 +1,9 @@
+.dialog { inline-size:min(520px,calc(100% - 24px)); max-block-size:min(660px,calc(100dvh - 32px)); margin:auto; padding:16px; color:var(--admin-text); background:var(--admin-surface); border:1px solid var(--admin-control-border); border-radius:var(--admin-card-radius); }
+.dialog::backdrop { background:#23181280; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-block-end:8px; }
+.top h2 { font-size:17px; margin:0; }
+.results { padding:0; margin:8px 0 0; list-style:none; }
+.results a { display:flex; align-items:center; gap:8px; min-block-size:38px; padding:5px 8px; border-radius:var(--admin-control-radius); color:var(--admin-primary); }
+.results a:hover,.results a:focus-visible { background:var(--admin-subtle); }
+.empty { margin:10px 0 0; color:var(--admin-secondary); }
+.trigger { display:grid; place-items:center; inline-size:34px; min-block-size:36px; flex:none; padding:0; border:1px solid var(--admin-control-border); border-radius:var(--admin-control-radius); color:var(--admin-primary); background:var(--admin-surface); cursor:pointer; }

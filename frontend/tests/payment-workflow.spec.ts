@@ -16,21 +16,22 @@ const stamp = '2026-11-16T00:00:00Z';
 async function mount(page: Page, componentPath: string, exportName: string, props: Record<string, string> = {}) {
     await page.route(`${origin}/test`, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }));
     await page.goto(`${origin}/test`);
-    await page.evaluate((props) => Object.assign(window, { qaProps: props, qaRole: { authenticatedRoles: ['finance', 'operations'] } }), props);
-    await page.addScriptTag({ content: bundle({ componentPath, exportName }) });
+    await page.evaluate((props) => Object.assign(window, {
+        qaProps: props, qaRole: { authenticatedRoles: ['finance', 'operations'] },
+        qaSecurity: { roles: ['operations'], mfa_verified: true, capabilities: ['printing.manage'] },
+    }), props);
+    await page.addScriptTag({ content: bundle({ componentPath, exportName,
+        ...(exportName === 'AdminPrintJobs' ? { wrapperPath: '../components/admin-shell.tsx' } : {}) }) });
 }
 
-test('finance finds and approves a queued payment without an order search', async ({ page }) => {
+test('finance verifies a selected payment with an explicit confirmation and stable replay key', async ({ page }) => {
     let verified = false;
     const keys: string[] = [];
     const allocation = () => ({ state: verified ? 'allocated' : 'awaiting_verified_payment', reason_code: null, allocated_count: verified ? 1 : 0, requested_count: 1 });
-    await page.route('**/admin/orders/metadata-api?*', route => {
-        const filters = new URL(route.request().url()).searchParams;
-        expect(filters.get('payment_status')).toBe('pending');
-        expect(filters.get('order_status')).toBe('placed');
-        return route.fulfill({ json: { items: verified ? [] : [{ order_id: order, order_number: 'SR-PAYMENT', order_status: 'placed', payment_status: 'under_review', currency_code: 'PKR', total_amount: '15.00', created_at: stamp, placed_at: stamp }], next_cursor: null, as_of: stamp } });
-    });
-    await page.route('**/admin/payments/read-api?*', route => route.fulfill({ json: { items: [{ attempt_id: attempt, state: 'under_review', currency_code: 'PKR', amount: '15.00', evidence: [] }] } }));
+    await page.route('**/admin/orders/workflow-api?*', route => route.fulfill({ json: { order_number: 'SR-PAYMENT', payment_status: verified ? 'verified' : 'under_review' } }));
+    await page.route('**/admin/payments/read-api?*', route => route.fulfill({ json: { items: [
+        { attempt_id: attempt, state: verified ? 'verified' : 'under_review', currency_code: 'PKR', amount: '15.00', evidence: [] },
+    ] } }));
     await page.route('**/payments/api?*', route => route.fulfill({ json: allocation() }));
     await page.route('**/admin/payments/review-api?*', route => {
         keys.push(route.request().headers()['idempotency-key']);
@@ -39,19 +40,30 @@ test('finance finds and approves a queued payment without an order search', asyn
         if (keys.length === 1) return route.fulfill({ status: 503, json: {} });
         return route.fulfill({ json: { attempt_id: attempt, order_id: order, review_id: artifact, state: 'verified', fulfillment_eligible: false, allocation: allocation() } });
     });
-    await mount(page, '../components/admin-payments.tsx', 'AdminPayments');
-    const queue = page.getByRole('region', { name: 'Awaiting payments' });
-    await queue.getByRole('button', { name: 'View payment attempts for SR-PAYMENT' }).click();
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await page.route(origin + '/test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }));
+    await page.goto(origin + '/test');
+    await page.evaluate(orderId => Object.assign(window, {
+        qaProps: { orderId, capabilities: ['printing.manage'] },
+        qaSecurity: { roles: ['finance','operations'], mfa_verified: true, capabilities: ['orders.read','payments.review','printing.manage'] },
+    }), order);
+    await page.addScriptTag({ content: bundle({ componentPath: '../components/admin-payments.tsx', exportName: 'AdminPayments', wrapperPath: '../components/admin-shell.tsx' }) });
+    await page.getByRole('button', { name: 'Verify', exact: true }).click();
     await page.getByLabel('Bank match reference').fill('REF-12345');
+    await page.getByLabel('Settled amount').fill('15.00');
+    await page.getByLabel('Review reason').fill('Synthetic settlement verification');
     await page.getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Confirm approval' }).click();
-    await expect(page.getByRole('alert')).toHaveText(/No success or settlement is assumed/);
-    await page.getByRole('button', { name: 'Confirm approval' }).click();
+    await page.getByRole('button', { name: 'Review decision' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('SR-PAYMENT');
+    await dialog.getByRole('button', { name: 'Verify payment' }).click();
+    await expect(page.getByRole('alert')).toContainText('The result could not be confirmed');
+    await page.getByRole('button', { name: 'Retry same submission' }).click();
+    await dialog.getByRole('button', { name: 'Verify payment' }).click();
+    await expect(page.getByText('Bank payment verified.', { exact: true })).toBeVisible();
+    expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
-    await expect(page.getByText(/Payment approved. QR identities allocated/)).toBeVisible();
-    await expect(queue.getByText('No orders awaiting payment')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'View print jobs for this order' })).toHaveAttribute('href', `/admin/print-jobs?orderId=${order}`);
+    await expect(page.getByText('Allocated', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View print jobs for this order' })).toHaveAttribute('href', '/admin/print-jobs?orderId=' + order);
 });
 
 test('evidence form closes after the receipt and stays closed after reloading', async ({ page }) => {
@@ -61,7 +73,8 @@ test('evidence form closes after the receipt and stays closed after reloading', 
         return route.fulfill({ json: path?.endsWith('payment-attempts') ? {
             items: [{ id: attempt, state: submitted ? 'under_review' : 'initiated', evidence_received: submitted }],
             payment_open: true, payment_due: '15.00', currency_code: 'PKR',
-        } : {} });
+        } : { version: 'synthetic', bank_name: 'Fixture bank', account_title: 'Fixture holder', account_number: '12345678',
+            raast_id: 'fixture@raast', currency_code: 'PKR', instructions_en: 'Synthetic instructions', instructions_ur: 'آزمائشی ہدایات' } });
     });
     await page.route('**/payments/api', route => {
         if (route.request().postDataJSON().path.endsWith('evidence-finalize')) {
@@ -73,15 +86,18 @@ test('evidence form closes after the receipt and stays closed after reloading', 
     await page.route('**/upload', route => route.fulfill({ json: {} }));
     const render = () => mount(page, '../components/customer-payment.tsx', 'PaymentForm', { orderId: order, language: 'en' });
     await render();
-    await expect(page.getByText(/Your payment details are saved/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Submit Transfer Receipt' })).toBeVisible();
     await expect(page.getByLabel('Sender account')).toHaveCount(0);
-    await page.getByLabel('Payment receipt (required)').setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from('synthetic') });
-    await page.getByRole('button', { name: 'Submit payment for review' }).click();
-    await expect(page.getByRole('status')).toHaveText('Payment details and receipt submitted. Your payment is under review.');
-    await expect(page.getByLabel('Payment receipt (required)')).toHaveCount(0);
+    const file = page.locator('input[type=file]');
+    const submit = page.getByRole('button', { name: 'Submit Payment for Verification' });
+    const underReview = page.getByRole('heading', { name: 'Payment Receipt Under Review' });
+    await file.setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from('synthetic') });
+    await submit.click();
+    await expect(underReview).toBeVisible();
+    await expect(file).toHaveCount(0);
     await render();
-    await expect(page.getByRole('status')).toHaveText('Payment details and receipt submitted. Your payment is under review.');
-    await expect(page.getByRole('button', { name: 'Submit payment for review' })).toHaveCount(0);
+    await expect(underReview).toBeVisible();
+    await expect(submit).toHaveCount(0);
 });
 
 test('the real download relay serves a ready PDF from an empty streamed POST', async ({ page }) => {
@@ -115,12 +131,12 @@ test('the real download relay serves a ready PDF from an empty streamed POST', a
         return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     await mount(page, '../components/admin-print-jobs.tsx', 'AdminPrintJobs', { jobId: job });
-    await expect(page.getByText('queued', { exact: true })).toBeVisible();
+    await expect(page.getByText('Waiting for worker', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
     status = 'ready';
     await page.getByRole('button', { name: 'Refresh Print Job' }).click();
     await page.getByRole('button', { name: 'Download PDF' }).click();
-    await expect(page.getByRole('alert')).toHaveText('The print file could not be downloaded. Try again.');
+    await expect(page.getByText('The print file could not be downloaded. Try again.', { exact: true })).toBeVisible();
     unavailable = false;
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download PDF' }).click();
@@ -128,5 +144,5 @@ test('the real download relay serves a ready PDF from an empty streamed POST', a
     expect(saved.suggestedFilename()).toBe('SR-print.pdf');
     expect(await readFile(await saved.path(), 'utf8')).toBe(pdf);
     await expect(page.getByRole('link', { name: 'Save PDF' })).toBeVisible();
-    await expect(page.getByText('downloaded', { exact: true })).toBeVisible();
+    await expect(page.getByText('PDF downloaded', { exact: true })).toBeVisible();
 });

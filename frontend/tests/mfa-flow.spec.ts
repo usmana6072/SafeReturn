@@ -37,6 +37,21 @@ test("MFA action sanitizes return after genuine assurance", async () => {
   expect((await runMfa({}, f.form, "https://app.test", "https://app.test", f.authenticate)).destination).toBe("/account");
 });
 
+for (const qr of ["data:image/svg+xml;utf-8,%3Csvg%2F%3E", "https://example.invalid/qr"]) {
+  test(`MFA enrollment only presents an inline provider QR (${qr.startsWith("data:")})`, async () => {
+    const authenticate = (async () => ({ client: { auth: { mfa: {
+      listFactors: async () => ({ data: { all: [] }, error: null }),
+      enroll: async () => ({ data: { id: "fixture-factor", totp: { qr_code: qr, secret: "synthetic" } }, error: null }),
+    } } } })) as unknown as typeof staffSecurity;
+    const form = new FormData();
+    form.set("mode", "enroll");
+    const result = await runMfa({}, form, "https://app.test", "https://app.test", authenticate);
+    expect(result.factor).toBe("fixture-factor");
+    expect(result.secret).toBe("synthetic");
+    expect(result.qr).toBe(qr.startsWith("data:") ? qr : undefined);
+  });
+}
+
 test("untrusted previous action state cannot supply a redirect on failure", async () => {
   const f = fixture({ providerError: true });
   const result = await runMfa({ destination: "https://evil.test" } as never, f.form, "https://app.test", "https://app.test", f.authenticate);
