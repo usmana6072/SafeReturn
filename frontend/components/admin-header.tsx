@@ -1,105 +1,84 @@
-"use client";
+﻿"use client";
 
-import React from "react";
+import React, { type RefObject } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AdminIcon } from "./admin-icons";
+import { AdminButton } from "./admin-ui";
 import { adminLanguage } from "../app/admin/actions";
 import { logout } from "../app/auth/actions";
+import { adminDetailLabel, type AdminNavigationItem } from "../lib/admin-navigation";
+import { adminMessages, adminRoleLabel } from "../lib/admin-messages";
+import styles from "./admin-workspace.module.css";
 
-export interface AdminHeaderProps {
-  pageTitle: string;
-  currentPath: string;
+interface AdminHeaderProps {
+  active?: AdminNavigationItem;
+  path: string;
   ur: boolean;
-  authenticatedRoles: string[];
-  onOpenMobileMenu: () => void;
-  menuButtonRef?: React.Ref<HTMLButtonElement>;
+  assignedRoles: string[];
+  canLinkToParent: boolean;
+  collapsed: boolean;
+  onToggleSidebar: () => void;
+  menuOpen: boolean;
+  onOpenMenu: () => void;
+  menuButton: RefObject<HTMLButtonElement | null>;
 }
 
-export function AdminHeader({
-  pageTitle,
-  currentPath,
-  ur,
-  authenticatedRoles,
-  onOpenMobileMenu,
-  menuButtonRef,
-}: AdminHeaderProps) {
-  const displayRole = authenticatedRoles.includes("owner") ? "Owner" : authenticatedRoles.join(", ") || "Staff";
-
-  const initial = displayRole.charAt(0).toUpperCase();
+export function AdminHeader({ active, path, ur, assignedRoles, canLinkToParent, collapsed,
+  onToggleSidebar, menuOpen, onOpenMenu, menuButton }: AdminHeaderProps) {
+  const t = adminMessages[ur ? "ur" : "en"];
+  const searchParams = useSearchParams();
+  const edit = searchParams.get("edit") === "true";
+  const query = searchParams.toString();
+  const section = active?.section ?? "workspace";
+  const label = active?.label[ur ? 1 : 0] ?? t.admin;
+  const nested = active && active.path !== path;
+  const current = nested ? adminDetailLabel(active.path, path, edit, ur) : label;
+  const roles = assignedRoles.map(role => adminRoleLabel(role, ur)).join(ur ? "، " : ", ") || t.staff;
+  const toggleLabel = collapsed ? t.expand : t.collapse;
 
   return (
-    <header className="min-h-14 bg-white border-b border-slate-200 px-3 py-2 md:px-6 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
-      {/* 1. Page Title & Breadcrumb */}
-      <div className="flex items-center space-x-3 overflow-hidden">
-        {/* Mobile Hamburger Button */}
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="md:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 border border-slate-200"
-          aria-haspopup="dialog"
-          aria-label={ur ? "مینو" : "Menu"}
-        >
-          <span className="sr-only">{ur ? "مینو" : "Menu"}</span>
-          <AdminIcon name="menu" className="w-5 h-5" />
+    <header className={styles.header}>
+      <div className={styles.headerStart}>
+        <button type="button" id="admin-toggle-sidebar" className={`${styles.iconButton} ${styles.desktopToggle}`}
+          onClick={onToggleSidebar} aria-controls="admin-desktop-navigation" aria-expanded={!collapsed} aria-label={toggleLabel} title={toggleLabel}>
+          <AdminIcon name="panel-left" size={18}/>
         </button>
-
-        <div className="flex items-center gap-2 truncate">
-          <nav
-            aria-label={ur ? "راستہ" : "Breadcrumb"}
-            className="hidden sm:flex items-center text-xs text-slate-400 gap-1.5"
-          >
-            <Link href="/admin" prefetch={false} className="hover:text-slate-700">
-              {ur ? "عملہ" : "Staff"}
-            </Link>
-            <span aria-hidden="true">/</span>
-          </nav>
-          <h1 className="font-semibold text-slate-800 text-sm md:text-base truncate">
-            {pageTitle}
-          </h1>
-        </div>
-
+        <button type="button" ref={menuButton} className={`${styles.iconButton} ${styles.mobileToggle}`}
+          onClick={onOpenMenu} aria-haspopup="dialog" aria-controls="admin-mobile-navigation" aria-expanded={menuOpen} aria-label={t.menu}>
+          <AdminIcon name="menu" size={19}/>
+        </button>
+        <nav className={styles.breadcrumb} aria-label={t.breadcrumb}>
+          <ol>
+            <li className={styles.crumbAncestor}>{t[section]}<AdminIcon name="chevron-right" size={14}/></li>
+            {nested && <li className={styles.crumbAncestor}>
+              {canLinkToParent ? <Link href={active.path} prefetch={false}>{label}</Link> : <span>{label}</span>}
+              <AdminIcon name="chevron-right" size={14}/>
+            </li>}
+            <li aria-current="page">{current}</li>
+          </ol>
+        </nav>
       </div>
-
-      {/* 2. Controls: User Identity, Language, Logout */}
-      <div className="flex items-center space-x-2 md:space-x-3 shrink-0">
-        {/* Language Form Switcher */}
+      <div className={styles.headerActions}>
         <form action={adminLanguage}>
-          <input type="hidden" name="language" value={ur ? "en" : "ur"} />
-          <input type="hidden" name="returnTo" value={currentPath} />
-          <button
-            type="submit"
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
-            lang={ur ? "en" : "ur"}
-          >
+          <input type="hidden" name="language" value={ur ? "en" : "ur"}/>
+          <input type="hidden" name="returnTo" value={query ? `${path}?${query}` : path}/>
+          <AdminButton type="submit" variant="outline" lang={ur ? "en" : "ur"} dir={ur ? "ltr" : "rtl"}>
             {ur ? "English" : "اردو"}
-          </button>
+          </AdminButton>
         </form>
-
-        {/* User Identity Pill */}
-        <div className="flex items-center space-x-2">
-          <div
-            className="w-7 h-7 rounded-full bg-sky-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
-            title={`Active role: ${displayRole}`}
-          >
-            {initial}
-          </div>
-          <span className="text-xs font-medium text-slate-700 hidden lg:inline max-w-[120px] truncate">
-            {displayRole}
-          </span>
-        </div>
-
-        {/* Logout Action */}
-        <form action={logout} className="hidden sm:inline-block">
-          <button
-            type="submit"
-            className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
-          >
-            {ur ? "لاگ آؤٹ" : "Log out"}
-          </button>
+        <Link href="/admin/security/mfa" prefetch={false} className={styles.account}
+          title={`${t.roles} · ${roles}`} aria-label={`${t.security} · ${roles}`}>
+          <span className={styles.accountIcon}><AdminIcon name="shield-check" size={17}/></span>
+          <span className={styles.accountRole}>{roles}</span>
+        </Link>
+        <form action={logout}>
+          <AdminButton type="submit" variant="ghost" aria-label={t.logout} title={t.logout}>
+            <AdminIcon name="log-out" className={styles.directedIcon}/>
+            <span className={styles.logoutLabel}>{t.logout}</span>
+          </AdminButton>
         </form>
       </div>
     </header>
   );
 }
-

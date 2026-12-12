@@ -1,11 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
 const bundle=require('./qa-browser-bundle.cjs');
 const {createHarness,id,cat}=require('./products-fixture.cjs');
 async function setup(page:Page,component='list',h=createHarness()){
  const unexpected:string[]=[];
- const css=fs.readdirSync(path.resolve('.next/static/chunks')).filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync(path.resolve('.next/static/chunks',f),'utf8')).join('\n');
+ const css=require('./compiled-admin-css.cjs')();
  await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());
   if(url.origin==='https://products.test'&&url.pathname==='/admin/catalog-api'){
    const response=await h.dispatch(req.url(),{method:req.method(),headers:{'Content-Type':'application/json'},body:req.postData()??undefined});return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});

@@ -5,8 +5,16 @@ import {useAdminRole} from './admin-shell';
 import {parseTrends} from '../lib/phase13-contract';
 import {usePhase13Read} from '../lib/use-phase13-read';
 import {dashboardSeries} from '../lib/dashboard-contract';
+import {adminMessages} from '../lib/admin-messages';
 import styles from './admin-phase13.module.css';
-export function OverviewDashboard({ur=false,trendsAdmitted=false}:{ur?:boolean;trendsAdmitted?:boolean}){return <section className={styles.screen} dir={ur?'rtl':'ltr'} aria-label="Dashboard overview"><AdminCard><div className={styles.body}><h2>Dashboard Summary unavailable</h2><p>Summary KPIs are unavailable under the current safety policy. Revenue, customer totals, inventory and fulfillment totals are not loaded.</p></div></AdminCard>{trendsAdmitted?<TrendData/>:<AdminCard><div className={styles.body}><h2>Live Dashboard Trends disabled</h2><p>Trend metadata is not loaded pending acceptance.</p></div></AdminCard>}</section>;}
+export function OverviewDashboard({ ur = false, trendsAdmitted = false }: { ur?: boolean; trendsAdmitted?: boolean }) {
+  const t = adminMessages[ur ? "ur" : "en"];
+  return <section className={styles.screen} dir={ur ? "rtl" : "ltr"} aria-label={t.overview}>
+    <AdminEmptyState kind="restricted" heading="h2" title={t.summaryUnavailable} description={t.summaryRestricted}/>
+    {trendsAdmitted ? <TrendData/> : <AdminEmptyState kind="unavailable" heading="h2"
+      title={t.trendsUnavailable} description={t.trendsRestricted}/>}
+  </section>;
+}
 function TrendData(){const role=useAdminRole(),roleKey=role.authenticatedRoles.join(',');const parse=useCallback((v:unknown,q:URLSearchParams)=>parseTrends(v,q,roleKey.split(',')),[roleKey]);const read=usePhase13Read('trends',parse),[timezone,setTimezone]=useState('UTC');useEffect(()=>{const value=new URLSearchParams(location.search).get('display_timezone');if(value==='Asia/Karachi')setTimezone(value);},[]);return <>
  <AdminCard><div className={styles.body}><h2>Dashboard trends</h2><p>Fixed 30 completed UTC days, daily buckets. Display timezone changes labels only. Current-day observations and custom ranges are unavailable. Counts describe currently retained evidence; later reads may differ.</p><div className={styles.toolbar}><label>Display timezone<select value={timezone} onChange={e=>{setTimezone(e.target.value);void read.load(new URLSearchParams({display_timezone:e.target.value}));}}><option>UTC</option><option>Asia/Karachi</option></select></label><button disabled={read.busy} onClick={()=>void read.load(read.query.current)}>Refresh Dashboard Trends</button></div>{read.busy&&<p role="status">Loading trends…</p>}{read.error&&<p role="alert">{read.error}</p>}{read.data&&<><p>As of <time dateTime={read.data.as_of}>{read.data.as_of}</time>. This is a recorded observation, not a continuously current total.</p><p>UTC range: {read.data.range_start} to {read.data.range_end} (end exclusive).</p></>}</div></AdminCard>
  {read.data&&!read.data.series.length&&<AdminEmptyState title="No authorized trend series" description="No series is provided for the current roles; unavailable data is not zero."/>}

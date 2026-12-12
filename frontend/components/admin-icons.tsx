@@ -30,6 +30,8 @@ export type AdminIconName =
   | "alert-circle"
   | "x"
   | "menu"
+  | "panel-left"
+  | "log-out"
   | "user"
   | "shopping-bag"
   | "shield-alert"
@@ -304,6 +306,15 @@ export function AdminIcon({ name, className = "w-4 h-4", size = 18, ...props }: 
           <path d="m6 6 12 12" />
         </svg>
       );
+    case "panel-left":
+      return <svg {...commonProps}>
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M9 4v16"/>
+      </svg>;
+    case "log-out":
+      return <svg {...commonProps}>
+        <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m4-12 4 4-4 4m-6-4h10"/>
+      </svg>;
     case "menu":
       return (
         <svg {...commonProps}>
