@@ -352,7 +352,7 @@
   flex-wrap: wrap;
   gap: 1.5rem;
 }
-.payment-hero-copy h1 {
+.payment-hero-copy h2 {
   color: white;
   font-size: clamp(1.6rem, 3.5vw, 2.2rem);
   font-weight: 700;
@@ -586,10 +586,23 @@
 [dir="rtl"] .checkout-screen {
   text-align: right;
 }
-[dir="rtl"] .checkout-back-link svg {
-  transform: rotate(180deg);
-}
+/* "Back" points to the reading start: ← in English, → in Urdu. The arrow icon points right, so flip it in
+   LTR only. Specific enough to beat the portal's generic RTL .directional rotation (CP.01.08). */
+.checkout-screen .checkout-back-link .customer-icon.directional { transform: scaleX(-1); }
+[dir="rtl"] .checkout-screen .checkout-back-link .customer-icon.directional { transform: none; }
 [dir="rtl"] .bank-instructions-text {
   border-inline-start: none;
   border-inline-end: 3px solid var(--checkout-brand);
 }
+
+/* Phase 5: a rejected earlier submission is stated plainly above the form (reason text is not provided by the API). */
+.payment-rejected-note { margin:0 0 1rem; padding:.85rem 1rem; border:1px solid #E6DCD4; border-inline-start:4px solid #B25E09; border-radius:12px; background:#FBF0E2; color:#2A1D18; line-height:1.55; }
+
+/* Phase 5: account numbers and Raast IDs are long; give each copyable detail its own full row so it reads on one line. */
+.bank-item:has(.copy-badge-btn) { grid-column: 1 / -1; }
+.bank-item-value { overflow-wrap: anywhere; }
+
+/* CP.06.06 — the saved-address picker: its legend rendered as a large plain line and "Manage addresses" had no link styling, so it read as a heading. */
+.checkout-screen fieldset.account-form legend { padding: 0; margin-bottom: .25rem; font-size: .8125rem; font-weight: 650; letter-spacing: .02em; text-transform: none; color: var(--checkout-muted, #74635d); }
+.checkout-screen fieldset.account-form > a { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--checkout-brand); font-size: .9rem; font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
+.checkout-screen fieldset.account-form > a:hover { color: var(--checkout-brand-hover); }

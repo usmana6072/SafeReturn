@@ -19,7 +19,7 @@ module.exports = function bundleQA(options = {}) {
       }
       if (request.endsWith('.css')) return '({})';
       if (request === './admin-shell' && !options.wrapperPath) return '({useAdminRole:()=>window.qaRole})';
-      if (options.wrapperPath && request === 'next/navigation') return '({usePathname:()=>location.pathname,useRouter:()=>({push:(href)=>location.assign(href),replace:(href)=>location.replace(href),refresh:()=>location.reload()})})';
+      if (options.wrapperPath && request === 'next/navigation') return '({usePathname:()=>location.pathname,useSearchParams:()=>new URLSearchParams(location.search),useRouter:()=>({push:(href)=>location.assign(href),replace:(href)=>location.replace(href),refresh:()=>location.reload()})})';
       if (options.wrapperPath && (request.endsWith('/app/admin/actions') || request.endsWith('/app/auth/actions'))) return '({adminLanguage:async()=>{},logout:async()=>{}})';
       if (options.wrapperPath && request.endsWith('/app/customer-actions')) return '({customerLanguage:async()=>{}})';
       if (request === 'next/link') return '({__esModule:true,default:({children,href,prefetch,...props})=>requireReact.createElement("a",{href,...props},children)})';

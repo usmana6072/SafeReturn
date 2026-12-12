@@ -51,7 +51,7 @@ const server=http.createServer(async(req,res)=>{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
  page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(base+'/account/shipping-addresses');await expect(page).toHaveURL(/login/);
- await page.getByLabel('Email address').fill(user.email);await page.locator('input[name=password]').fill('fixture-password');await page.getByRole('button',{name:'Log in',exact:true}).click();await expect(page).not.toHaveURL(/login$/);
+ await page.getByLabel('Email address').fill(user.email);await page.locator('input[name=password]').fill('fixture-password');await page.getByRole('button',{name:'Log in',exact:true}).click();await expect(page).toHaveURL(/\/account\/shipping-addresses$/);await page.waitForLoadState('networkidle'); // login now returns to the page that asked for it, which loads the book once itself
  reads=0;await page.goto(base+'/account/shipping-addresses');await expect(page.locator('.address-card')).toHaveCount(2);await page.waitForLoadState('networkidle');assert.equal(reads,1);
  const snap=name=>page.screenshot({path:'test-results/addresses-'+name+'.png',fullPage:true});
  for(const lang of ['en','ur']){

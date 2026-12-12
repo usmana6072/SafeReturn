@@ -49,7 +49,7 @@ const server=http.createServer(async(req,res)=>{
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
  page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(base+'/inbox');await expect(page).toHaveURL(/login/);
- await page.getByLabel('Email address').fill(user.email);await page.locator('input[name=password]').fill('fixture-password');await page.getByRole('button',{name:'Log in',exact:true}).click();await expect(page).not.toHaveURL(/login$/);
+ await page.getByLabel('Email address').fill(user.email);await page.locator('input[name=password]').fill('fixture-password');await page.getByRole('button',{name:'Log in',exact:true}).click();await expect(page).not.toHaveURL(/\/(login|auth\/continue)/);
  calls=[];await page.goto(base+'/inbox');await expect(page.locator('.finder-row')).toHaveCount(3);await page.waitForLoadState('networkidle');
  assert.equal(calls.filter(c=>c.includes('/me/finder-messages?')&&c.includes('limit=100')).length,1);
  assert.equal(calls.filter(c=>c.includes('/me/finder-messages?')&&c.includes('limit=5')).length,1);

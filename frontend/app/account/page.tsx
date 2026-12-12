@@ -1,3 +1,4 @@
+import { loginRedirect } from "../../lib/safe-return";
 import {redirect} from "next/navigation";
 import {getLanguage} from "../../lib/i18n";
 import {verifiedSession,accountRequest} from "../../lib/auth/server";
@@ -11,7 +12,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<R
  const ur=await getLanguage()==="ur",c=accountCopy(ur);
  let session;
  try{session=await verifiedSession();}catch{return <CustomerShell ur={ur}><section className="settings-screen settings-empty" role="alert"><h1>{c.unavailable}</h1><p>{c.unavailableText}</p><AccountRetry ur={ur}/></section></CustomerShell>;}
- if(!session)redirect("/login");
+ if(!session)redirect(loginRedirect("/account"));
  let account;
  try{account=await accountRequest(session.token);if(account.user_id!==session.user.id)throw Error("Unavailable");}
  catch{return <CustomerShell ur={ur}><section className="settings-screen settings-empty" role="alert"><h1>{c.unavailable}</h1><p>{c.unavailableText}</p><AccountRetry ur={ur}/><form action={logout}><button className="settings-logout">{c.logout}</button></form></section></CustomerShell>;}

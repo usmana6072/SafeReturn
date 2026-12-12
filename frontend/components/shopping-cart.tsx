@@ -8,6 +8,8 @@ import { cartKey, readCart, type CopyRow } from "../lib/cart";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import { ShopImage } from "./shop-catalog";
 import { CustomerIcon } from "./customer-icon";
+import { commercePaths, type CommerceContext } from "../lib/commerce-context";
+import { formatSizeLabel, productKind, productTitle } from "../lib/product-display";
 
 type StoredCart = { items: ItemCart[]; pairs: CopyRow[] };
 type Undo = { key: string; raw: string | null };
@@ -22,13 +24,16 @@ export function CartSkeleton() {
   return <div className="cart-screen cart-loading" role="status" aria-busy="true"><span className="sr-only">Loading cart / کارٹ لوڈ ہو رہا ہے</span><i className="cart-skeleton-title" aria-hidden="true"/>
     <div className="cart-layout" aria-hidden="true"><div>{[0,1].map(n => <div className="cart-card" key={n}><i/><i/><i/></div>)}</div><div className="cart-summary"><i/><i/><i/></div></div></div>;
 }
-export function ShoppingCart({ catalog, ur }: { catalog: Catalog; ur: boolean }) {
+export function ShoppingCart({ catalog, ur, context = "public" }: { catalog: Catalog; ur: boolean; context?: CommerceContext }) {
   const t = (en: string, translated: string) => ur ? translated : en;
+  const paths = commercePaths(context);
   const router = useRouter();
   const [cart, setCart] = useState<StoredCart | null>(null), [undo, setUndo] = useState<Undo | null>(null);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [leaving, setLeaving] = useState(false);
   const [retrying, startRetry] = useTransition();
-  const [navSpace, setNavSpace] = useState(70);
+  // Measured portal tab-bar clearance; null until measured (CSS supplies a per-shell fallback, so the
+  // public storefront never inherits portal bottom spacing).
+  const [navSpace, setNavSpace] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null), snapshots = useRef<Record<string,string|null>>({});
   const navigating = useRef(false);
   function read() {
@@ -117,7 +122,7 @@ export function ShoppingCart({ catalog, ur }: { catalog: Catalog; ur: boolean })
       if (localStorage.getItem(itemCartKey) !== snapshots.current[itemCartKey] || localStorage.getItem(cartKey) !== snapshots.current[cartKey]) {
         read(); setUndo(null); setError(t("Your cart changed. Review it before checkout.", "کارٹ تبدیل ہوا ہے۔ چیک آؤٹ سے پہلے اسے دیکھیں۔")); return;
       }
-      navigating.current = true; setLeaving(true); router.push("/checkout");
+      navigating.current = true; setLeaving(true); router.push(paths.checkout);
     } catch { navigating.current = false; setLeaving(false); setError(t("Checkout couldn’t open. Please try again.", "چیک آؤٹ نہیں کھل سکا۔ دوبارہ کوشش کریں۔")); }
   }
   function retry() {
@@ -127,23 +132,23 @@ export function ShoppingCart({ catalog, ur }: { catalog: Catalog; ur: boolean })
     });
   }
   const checkoutButton = <button type="button" className="cart-primary" disabled={invalid || leaving} onClick={proceed}>{leaving ? t("Opening Checkout…", "چیک آؤٹ کھل رہا ہے…") : t("Proceed to Checkout", "چیک آؤٹ پر جائیں")}<CustomerIcon name="arrow"/></button>;
-  return <div ref={root} className="cart-screen" dir={ur?"rtl":"ltr"} style={{"--cart-nav-space":navSpace+"px"} as CSSProperties}>
+  return <div ref={root} className="cart-screen" dir={ur?"rtl":"ltr"} style={navSpace === null ? undefined : {"--cart-nav-space":navSpace+"px"} as CSSProperties}>
     <header className="cart-intro"><div><h1>{t("Shopping Cart", "خریداری کی ٹوکری")}</h1><p>{t("Review your items before checkout.", "چیک آؤٹ سے پہلے اپنے آئٹمز دیکھیں۔")}</p></div>
       {cart && <span className="cart-count">{lines.length} {t(lines.length === 1 ? "item" : "items", "آئٹمز")}</span>}</header>
     {error && <p className="cart-error" role="alert">{error}</p>}
     {notice && <div className="cart-feedback" role="status"><span>{notice}</span>{undo && <button onClick={restore}>{t("Undo", "واپس لائیں")}</button>}</div>}
     {!cart ? error ? <button className="cart-secondary" disabled={retrying} onClick={retry}>{t("Retry", "دوبارہ کوشش کریں")}</button> : <CartSkeleton/> :
       !lines.length ? <div className="cart-empty"><span><CustomerIcon name="cart"/></span><h2>{t("Your Cart Is Empty", "آپ کی ٹوکری خالی ہے")}</h2>
-        <p>{t("Explore our QR tags and find the right way to protect your belongings.", "ہمارے QR ٹیگز دیکھیں اور اپنے سامان کی حفاظت کا مناسب طریقہ منتخب کریں۔")}</p><Link className="cart-primary" href="/shop">{t("Shop QR Tags", "QR ٹیگز خریدیں")}</Link></div> :
+        <p>{t("Explore our QR tags and find the right way to protect your belongings.", "ہمارے QR ٹیگز دیکھیں اور اپنے سامان کی حفاظت کا مناسب طریقہ منتخب کریں۔")}</p><Link className="cart-primary" href={paths.shop}>{t("Shop QR Tags", "QR ٹیگز خریدیں")}</Link></div> :
       <>
         {catalog.unavailable && <div className="cart-error" role="alert"><p>{t("Product details couldn’t be loaded. Your saved selections are retained.", "مصنوعات کی تفصیلات لوڈ نہیں ہو سکیں۔ آپ کے انتخابات محفوظ ہیں۔")}</p><button className="cart-secondary" onClick={retry} disabled={retrying}>{t("Retry", "دوبارہ کوشش کریں")}</button></div>}
         <div className="cart-layout"><section className="cart-items" aria-label={t("Items in Your Cart", "آپ کی ٹوکری میں آئٹمز")}>
-          {lines.map(line => <CartCard key={line.key} line={line} ur={ur} disabled={leaving} unavailable={catalog.unavailable}/>)}
+          {lines.map(line => <CartCard key={line.key} line={line} ur={ur} disabled={leaving} unavailable={catalog.unavailable} context={context}/>)}
           {missing && !catalog.unavailable && <p className="cart-error" role="alert">{t("Some products or options are no longer available. Remove them before checkout.", "کچھ مصنوعات یا اختیارات دستیاب نہیں۔ چیک آؤٹ سے پہلے انہیں ہٹائیں۔")}</p>}
           {exceeded && <p className="cart-error" role="alert">{t("A product’s combined copy limit has been exceeded. Reduce its quantities before checkout.", "کاپیوں کی مشترکہ حد سے تجاوز ہے۔ چیک آؤٹ سے پہلے تعداد کم کریں۔")}</p>}
           {pairIncomplete && <p className="cart-error" role="alert">{t("Your paired tags need at least one Lost and one Emergency copy.", "جوڑے کے لیے کم از کم ایک Lost اور ایک Emergency کاپی ضروری ہے۔")}</p>}
           {items.length>0 && pairs.length>0 && <p className="cart-note">{t("Single QR tags and paired tags are checked out as separate orders in the next step.", "اگلے مرحلے میں سنگل QR ٹیگز اور جوڑے کے ٹیگز کے الگ آرڈرز ہوں گے۔")}</p>}
-          <Link className="cart-shopping" href="/shop"><CustomerIcon name="shop"/>{t("Continue Shopping", "خریداری جاری رکھیں")}</Link>
+          <Link className="cart-shopping" href={paths.shop}><CustomerIcon name="shop"/>{t("Continue Shopping", "خریداری جاری رکھیں")}</Link>
         </section>
         <aside className="cart-summary"><h2>{t("Order Summary", "آرڈر کا خلاصہ")}</h2><dl><div><dt>{t("Product Subtotal", "مصنوعات کی قیمت")}</dt><dd>{estimated === null ? "—" : money(estimated)}</dd></div>
           <div><dt>{t("Delivery", "ترسیل")}</dt><dd>{t("Calculated at Checkout", "چیک آؤٹ پر حساب ہوگا")}</dd></div><div><dt>{t("Taxes", "ٹیکس")}</dt><dd>{t("Calculated at Checkout", "چیک آؤٹ پر حساب ہوگا")}</dd></div>
@@ -154,25 +159,25 @@ export function ShoppingCart({ catalog, ur }: { catalog: Catalog; ur: boolean })
       </>}
   </div>;
 }
-function CartCard({ line, ur, disabled, unavailable }: { line: Line; ur:boolean; disabled:boolean; unavailable:boolean }) {
+function CartCard({ line, ur, disabled, unavailable, context }: { line: Line; ur:boolean; disabled:boolean; unavailable:boolean; context: CommerceContext }) {
   const t = (en:string,translated:string) => ur?translated:en, p=line.product;
-  const href = p ? "/shop/" + encodeURIComponent(p.variants[0].sku) : null;
+  const href = p ? commercePaths(context).product(p.variants[0].sku) : null;
   const price = p ? Number(p.price_per_copy.replace(".","")) : null;
   return <article className="cart-card">
     <div className="cart-product">{p ? <div className="cart-thumbnail"><ShopImage product={p}/></div> : <div className="cart-thumbnail cart-fallback"><CustomerIcon name="tag"/></div>}
-      <div className="cart-product-info"><h2>{href ? <Link href={href} prefetch={false}>{p!.name}</Link> : unavailable ? t("Product details loading", "مصنوعہ کی تفصیلات لوڈ ہو رہی ہیں") : t("Product unavailable", "مصنوعہ دستیاب نہیں")}</h2>
-        {p && <p><bdi>{price === null ? "—" : money(price)}</bdi> {t("per copy", "فی کاپی")}</p>}
+      <div className="cart-product-info"><h2>{href ? <Link href={href} prefetch={false}>{productTitle(p!.name)}</Link> : unavailable ? t("Product details loading", "مصنوعہ کی تفصیلات لوڈ ہو رہی ہیں") : t("Product unavailable", "مصنوعہ دستیاب نہیں")}</h2>
+        {p && <p><bdi>{price === null ? "—" : money(price)}</bdi> {t("per copy", "فی کاپی")}{productKind(p, ur) && <> · <span className={"cart-kind cart-kind--" + productKind(p, ur)!.kind}>{productKind(p, ur)!.label}</span></>}</p>}
         <span className="cart-setup">{line.legacy ? t("Lost + Emergency Pair", "Lost اور Emergency جوڑا") : line.separate ? t("Separate QR for This Batch", "اس بیچ کے لیے الگ QR") : t("Combined Quantity · Shared QR", "مشترکہ تعداد، ایک QR")}</span></div></div>
     <details className="cart-qr-help"><summary>{t("QR Code Setup", "QR کوڈ کی ترتیب")}</summary><p>{line.legacy ? t("Lost and Emergency copies share their respective profiles within this pair.", "جوڑے میں Lost اور Emergency کی کاپیاں اپنے متعلقہ پروفائل استعمال کرتی ہیں۔") :
       t("All sizes and copies in this item share one QR. Separate batches keep their own QR.", "اس آئٹم کے تمام سائز اور کاپیاں ایک QR استعمال کرتی ہیں۔ الگ بیچ اپنا الگ QR رکھتے ہیں۔")}</p></details>
     <div className="cart-options">{line.options.map(option => {
       const max = p ? Math.min(100,p.max_order_copies-line.count+option.copies) : option.copies;
-      return <div className="cart-option" key={option.key}><div className="cart-option-label"><label htmlFor={line.key+"-"+option.key}>{option.name}</label>
-        <button className="cart-option-remove" disabled={disabled} aria-label={t("Remove Option, ", "اختیار ہٹائیں، ")+option.name} onClick={option.remove}>{t("Remove Option", "اختیار ہٹائیں")}</button></div>
-        <div className="cart-stepper"><button disabled={disabled||option.copies<=option.min} aria-label={t("Decrease quantity, ", "تعداد کم کریں، ")+option.name} onClick={()=>option.change(option.copies-1)}>−</button>
+      return <div className="cart-option" key={option.key}><div className="cart-option-label"><label htmlFor={line.key+"-"+option.key}>{formatSizeLabel(option.name)}</label>
+        {line.options.length > 1 && <button className="cart-option-remove" disabled={disabled} aria-label={t("Remove Option, ", "اختیار ہٹائیں، ")+option.name} onClick={option.remove}>{t("Remove Option", "اختیار ہٹائیں")}</button>}</div>
+        <div className="cart-stepper"><button disabled={disabled||option.copies<=option.min} aria-label={t("Decrease quantity, ", "تعداد کم کریں، ")+formatSizeLabel(option.name)} onClick={()=>option.change(option.copies-1)}>−</button>
           <input id={line.key+"-"+option.key} type="number" inputMode="numeric" min={option.min} max={Math.max(option.min,max)} value={option.copies} disabled={disabled||!p}
             onChange={e=>{const value=Number(e.target.value);if(e.target.value!==""&&Number.isInteger(value)&&value>=option.min&&value<=Math.max(option.min,max))option.change(value);}}/>
-          <button disabled={disabled||!p||option.copies>=max} aria-label={t("Increase quantity, ", "تعداد بڑھائیں، ")+option.name} onClick={()=>option.change(option.copies+1)}>+</button></div>
+          <button disabled={disabled||!p||option.copies>=max} aria-label={t("Increase quantity, ", "تعداد بڑھائیں، ")+formatSizeLabel(option.name)} onClick={()=>option.change(option.copies+1)}>+</button></div>
       </div>;
     })}</div>
     {p&&!canOrder(p)&&<p className="cart-unavailable" role="status">{checkoutUnavailableMessage(p,ur?"ur":"en")}</p>}

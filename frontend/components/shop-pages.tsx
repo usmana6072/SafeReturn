@@ -6,13 +6,17 @@ import { motionProps } from "../lib/scroll-motion";
 import { KitConfigurator } from "./checkout";
 import { ShopCartLink, ShopCatalog, ShopImageGallery, ShopRetry } from "./shop-catalog";
 import { ScrollMotionRoot } from "./scroll-motion-root";
+import { commercePaths, type CommerceContext } from "../lib/commerce-context";
+import { productKind, productTitle, withoutRepeatedTitle } from "../lib/product-display";
+import { CustomerIcon } from "./customer-icon";
 
-type ShopPathProps = { shopPath: string };
+/** Which layout owns the page; see lib/commerce-context.ts. */
+type ContextProps = { context: CommerceContext };
 
 export async function ShopCatalogPage({
   searchParams,
-  shopPath,
-}: ShopPathProps & {
+  context,
+}: ContextProps & {
   searchParams: Promise<{ q?: string; category?: string }>;
 }) {
   const [catalog, language, query] = await Promise.all([getCatalog(), getLanguage(), searchParams]);
@@ -22,26 +26,28 @@ export async function ShopCatalogPage({
       ur={language === "ur"}
       initialQuery={typeof query.q === "string" ? query.q : ""}
       initialCategory={typeof query.category === "string" ? query.category : ""}
-      shopPath={shopPath}
+      context={context}
     />
   );
 }
 
 export async function ShopProductPage({
   params,
-  shopPath,
-}: ShopPathProps & { params: Promise<{ sku: string }> }) {
+  context,
+}: ContextProps & { params: Promise<{ sku: string }> }) {
+  const paths = commercePaths(context);
   const { sku } = await params;
   const [product, language] = await Promise.all([getProduct(sku), getLanguage()]);
   const ur = language === "ur";
   if (product === null) notFound();
+  const kind = product ? productKind(product, ur) : null, description = product ? withoutRepeatedTitle(product.description, product.name) : "";
   if (product === undefined) {
     return (
       <section className="shop-screen">
         <div className="shop-empty">
           <h1>{ur ? "مصنوعہ لوڈ نہیں ہو سکی۔" : "Product could not be loaded. Please try again."}</h1>
           <ShopRetry ur={ur} />
-          <Link href={shopPath}>{ur ? "تمام مصنوعات" : "All Products"}</Link>
+          <Link href={paths.shop}>{ur ? "تمام مصنوعات" : "All Products"}</Link>
         </div>
       </section>
     );
@@ -50,12 +56,12 @@ export async function ShopProductPage({
     <section className="shop-screen shop-detail">
       <ScrollMotionRoot />
       <div className="shop-detail-nav" {...motionProps("fade")}>
-        <Link className="shop-back-link" href={shopPath}>
+        <Link className="shop-back-link" href={paths.shop}>
           <span aria-hidden="true">{ur ? "→" : "←"}</span>
           <span>{ur ? "واپس دکان" : "Back to Shop"}</span>
         </Link>
         <div className="shop-detail-nav-cart">
-          <ShopCartLink ur={ur} />
+          <ShopCartLink ur={ur} context={context} />
         </div>
       </div>
       <div className="shop-detail-grid">
@@ -63,9 +69,10 @@ export async function ShopProductPage({
           <div className="shop-detail-image-wrap">
             <ShopImageGallery key={product.product_id} product={product} ur={ur} />
           </div>
-          <span className="shop-category" {...motionProps("up", { delay: 80 })}>{product.category.name}</span>
-          <h1 className="shop-product-title" {...motionProps("up", { delay: 130 })}>{product.name}</h1>
-          {product.description && <div className="shop-description rich-description" dangerouslySetInnerHTML={{ __html: product.description }} />}
+          <span className={"shop-category" + (kind ? " shop-category--" + kind.kind : "")} {...motionProps("up", { delay: 80 })}>{kind ? <><CustomerIcon name={kind.icon} />{kind.label}</> : product.category.name}</span>
+          <h1 className="shop-product-title" {...motionProps("up", { delay: 130 })}>{productTitle(product.name)}</h1>
+          <p className="shop-product-price"><strong><bdi>{product.variants[0].currency_code} {Number(product.price_per_copy).toFixed(2)}</bdi></strong> <small>{ur ? "فی کاپی" : "per copy"}</small></p>
+          {description && <div className="shop-description rich-description" dangerouslySetInnerHTML={{ __html: description }} />}
           <p className="shop-model-note">
             {product.commerce_model === "single_qr"
               ? (ur ? "اس آئٹم کی تمام کاپیاں ایک QR پروفائل استعمال کرتی ہیں۔" : "Every copy of this item uses the same QR profile.")
@@ -73,7 +80,7 @@ export async function ShopProductPage({
           </p>
         </div>
         <div id="order" tabIndex={-1} className="shop-purchase" {...motionProps("right", { delay: 100 })}>
-          <KitConfigurator product={product} language={language} premium shopPath={shopPath} />
+          <KitConfigurator product={product} language={language} premium context={context} />
         </div>
       </div>
     </section>

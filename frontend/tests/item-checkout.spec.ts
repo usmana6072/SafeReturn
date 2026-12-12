@@ -12,7 +12,7 @@ async function mount(page:any,exportName:string,props:any,storage:any=cart,addre
  await page.evaluate(({props,key,storage}:any)=>{(window as any).qaProps=props;localStorage.setItem(key,JSON.stringify(storage));localStorage.setItem("safereturn-cart-v1","legacy-cart-canary");},{props,key,storage});
  await page.addScriptTag({content:bundle({componentPath:exportName==="KitConfigurator"?"../components/checkout.tsx":exportName==="PaymentForm"?"../components/payments.tsx":"../components/item-checkout.tsx",exportName})});
 }
-async function fillAddress(page:any){for(const [label,value] of [["Recipient name","Synthetic"],["Phone","+923001234567"],["Street address","Synthetic street"],["City","Lahore"]])await page.getByLabel(label,{exact:true}).fill(value);await page.getByLabel("I confirm the shipping phone and address.",{exact:true}).check();}
+async function fillAddress(page:any){for(const [label,value] of [["Recipient Full Name","Synthetic"],["Contact Phone Number","+923001234567"],["Street Address & House / Flat No.","Synthetic street"],["City","Lahore"]])await page.getByLabel(label,{exact:true}).fill(value);await page.getByLabel("I confirm that the shipping phone number and address are complete and correct.",{exact:true}).check();}
 
 test('saved address quotes use its ID and version; deleted selections require a new confirmed address',async({page})=>{
  const saved={id:aid,version:4,is_default:true,recipient_name:"Saved customer",phone:"+923001234567",address:"Private saved street",city:"Lahore",province:null,postal_code:"00123"};
@@ -20,16 +20,16 @@ test('saved address quotes use its ID and version; deleted selections require a 
  await page.route('**/checkout/api',r=>{commands.push(r.request().postDataJSON());return r.fulfill({status:503,json:{error:{code:'PROVIDER_UNAVAILABLE'}}});});
  await mount(page,'ItemCheckoutCart',{products:[product],language:'en',checkout:true},cart,{book_version:8,items:[saved]});
  await expect(page.getByLabel('Choose shipping address')).toHaveValue(aid);
- await expect(page.getByLabel('Recipient name',{exact:true})).toHaveCount(0);
- await page.getByLabel('I confirm the shipping phone and address.',{exact:true}).check();
- await page.getByRole('button',{name:'Get final quote',exact:true}).click();
+ await expect(page.getByLabel('Recipient Full Name',{exact:true})).toHaveCount(0);
+ await page.getByLabel('I confirm that the shipping phone number and address are complete and correct.',{exact:true}).check();
+ await page.getByRole('button',{name:'Get Final Quote',exact:true}).click();
  expect(commands[0].body).toMatchObject({shipping_address_id:aid,shipping_address_version:4,contact_phone_confirmation:true});
  expect(commands[0].body).not.toHaveProperty('address');
  await page.route('**/account/shipping-addresses/api',r=>r.fulfill({json:{book_version:9,items:[]}}));
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(page.getByLabel('Choose shipping address')).toHaveValue('');
- await expect(page.getByLabel('I confirm the shipping phone and address.',{exact:true})).not.toBeChecked();
- await fillAddress(page);await page.getByRole('button',{name:'Get final quote',exact:true}).click();
+ await expect(page.getByLabel('I confirm that the shipping phone number and address are complete and correct.',{exact:true})).not.toBeChecked();
+ await fillAddress(page);await page.getByRole('button',{name:'Get Final Quote',exact:true}).click();
  expect(commands[1].body).toHaveProperty('address');expect(commands[1].body).not.toHaveProperty('shipping_address_id');
 });
 
@@ -39,17 +39,17 @@ test('phone requires country code; three copies do not require a separate identi
  const threeCopies=[{product_id:pid,identity_group:null,sizes:[{variant_id:v1,copies:3}]}];
  await mount(page,'ItemCheckoutCart',{products:[product],language:'en',checkout:true},threeCopies);
  await fillAddress(page);
- const phone=page.getByLabel('Phone',{exact:true});
+ const phone=page.getByLabel('Contact Phone Number',{exact:true});
  await phone.fill('3001234567');
- await page.getByLabel('I confirm the shipping phone and address.',{exact:true}).check();
- await page.getByRole('button',{name:'Get final quote',exact:true}).click();
+ await page.getByLabel('I confirm that the shipping phone number and address are complete and correct.',{exact:true}).check();
+ await page.getByRole('button',{name:'Get Final Quote',exact:true}).click();
  expect(await phone.evaluate((el:HTMLInputElement)=>el.validity.patternMismatch)).toBe(true);
  await expect(phone).toBeFocused();
  expect(commands).toHaveLength(0);
- await expect(page.locator('#checkout-phone-help')).toContainText('Country code required');
+ await expect(page.locator('#checkout-phone-help')).toContainText('Include country code (+92)');
  await phone.fill('+923001234567');
- await page.getByLabel('I confirm the shipping phone and address.',{exact:true}).check();
- await page.getByRole('button',{name:'Get final quote',exact:true}).click();
+ await page.getByLabel('I confirm that the shipping phone number and address are complete and correct.',{exact:true}).check();
+ await page.getByRole('button',{name:'Get Final Quote',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('preserved');
  expect(commands).toHaveLength(1);
  expect(commands[0].body.items).toEqual(threeCopies);
@@ -59,7 +59,7 @@ test('phone requires country code; three copies do not require a separate identi
 test("quote confirmation opens the required payment step and preserves server totals",async({page},info)=>{
  const commands:any[]=[];let uncertain=true;
  await page.route("**/checkout/api",async r=>{const command=r.request().postDataJSON();commands.push(command);if(command.path.endsWith("/confirm")){if(uncertain){uncertain=false;return r.fulfill({status:503,json:{error:{code:"UNAVAILABLE",message:"PRIVATE_CANARY"}}});}return r.fulfill({status:201,json:{order_id:oid}});}return r.fulfill({status:201,json:{quote_id:qid,expires_at:new Date(Date.now()+60000).toISOString(),currency_code:"PKR",subtotal_pkr:"61.50",shipping_pkr:"50.00",tax_pkr:"2.50",total_pkr:"114.00",identity_count:1,payment_instructions:instructions,items:[{product_name:"Lost sticker",qr_type:"lost",quantity:5,unit_price:"12.30",line_total:"61.50",sizes:[{name:"35 mm",copies:2},{name:"45 mm",copies:3}]}]}});});
- await mount(page,"ItemCheckoutCart",{products:[product],language:"en",checkout:true});await fillAddress(page);await page.getByRole("button",{name:"Get final quote",exact:true}).click();
+ await mount(page,"ItemCheckoutCart",{products:[product],language:"en",checkout:true});await fillAddress(page);await page.getByRole("button",{name:"Get Final Quote",exact:true}).click();
  const paymentRequests:unknown[]=[];
  const paymentStep=`https://item-checkout.test/checkout?orderId=${oid}`;
  await page.route(paymentStep, route => route.fulfill({contentType:'text/html',body:`<!doctype html><div id="root"></div><script>window.qaProps=${JSON.stringify({orderId:oid,language:'en'})};${bundle({componentPath:'../components/customer-payment.tsx',exportName:'PaymentForm'})}</script>`}));
@@ -67,18 +67,18 @@ test("quote confirmation opens the required payment step and preserves server to
   if (route.request().method() === 'POST') paymentRequests.push(route.request().postDataJSON());
   return route.fulfill({json:route.request().url().includes('payment-instructions')?instructions:{items:[],payment_due:'114.00',currency_code:'PKR',payment_open:true}});
  });
- await expect(page.getByRole("heading",{name:"Review order"})).toBeVisible();await expect(page.getByText("5 × PKR 12.30 = PKR 61.50",{exact:true})).toBeVisible();await expect(page.getByText("Payment evidence is not verified payment.",{exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Order Summary"})).toBeVisible();await expect(page.getByText("PKR 61.50",{exact:true}).first()).toBeVisible();await expect(page.getByText("PKR 50.00",{exact:true}).first()).toBeVisible();await expect(page.getByText("PKR 2.50",{exact:true}).first()).toBeVisible();await expect(page.getByText("PKR 114.00",{exact:true}).first()).toBeVisible(); // server totals shown as returned
  await page.screenshot({path:info.outputPath("quote-en.png"),fullPage:true});expect(commands[0].body).toMatchObject({commerce_model:"single_qr",items:cart});expect(JSON.stringify(commands[0].body)).not.toMatch(/price|qr_uses|public_token/);
- await page.getByLabel("I accept the total and shipping details.",{exact:true}).check();await page.getByRole("button",{name:"Continue to payment",exact:true}).click();await expect(page.getByRole("status")).toContainText("preserved");expect(await page.evaluate(key=>localStorage.getItem(key),key)).not.toBeNull();
- await page.getByRole("button",{name:"Continue to payment",exact:true}).click();
+ await page.getByLabel("I accept the order total and delivery terms.",{exact:true}).check();await page.getByRole("button",{name:"Continue to Payment",exact:true}).click();await expect(page.getByRole("status")).toContainText("preserved");expect(await page.evaluate(key=>localStorage.getItem(key),key)).not.toBeNull();
+ await page.getByRole("button",{name:"Continue to Payment",exact:true}).click();
  await expect(page).toHaveURL(paymentStep);
- await expect(page.getByRole('heading',{name:'Complete payment'})).toBeVisible();
- await expect(page.getByText('PKR 114.00',{exact:true})).toBeVisible();
- await page.getByLabel('Sender holder name').fill('Synthetic holder');
- await page.getByLabel('Sender account').fill('SYNTHETIC');
- const file=page.getByLabel('Payment receipt (required)');
- await page.getByRole('button',{name:'Submit payment for review'}).click();
- await expect(file).toBeFocused();
+ await expect(page.getByRole('heading',{name:'Complete Your Payment'})).toBeVisible();
+ await expect(page.getByText('PKR 114.00',{exact:true}).first()).toBeVisible();await expect(page.getByText('Upload receipt here for manual review')).toBeVisible(); // payment evidence goes to manual review, it is not treated as verified payment
+ await page.getByLabel('Sender Account Holder Name',{exact:true}).fill('Synthetic holder');
+ await page.getByLabel('Sender Account / IBAN / Phone',{exact:true}).fill('SYNTHETIC');
+ const file=page.locator('.upload-dropzone');
+ await page.getByRole('button',{name:'Submit Payment for Verification'}).click();
+ await expect(file).toBeFocused();await expect(page.getByRole('alert')).toContainText('Choose your payment receipt'); // a missing receipt is explained, never a silent block
  expect(paymentRequests).toHaveLength(0);
  expect(commands[1].key).toBe(commands[2].key);expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();expect(await page.evaluate(()=>localStorage.getItem("safereturn-cart-v1"))).toBe("legacy-cart-canary");expect(await page.locator("body").innerText()).not.toContain("PRIVATE_CANARY");
 });
@@ -93,7 +93,7 @@ test("default product lines merge and explicit identity groups stay separate",as
 test("stale quotes and denial preserve cart and hide private errors",async({page})=>{
  const commands:any[]=[];
  await page.route("**/checkout/api",r=>{const c=r.request().postDataJSON();commands.push(c);return c.path.endsWith("/confirm")?r.fulfill({status:409,json:{error:{code:"QUOTE_STALE",message:"PRIVATE_CANARY"}}}):r.fulfill({json:{quote_id:qid,expires_at:new Date(Date.now()+60000).toISOString(),items:[],payment_instructions:instructions,subtotal_pkr:"61.50",shipping_pkr:"50.00",tax_pkr:"2.50",total_pkr:"114.00",currency_code:"PKR"}});});
- await mount(page,"ItemCheckoutCart",{products:[product],language:"en",checkout:true});await fillAddress(page);await page.getByRole("button",{name:"Get final quote",exact:true}).click();await page.getByLabel("I accept the total and shipping details.",{exact:true}).check();await page.getByRole("button",{name:"Continue to payment",exact:true}).click();await expect(page.getByRole("status")).toContainText("fresh quote");expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toEqual(cart);expect(await page.locator("body").innerText()).not.toContain("PRIVATE_CANARY");await page.getByRole("button",{name:"Get final quote",exact:true}).click();await expect(page.getByRole("heading",{name:"Review order"})).toBeVisible();expect(commands[0].key).not.toBe(commands[2].key);
+ await mount(page,"ItemCheckoutCart",{products:[product],language:"en",checkout:true});await fillAddress(page);await page.getByRole("button",{name:"Get Final Quote",exact:true}).click();await page.getByLabel("I accept the order total and delivery terms.",{exact:true}).check();await page.getByRole("button",{name:"Continue to Payment",exact:true}).click();await expect(page.getByRole("status")).toContainText("fresh quote");expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toEqual(cart);expect(await page.locator("body").innerText()).not.toContain("PRIVATE_CANARY");await page.getByRole("button",{name:"Get Final Quote",exact:true}).click();await expect(page.getByRole("heading",{name:"Order Summary"})).toBeVisible();expect(commands[0].key).not.toBe(commands[2].key);
 });
 
 test("private evidence retry never declares verified payment",async({page})=>{
@@ -102,15 +102,16 @@ test("private evidence retry never declares verified payment",async({page})=>{
  await page.route("**/synthetic-storage/evidence",r=>{uploaded++;return r.fulfill({status:200,body:""});});
  await mount(page,"PaymentForm",{orderId:oid,language:"en"});
  await expect(page.getByText("Synthetic Bank",{exact:true})).toBeVisible();
- await page.getByLabel("Sender holder name",{exact:true}).fill("Synthetic holder");
- await page.getByLabel("Sender account",{exact:true}).fill("SYNTHETIC");
- await page.getByLabel("Payment receipt (required)",{exact:true}).setInputFiles({name:"Bank receipt (1).png",mimeType:"image/png",buffer:Buffer.from("synthetic-proof")});
- const submit=page.getByRole('button',{name:'Submit payment for review'});
+ await page.getByLabel("Sender Account Holder Name",{exact:true}).fill("Synthetic holder");
+ await page.getByLabel("Sender Account / IBAN / Phone",{exact:true}).fill("SYNTHETIC");
+ await page.locator("input[type=file]").setInputFiles({name:"Bank receipt (1).png",mimeType:"image/png",buffer:Buffer.from("synthetic-proof")});
+ const submit=page.getByRole('button',{name:'Submit Payment for Verification'});
  await submit.click();
- await expect(page.getByRole('status')).toContainText('could not be confirmed');
- await expect(page.getByText(/Your payment details are saved/)).toBeVisible();
+ await expect(page.getByRole('alert')).toContainText('could not be confirmed');
+ await expect(submit).toBeEnabled(); // the saved attempt can be retried; nothing is declared paid
  await submit.click();
- await expect(page.getByRole('status')).toHaveText('Payment details and receipt submitted. Your payment is under review.');
+ await expect(page.getByRole('status')).toContainText('Our finance team will review and verify');
+ await expect(page.getByRole('status')).not.toContainText(/payment (is )?verified|payment confirmed/i);
  expect(uploaded).toBe(1);
  expect(commands.filter(c=>c.path.endsWith('payment-attempts'))).toHaveLength(1);
  const final=commands.filter(c=>c.path.endsWith('evidence-finalize'));
@@ -122,7 +123,7 @@ test("Urdu single-QR cart fits mobile and unavailable size blocks quote",async({
  await page.setViewportSize({width:375,height:900});await mount(page,"ItemCheckoutCart",{products:[],language:"ur",checkout:true});await expect(page.getByRole("alert")).toBeVisible();await expect(page.getByRole("button",{name:"حتمی قیمت حاصل کریں",exact:true})).toBeDisabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath("cart-ur-mobile.png"),fullPage:true});
 });
 
-test('published browse-only product cannot request checkout and preserves its cart',async({page})=>{let writes=0;await page.route('**/checkout/api',r=>{writes++;return r.fulfill({status:503,json:{error:{code:'SINGLE_QR_CHECKOUT_NOT_RELEASED'}}});});await mount(page,'ItemCheckoutCart',{products:[{...product,checkout_available:false}],language:'en',checkout:true});await fillAddress(page);await expect(page.getByRole('button',{name:'Get final quote',exact:true})).toBeDisabled();await expect(page.getByRole('alert')).toContainText('unavailable for ordering');expect(writes).toBe(0);expect(await page.evaluate(key=>localStorage.getItem(key),key)).not.toBeNull();});
+test('published browse-only product cannot request checkout and preserves its cart',async({page})=>{let writes=0;await page.route('**/checkout/api',r=>{writes++;return r.fulfill({status:503,json:{error:{code:'SINGLE_QR_CHECKOUT_NOT_RELEASED'}}});});await mount(page,'ItemCheckoutCart',{products:[{...product,checkout_available:false}],language:'en',checkout:true});await fillAddress(page);await expect(page.getByRole('button',{name:'Get Final Quote',exact:true})).toBeDisabled();await expect(page.getByRole('alert')).toContainText('unavailable for ordering');expect(writes).toBe(0);expect(await page.evaluate(key=>localStorage.getItem(key),key)).not.toBeNull();});
 
 test('missing availability fails closed and both backend blockers are explained',async({page})=>{
  await mount(page,'KitConfigurator',{product:{...product,checkout_available:undefined,checkout_unavailable_reasons:['SINGLE_QR_CHECKOUT_NOT_RELEASED','PAYMENT_INSTRUCTIONS_UNAVAILABLE']},language:'en'},[]);
@@ -142,7 +143,7 @@ for(const [code,message] of [['SINGLE_QR_CHECKOUT_NOT_RELEASED','Online purchasi
  test(`quote failure explains ${code} and preserves cart`,async({page})=>{
   await page.route('**/checkout/api',r=>r.fulfill({status:503,json:{error:{code}}}));
   await mount(page,'ItemCheckoutCart',{products:[product],language:'en',checkout:true});await fillAddress(page);
-  await page.getByRole('button',{name:'Get final quote',exact:true}).click();
+  await page.getByRole('button',{name:'Get Final Quote',exact:true}).click();
   await expect(page.getByRole('status')).toContainText(message);
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toEqual(cart);
  });

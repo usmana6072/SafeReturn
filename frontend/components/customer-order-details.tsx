@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { CustomerOrder, CustomerShipment, OrderDetail } from "../lib/customer-orders";
-import { orderDate, mainOrderState, customerOrderLabel } from "../lib/customer-orders";
+import { orderDate, mainOrderState, needsPayment, customerOrderLabel } from "../lib/customer-orders";
 import { OrderBadge, OrderRetry } from "./customer-orders";
 import { CustomerIcon } from "./customer-icon";
 import { CancellationRequest } from "./cancellation-request";
+import { commercePaths } from "../lib/commerce-context";
 
 export function CustomerOrderDetails({id,summary,detail,shipments,restricted,ur}:{id:string;summary:CustomerOrder|null;detail:OrderDetail|null;shipments:CustomerShipment[]|null;restricted:boolean;ur:boolean}) {
   const t=(en:string,u:string)=>ur?u:en,order=detail??summary,state=order?mainOrderState(order):null;
@@ -22,8 +23,10 @@ export function CustomerOrderDetails({id,summary,detail,shipments,restricted,ur}
       {order&&<p><bdi>{order.order_number}</bdi> · <time dateTime={order.created_at}>{orderDate(order.created_at,ur)}</time></p>}</header>
     <div className="orders-detail-grid"><div className="orders-detail-main">
       <section className="orders-panel orders-current"><h2>{t("Order Status","آرڈر کی حالت")}</h2>
-        {order&&state?<><div className="orders-status-pair"><OrderBadge {...state} ur={ur}/><OrderBadge kind="order" value={order.order_status} ur={ur}/></div>
+        {order&&state?<><div className="orders-status-pair"><OrderBadge {...state} ur={ur}/></div>
           <div className="orders-payment"><span>{t("Payment","ادائیگی")}</span><OrderBadge kind="payment" value={order.payment_status} ur={ur}/></div>
+          {needsPayment(order)&&<div className="orders-action-needed" role="note"><p><strong>{order.payment_status==="rejected"?t("Your payment needs attention.","آپ کی ادائیگی پر توجہ درکار ہے۔"):t("Payment is needed to continue this order.","اس آرڈر کو آگے بڑھانے کے لیے ادائیگی درکار ہے۔")}</strong></p>
+            <Link className="orders-primary" prefetch={false} href={commercePaths("portal").payment(id)}>{order.payment_status==="rejected"?t("Review Payment","ادائیگی کا جائزہ لیں"):t("Complete Payment","ادائیگی مکمل کریں")}<CustomerIcon name="arrow"/></Link></div>}
           {order.fulfillment_status==="unallocated"&&<p>{order.payment_status==="verified"?t("Payment is confirmed. QR preparation is awaiting assignment.","ادائیگی تصدیق شدہ ہے۔ QR کی تیاری کے لیے تخصیص کا انتظار ہے۔"):t("QR preparation is waiting for the required payment checks.","QR کی تیاری کے لیے ادائیگی کی ضروری جانچ باقی ہے۔")}</p>}
         </>:<><p role="alert">{t("Order status couldn’t be loaded.","آرڈر کی حالت لوڈ نہیں ہو سکی۔")}</p><OrderRetry ur={ur}/></>}
         {restricted&&<p className="orders-note">{restrictedMessage}</p>}
@@ -53,9 +56,9 @@ export function CustomerOrderDetails({id,summary,detail,shipments,restricted,ur}
         <Link className="orders-secondary" href="/my-qr">{t("View QR Codes","QR کوڈز دیکھیں")}</Link>
       </section></>}
       <section className="orders-panel"><h2>{t("Payment Information","ادائیگی کی معلومات")}</h2>
-        {order&&<><OrderBadge kind="payment" value={order.payment_status} ur={ur}/><p><bdi>{order.currency_code} {order.total_pkr}</bdi></p>
+        {order&&<><p><bdi>{order.currency_code} {order.total_pkr}</bdi> · {customerOrderLabel(order.payment_status,"payment",ur)}</p>
           {["proof_submitted","under_review"].includes(order.payment_status)&&<p>{t("Your payment is awaiting review. Its status will update once verification is complete.","آپ کی ادائیگی جائزے کی منتظر ہے۔ تصدیق مکمل ہونے پر حالت تبدیل ہوگی۔")}</p>}</>}
-        <Link className="orders-primary" prefetch={false} href={`/checkout?orderId=${id}`}>{t("View Payment Details","ادائیگی کی تفصیلات دیکھیں")}<CustomerIcon name="arrow"/></Link>
+        <Link className={order&&needsPayment(order)?"orders-secondary":"orders-primary"} prefetch={false} href={commercePaths("portal").payment(id)}>{t("View Payment Details","ادائیگی کی تفصیلات دیکھیں")}<CustomerIcon name="arrow"/></Link>
       </section>
       <section className="orders-panel"><h2>{t("Shipping & Delivery","ترسیل")}</h2>
         {shipments===null?<div role="alert"><p>{t("Shipping information couldn’t be loaded.","ترسیل کی معلومات لوڈ نہیں ہو سکیں۔")}</p><OrderRetry ur={ur}/></div>:

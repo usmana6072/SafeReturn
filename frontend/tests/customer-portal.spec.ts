@@ -27,9 +27,9 @@ test('portal shop keeps the customer navigation on mobile and desktop',async({pa
     if(width<800){
       await expect(nav.getByRole('link')).toHaveCount(4);
       await nav.getByRole('button',{name:'More'}).click();
-      await expect(page.getByRole('dialog',{name:'More'}).getByRole('link',{name:'Support'})).toHaveAttribute('href','/help');
+      await expect(page.getByRole('dialog',{name:'More'}).getByRole('link',{name:'Support'})).toHaveAttribute('href','/portal/help');
     }else{
-      await expect(nav.getByRole('link',{name:'Support'})).toHaveAttribute('href','/help');
+      await expect(nav.getByRole('link',{name:'Support'})).toHaveAttribute('href','/portal/help');
       await expect(nav.getByRole('link',{name:'Account Settings'})).toHaveAttribute('href','/account');
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -40,11 +40,11 @@ for(const width of [320,360,375,390,412,430,768,1024,1440])for(const ur of [fals
     await page.setViewportSize({width,height:950});
     await page.route('**/independent-qr/api**',r=>r.fulfill({json:{items:[identity,{...identity,logical_item_id:id(4),qr_id:id(5),tag_type:'ice',product_name_snapshot:'Emergency contact'}],next_cursor:null,activation_released:false}}));
     await mount(page,ur);
-    await expect(page.locator('.lib-card')).toHaveCount(2);
+    await expect(page.locator('.qs-card')).toHaveCount(2);
     await expect(page.locator('.portal-nav [aria-current=page]')).toHaveAttribute('href','/my-qr');
-    expect(await page.locator('.portal-header').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(61, 44, 46)');
-    expect(await page.locator('.customer-portal').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(248, 242, 236)');
-    expect(await page.locator('.portal-nav .active').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe(width < 800 ? 'rgb(89, 72, 66)' : 'rgb(201, 124, 93)');
+    expect(await page.locator('.portal-header').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(42, 29, 24)');
+    expect(await page.locator('.customer-portal').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(250, 247, 243)');
+    expect(await page.locator('.portal-nav .active').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe(width < 800 ? 'rgba(0, 0, 0, 0)' : 'rgb(244, 233, 227)'); // docked tab bar: no fill (brown icon + indicator); sidebar: primary tint. Terracotta was retired in Phase 1.
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await expect(page.getByRole('button',{name:ur?'فعال ہونے کی حالت دیکھیں':'View Activation Status'})).toHaveCount(2);
     await page.screenshot({path:info.outputPath(`portal-${width}-${ur?'ur':'en'}.png`),fullPage:true});
@@ -62,7 +62,7 @@ test('mobile More exposes the secondary routes and returns keyboard focus', asyn
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'More' });
   await expect(sheet.getByRole('link')).toHaveCount(6);
-  await expect(sheet.getByRole('link', { name: 'Shopping Cart' })).toHaveAttribute('href', '/cart');
+  await expect(sheet.getByRole('link', { name: 'Shopping Cart' })).toHaveAttribute('href', '/portal/cart');
   await expect(sheet.getByRole('button', { name: 'Log out' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
@@ -90,5 +90,5 @@ test('active QR opens its profile and filtering preserves identity allocation',a
   await page.route('**/independent-qr/api**',r=>r.fulfill({json:{items:[{...identity,ownership_status:'active',public_status:'active'},{...identity,logical_item_id:id(4),qr_id:id(5),tag_type:'ice'}],next_cursor:null,activation_released:false}}));
   await mount(page);
   await expect(page.getByRole('link',{name:'Manage QR'})).toHaveAttribute('href','/my-qr/'+identity.qr_id);
-  await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByLabel('Tag type').selectOption('ice');await page.getByRole('button',{name:'Done',exact:true}).click();await expect(page.locator('.lib-card')).toHaveCount(1);await expect(page.getByRole('heading',{name:'Everyday belongings',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/^Emergency/}).click();await expect(page.locator('.qs-card')).toHaveCount(1); // two codes: the quick-filter chip replaces the Filter sheet, which only appears for longer listsawait expect(page.getByRole('heading',{name:'Everyday belongings',exact:true})).toBeVisible();
 });

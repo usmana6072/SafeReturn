@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { logout } from "../app/auth/actions";
 import { customerLanguage } from "../app/customer-actions";
@@ -18,34 +18,35 @@ const primary: Destination[] = [
 const more: Destination[] = [
   ["/inbox", "inbox", "Finder Messages", "فائنڈر پیغامات"],
   ["/shipments", "truck", "My Shipments", "میری ترسیلات"],
-  ["/cart", "cart", "Shopping Cart", "خریداری کی ٹوکری"],
+  ["/portal/cart", "cart", "Shopping Cart", "خریداری کی ٹوکری"],
   ["/account/shipping-addresses", "pin", "Delivery Addresses", "ترسیل کے پتے"],
   ["/account", "account", "Account Settings", "اکاؤنٹ کی ترتیبات"],
-  ["/help", "help", "Support", "مدد"],
+  ["/portal/help", "help", "Support", "مدد"],
 ];
 
-function selectedDestination(path: string) {
+function selectedDestination(path: string, paymentOrder = false) {
   if (path.startsWith("/payments/")) return "/orders";
-  if (path === "/checkout") return "/cart";
+  // The portal checkout route also carries payment for an existing order (?orderId=…); that belongs to Orders, not the cart.
+  if (path === "/portal/checkout") return paymentOrder ? "/orders" : "/portal/cart";
   if (/^\/(independent-qr|activate|kits)(\/|$)/.test(path)) return "/my-qr";
   if (path === "/settings") return "/account";
   return [...primary, ...more].find(([href]) => path === href || path.startsWith(href + "/"))?.[0];
 }
 
 export function CustomerNavigation({ ur, unread }: { ur: boolean; unread?: ReactNode }) {
-  const path = usePathname();
+  const path = usePathname(), paymentOrder = useSearchParams().has("orderId");
   // Also close the sheet on browser back/forward between shared layouts.
-  return <NavigationItems key={path + ur} ur={ur} unread={unread} path={path}/>;
+  return <NavigationItems key={path + ur} ur={ur} unread={unread} path={path} paymentOrder={paymentOrder}/>;
 }
 
-function NavigationItems({ ur, unread, path }: { ur: boolean; unread?: ReactNode; path: string }) {
+function NavigationItems({ ur, unread, path, paymentOrder }: { ur: boolean; unread?: ReactNode; path: string; paymentOrder: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   function closeSheet() {
     setOpen(false);
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
-  const selected = selectedDestination(path);
+  const selected = selectedDestination(path, paymentOrder);
   const showMore = more.some(([href]) => href === selected);
   function link([href, icon, en, translated]: Destination) {
     const active = href === selected;

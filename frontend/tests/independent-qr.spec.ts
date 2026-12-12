@@ -48,27 +48,81 @@ test('Urdu mobile keeps unreleased activation disabled and explains account enti
 test('inconsistent activation payload is rejected without exposing actions',async({page})=>{let writes=0;await page.route('**/independent-qr/api**',r=>{if(r.request().method()!=='GET'){writes++;return r.fulfill({status:409,json:{}});}return r.fulfill({json:{items:[first],next_cursor:null,activation_released:false}});});await mount(page);await expect(page.getByText('Your QR codes couldn’t be loaded.')).toBeVisible();await expect(page.getByRole('button',{name:'Activate QR',exact:true})).toHaveCount(0);expect(writes).toBe(0);});
 
 test('closed activation release is explained for a valid empty purchaser list',async({page})=>{await page.route('**/independent-qr/api**',r=>r.fulfill({json:{items:[],next_cursor:null,activation_released:false}}));await mount(page);await expect(page.getByText('QR activation is currently unavailable.',{exact:true})).toBeVisible();});
-test('names, identifiers and filters use the loaded page and survive refresh', async ({ page }) => {
-  let reads = 0;
+test('search and filters cover the whole collection, not just the page on screen, and survive refresh', async ({ page }) => {
+  // Two pages of one code each. The match for "emergency" exists only on page 2.
+  const reads: string[] = [];
   await page.route('**/independent-qr/api**', route => {
-    reads++;
     const next = new URL(route.request().url()).searchParams.has('after');
+    reads.push(next ? 'page2' : 'page1');
     return route.fulfill({ json: {
       items: next ? [second] : [{...first, ownership_status:'active', public_status:'active', can_activate:false}],
       labels: next ? {} : {[first.qr_id]:'Canvas backpack'}, next_cursor: next ? null : first.logical_item_id, activation_released:true,
     }});
   });
   await mount(page);
+  await expect(page.getByRole('heading',{name:'Canvas backpack'})).toBeVisible();
+  expect(reads).toEqual(['page1']); // browsing alone reads one page
+  // A match that only exists on a later page is found without paging.
+  await page.getByRole('searchbox').fill('emergency');
+  await expect(page.getByRole('heading',{name:'Synthetic emergency'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Canvas backpack'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Next',exact:true})).toHaveCount(0); // results are collection-wide, so no page-local pager
+  // Labels from the first page are still searchable; the search survives a refresh.
   await page.getByRole('searchbox').fill('backpack');
   await expect(page.getByRole('heading',{name:'Canvas backpack'})).toBeVisible();
   await page.getByRole('button',{name:'Refresh QR Codes'}).click();
   await expect(page.getByRole('searchbox')).toHaveValue('backpack');
-  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Canvas backpack'})).toBeVisible();
+  // A term that matches nothing anywhere is an empty *result*, after checking everything.
+  await page.getByRole('searchbox').fill('zzz-nothing');
   await expect(page.getByRole('heading',{name:'No Matching QR Codes'})).toBeVisible();
   await page.getByRole('button',{name:'Clear Filters'}).click();
+  await expect(page.getByRole('button',{name:'Next',exact:true})).toBeVisible(); // paging returns when nothing is filtered
   await page.getByRole('searchbox').fill(second.qr_id);
   await expect(page.getByRole('button',{name:'Activate QR',exact:true})).toBeVisible();
-  expect(reads).toBe(3);
+});
+test('type and attention filters find stickers that exist only on a later page', async ({ page }) => {
+  const lostActive = {...first, ownership_status:'active', public_status:'active', can_activate:false};
+  const iceReady = {...second, logical_item_id:id(7), qr_id:id(8)};            // ready to activate, page 2
+  const iceOff = {...second, logical_item_id:id(9), qr_id:id(10), ownership_status:'active', public_status:'owner_disabled', can_activate:false}; // access off, page 3
+  const pages: Record<string, any> = { '': { items:[lostActive], next_cursor:lostActive.logical_item_id }, [lostActive.logical_item_id]: { items:[iceReady], next_cursor:iceReady.logical_item_id }, [iceReady.logical_item_id]: { items:[iceOff], next_cursor:null } };
+  await page.route('**/independent-qr/api**', route => route.fulfill({ json: { ...pages[new URL(route.request().url()).searchParams.get('after') ?? ''], labels:{}, activation_released:true } }));
+  await mount(page);
+  // Chips are offered on a paged collection before the whole collection is known, with no (possibly wrong) counts.
+  await expect(page.getByRole('button',{name:'Needs attention'})).toBeVisible();
+  await expect(page.locator('.lib-chip-count')).toHaveCount(0);
+  await page.getByRole('button',{name:/^Emergency/}).click();
+  await expect(page.getByRole('heading',{name:/Synthetic emergency/})).toHaveCount(2);
+  await expect(page.getByRole('heading',{name:'Canvas backpack'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Needs attention'}).click();
+  await expect(page.locator('.qs-badge')).toHaveText(['Ready to Activate','Public Access Off']); // from pages 2 and 3
+  // Once the whole collection has been read, counts appear and are exact.
+  await expect(page.locator('.lib-chip-count').first()).toBeVisible();
+  await page.getByRole('button',{name:'All'}).click();
+  await expect(page.getByRole('button',{name:'Next',exact:true})).toBeVisible();
+});
+test('a failure while checking the rest of the collection is disclosed, not hidden', async ({ page }) => {
+  await page.route('**/independent-qr/api**', route => {
+    const next = new URL(route.request().url()).searchParams.has('after');
+    if (next) return route.fulfill({ status:503, json:{error:{code:'UNAVAILABLE'}} });
+    return route.fulfill({ json:{ items:[{...first, ownership_status:'active', public_status:'active', can_activate:false}], labels:{}, next_cursor:first.logical_item_id, activation_released:true } });
+  });
+  await mount(page);
+  await page.getByRole('button',{name:'Needs attention'}).click();
+  await expect(page.getByRole('alert').filter({hasText:'may be incomplete'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Retry'})).toBeVisible();
+});
+test('collection-wide checking is bounded and says so when the collection is longer than the bound', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/independent-qr/api**', route => { // a chain that never ends
+    reads++;
+    const n = reads;
+    return route.fulfill({ json:{ items:[{...first, logical_item_id:id(1000+n), qr_id:id(2000+n), ownership_status:'active', public_status:'active', can_activate:false}], labels:{}, next_cursor:id(1000+n), activation_released:true } });
+  });
+  await mount(page);
+  await page.getByRole('button',{name:'Needs attention'}).click();
+  await expect(page.getByText('Results cover your first 120 QR codes.')).toBeVisible();
+  expect(reads).toBe(15); // 1 initial page + 14 more: never unbounded
 });
 test('activity sheet uses dated server events and supports older pages', async ({ page }) => {
   await page.route('**/independent-qr/api**', route => {

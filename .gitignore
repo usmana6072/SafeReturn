@@ -45,3 +45,8 @@ frontend/nohup.out
 # Original uploaded fonts await licensing/compatibility review.
 /branding/Jameel Noori Nastaleeq.ttf
 /branding/Raleway-Regular.ttf
+
+# Disposable verification copies of the frontend (they may hold a copy of .env.local; never commit them).
+frontend/.cp*build/
+frontend/.*-build/
+frontend/.verify-*/

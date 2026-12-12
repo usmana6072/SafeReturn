@@ -1,0 +1,6 @@
+import "../../../../components/shopping-cart.css";
+import "../../../../components/checkout.css";
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return children;
+}

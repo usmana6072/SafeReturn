@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { collection, type IndependentQR } from "../lib/independent-qr";
 import { CustomerDialog } from "./customer-dialog";
 import { CustomerIcon } from "./customer-icon";
-import { QRCard, QRLibrarySkeleton, canEdit, qrType, statusOf, statuses, translate, type FinderHints, type QRAction } from "./qr-library-cards";
+import { QRCard, QRLibrarySkeleton, canEdit, type FinderHints, type QRAction } from "./qr-library-cards";
+import { StatusBadge, StickerArt } from "./qr-sticker";
+import { kindName, needsAttention, qrType, shortId, statusOf, statuses, stickerTitle, translate, type Filter } from "../lib/qr-presentation";
 
 type Page = ReturnType<typeof collection> & { labels: Record<string, string> };
 type Intent = { intent_id: string; qr_id: string; logical_item_id: string; expires_at: string; method: string };
@@ -12,6 +14,11 @@ type Event = { event_id: string; event_type: "activated" | "owner_enabled" | "ow
 type Sheet = { kind: QRAction; item: IndependentQR } | { kind: "filters" };
 type History = { qr_id: string; items: Event[]; next_revision: number | null };
 const endpoint = "/independent-qr/api";
+// Collection-wide filtering (CP.03.03). The backend list has only `limit`/`after`, no server-side filter or search, so when a
+// filter, search or sort is active on a multi-page collection the client walks the same cursor chain. It is bounded: never more
+// than MAX_SCAN_PAGES requests (8 codes each), and the page says so if the collection is longer than that.
+const MAX_SCAN_PAGES = 15;
+type Everything = { items: IndependentQR[]; labels: Record<string, string>; complete: boolean; capped: boolean; error: boolean };
 
 async function request(url: string, options?: RequestInit) {
   const response = await fetch(url, { cache: "no-store", ...options });
@@ -34,16 +41,26 @@ function dateLabel(date: string, ur: boolean) {
   return new Intl.DateTimeFormat(ur ? "ur-PK" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 }
 
-export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: FinderHints }) {
+/** Chip → the existing status/type state. A chip is "on" only when exactly its combination is selected. */
+const chipState: Record<Exclude<Filter, "ready" | "active">, { status: string; type: string }> = {
+  all: { status: "all", type: "all" }, lost: { status: "all", type: "lost" }, ice: { status: "all", type: "ice" }, attention: { status: "attention", type: "all" },
+};
+function initialState(filter: Filter) {
+  if (filter === "ready" || filter === "active") return { status: filter, type: "all" };
+  return chipState[filter];
+}
+
+export function IndependentQRs({ ur, finder = {}, initialFilter = "all" }: { ur: boolean; finder?: FinderHints; initialFilter?: Filter }) {
   const t = translate(ur);
   const [page, setPage] = useState<Page | null>(null);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [busy, setBusy] = useState(true), [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState(""), [issue, setIssue] = useState("");
-  const [query, setQuery] = useState(""), [status, setStatus] = useState("all"), [type, setType] = useState("all");
+  const [query, setQuery] = useState(""), [status, setStatus] = useState(() => initialState(initialFilter).status), [type, setType] = useState(() => initialState(initialFilter).type);
   const [sort, setSort] = useState("original"), [sheet, setSheet] = useState<Sheet | null>(null);
   const [intent, setIntent] = useState<Intent | null>(null), [confirmed, setConfirmed] = useState(false), [expired, setExpired] = useState(false);
   const [history, setHistory] = useState<History | null>(null);
+  const [everything, setEverything] = useState<Everything | null>(null), [scanKey, setScanKey] = useState(0);
   const keys = useRef(new Map<string, string>()), locked = useRef(false);
   const opener = useRef<HTMLElement | null>(null), search = useRef<HTMLInputElement>(null);
   const after = cursors[cursors.length - 1];
@@ -75,14 +92,14 @@ export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: Find
     try { await work(); }
     catch (cause) {
       if (cause instanceof Error && ["401", "403"].includes(cause.message)) {
-        close(); setPage(null); setCursors([null]); setFailed(true); keys.current.clear();
+        close(); setPage(null); setCursors([null]); setFailed(true); setEverything(null); keys.current.clear();
       } else setIssue(error);
     } finally { locked.current = false; setBusy(false); }
   }
   async function reload(stack = cursors) {
     try {
       const data = await getPage(stack[stack.length - 1]);
-      setPage(data); setCursors(stack); setFailed(false);
+      setPage(data); setCursors(stack); setFailed(false); setEverything(null); setScanKey(key => key + 1);
     } catch (cause) {
       setPage(null); setCursors(stack); setFailed(true); throw cause;
     }
@@ -132,13 +149,53 @@ export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: Find
     if (kind === "history") readHistory(item);
   }
   function reset() { setQuery(""); setStatus("all"); setType("all"); setSort("original"); }
-  const items = page?.items ?? [], term = query.trim().toLocaleLowerCase();
-  const name = (item: IndependentQR) => page?.labels[item.qr_id] || item.product_name_snapshot || qrType(item, ur);
+  const term = query.trim().toLocaleLowerCase(), pageItems = page?.items ?? [];
+  const paged = !!(after || page?.next_cursor);
+  const activeFilters = Number(status !== "all") + Number(type !== "all") + Number(sort !== "original");
+  // Anything that narrows or reorders must look at the whole (bounded) collection, never just the page on screen.
+  const needAll = paged && (activeFilters > 0 || !!term);
+  const scan = needAll ? everything : null;
+  const checking = needAll && !(scan && (scan.complete || scan.capped || scan.error));
+  const items = needAll ? (scan?.items ?? []) : pageItems;
+  const labels = needAll ? { ...(page?.labels ?? {}), ...(scan?.labels ?? {}) } : (page?.labels ?? {});
+  const name = (item: IndependentQR) => stickerTitle(item, labels[item.qr_id], ur);
   const visible = items.filter(item => (type === "all" || type === item.tag_type) &&
-    (status === "all" || (status === "pending" ? item.ownership_status === "unclaimed" : statusOf(item) === status)) &&
+    (status === "all" || (status === "attention" ? needsAttention(item) : status === "pending" ? item.ownership_status === "unclaimed" : statusOf(item) === status)) &&
     [name(item), item.product_name_snapshot, item.qr_id, qrType(item, ur)].some(s => s.toLocaleLowerCase().includes(term)));
   if (sort === "name") visible.sort((a, b) => name(a).localeCompare(name(b), ur ? "ur" : "en"));
-  const activeFilters = Number(status !== "all") + Number(type !== "all") + Number(sort !== "original");
+  // Quick filters (All / Lost & Found / Emergency / Needs attention). On a single page a chip appears only when it would narrow the
+  // list. On a multi-page collection the full set is not known yet, so all chips are offered (without counts) until it has been read.
+  const universe = !paged ? pageItems : everything?.complete ? everything.items : null;
+  const chips = ([
+    ["all", t("All", "سب"), universe?.length ?? 0], ["lost", kindName("lost", ur), universe?.filter(i => i.tag_type === "lost").length ?? 0],
+    ["ice", kindName("ice", ur), universe?.filter(i => i.tag_type === "ice").length ?? 0], ["attention", t("Needs attention", "توجہ درکار"), universe?.filter(needsAttention).length ?? 0],
+  ] as const).map(([id, label, count]) => ({ id, label, count, on: status === chipState[id].status && type === chipState[id].type }));
+  const total = universe?.length ?? 0;
+  const showChip = (c: (typeof chips)[number]) => c.id === "all" || c.on || !universe || (c.count > 0 && c.count < total);
+  const showChips = pageItems.length > 0 && (chips.some(c => c.id !== "all" && c.on) || !universe || chips.some(c => c.id !== "all" && c.count > 0 && c.count < total));
+  // Search and the filter sheet are for longer lists (or a paged one); they stay available whenever a filter or search is active.
+  const showTools = pageItems.length > 4 || paged || !!term || activeFilters > 0;
+  useEffect(() => {
+    if (!needAll || !page) return;
+    if (everything && (everything.complete || everything.capped)) return;
+    const controller = new AbortController(), signal = controller.signal;
+    const first = cursors.length === 1 ? page : null; // the first page is already loaded: reuse it
+    let found = first ? [...first.items] : [], names: Record<string, string> = first ? { ...first.labels } : {}, cursor: string | null = first ? first.next_cursor : null, pages = first ? 1 : 0;
+    const publish = () => { if (signal.aborted) return;
+      const seen = new Set<string>(), unique = found.filter(item => !seen.has(item.qr_id) && !!seen.add(item.qr_id));
+      setEverything({ items: unique, labels: names, complete: cursor === null, capped: cursor !== null && pages >= MAX_SCAN_PAGES, error: false }); };
+    (async () => {
+      try {
+        if (!first) { const data = await getPage(null, signal); found = data.items; names = { ...data.labels }; cursor = data.next_cursor; pages = 1; }
+        publish();
+        while (cursor && pages < MAX_SCAN_PAGES) {
+          const data = await getPage(cursor, signal);
+          found = [...found, ...data.items]; names = { ...names, ...data.labels }; cursor = data.next_cursor; pages++; publish();
+        }
+      } catch { if (!signal.aborted) setEverything({ items: found, labels: names, complete: false, capped: false, error: true }); }
+    })();
+    return () => controller.abort();
+  }, [needAll, scanKey, page !== null]);
   const selected = sheet && "item" in sheet ? sheet.item : null;
   const enable = selected?.public_status === "owner_disabled";
   const titles = {
@@ -149,8 +206,7 @@ export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: Find
   const message = <>{issue && <p role="alert" className="lib-error">{issue}</p>}</>;
   if (busy && !page && !failed) return <QRLibrarySkeleton ur={ur}/>;
   return <section className="qr-library" dir={ur ? "rtl" : "ltr"} lang={ur ? "ur" : "en"}>
-    <header className="lib-intro"><div><h1>{t("My QR Codes", "میرے QR کوڈز")}</h1>
-      <p>{t("Manage the QR codes that help protect your belongings.", "اپنے سامان کی حفاظت کرنے والے QR کوڈز کا انتظام کریں۔")}</p></div>
+    <header className="lib-intro"><h1>{t("My QR Codes", "میرے QR کوڈز")}</h1>
       <button className="lib-round" disabled={busy} aria-label={t("Refresh QR Codes", "QR کوڈز تازہ کریں")} title={t("Refresh QR Codes", "QR کوڈز تازہ کریں")} onClick={() => load()}><CustomerIcon name="refresh"/></button>
     </header>
     {notice && <p className="lib-feedback" role="status">{notice}</p>}
@@ -158,43 +214,44 @@ export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: Find
     {failed && <div className="lib-empty"><CustomerIcon name="refresh"/><h2>{t("Your QR codes couldn’t be loaded.", "QR کوڈز لوڈ نہیں ہو سکے۔")}</h2>
       <button className="lib-secondary" disabled={busy} onClick={() => load()}>{t("Retry", "دوبارہ کوشش کریں")}</button></div>}
     {page && <>
-      {items.length > 0 && <>
-        <dl className="lib-overview">{([
-          [t("Active", "فعال"), items.filter(i => statusOf(i) === "active").length],
-          [t("Pending Activation", "فعال ہونے کا انتظار"), items.filter(i => i.ownership_status === "unclaimed").length],
-          [t("Ready to Activate", "فعال کرنے کے لیے تیار"), items.filter(i => i.can_activate).length],
-        ] as const).map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
-      </>}
-      {(after || page.next_cursor) && <p className="lib-note">{t("Counts, search and filters apply to this page.", "تعداد، تلاش اور فلٹر اسی صفحے کے لیے ہیں۔")}</p>}
+      {showChips && <div className="lib-chips" role="group" aria-label={t("Show", "دکھائیں")}>
+        {chips.filter(showChip).map(c =>
+          <button key={c.id} type="button" className="lib-chip" aria-pressed={c.on} onClick={() => { setStatus(chipState[c.id].status); setType(chipState[c.id].type); }}>
+            <span>{c.label}</span>{universe && <span className="lib-chip-count" dir="ltr">{c.count}</span>}</button>)}</div>}
       {!page.activation_released && <p className="lib-note" role="status">{t("QR activation is currently unavailable.", "QR فعال کرنا فی الحال دستیاب نہیں۔")}</p>}
-      {items.length > 0 && <><div className="lib-tools"><div className="lib-search"><CustomerIcon name="search"/>
+      {pageItems.length > 0 && showTools && <><div className="lib-tools"><div className="lib-search"><CustomerIcon name="search"/>
         <input ref={search} type="search" enterKeyHint="search" autoComplete="off" aria-label={t("Search your QR codes", "اپنے QR کوڈز تلاش کریں")}
           placeholder={t("Search your QR codes", "اپنے QR کوڈز تلاش کریں")} value={query} onChange={e => setQuery(e.target.value)}/>
         {query && <button className="lib-clear" aria-label={t("Clear search", "تلاش صاف کریں")} onClick={() => { setQuery(""); search.current?.focus(); }}><CustomerIcon name="close"/></button>}
         </div><button className="lib-filter" aria-haspopup="dialog" onClick={e => { opener.current = e.currentTarget; setSheet({ kind: "filters" }); }}><CustomerIcon name="filter"/>{t("Filter", "فلٹر")}{activeFilters > 0 && <span>{activeFilters}</span>}</button>
-        </div>{(activeFilters > 0 || term) && <div className="lib-results"><span role="status">{visible.length} {t("matching QR codes", "مماثل QR کوڈز")}</span>
+        </div>{(activeFilters > 0 || term) && <div className="lib-results"><span>{visible.length} {checking ? t("found so far", "اب تک ملے") : t("matching QR codes", "مماثل QR کوڈز")}</span>
           {visible.length > 0 && <button onClick={reset}>{t("Clear Filters", "فلٹر صاف کریں")}</button>}</div>}</>}
-      {visible.length ? <div className="lib-grid">{visible.map(item => <QRCard key={item.qr_id} ur={ur} item={item} name={page.labels[item.qr_id]} released={page.activation_released}
+      {needAll && <p className="lib-note lib-scope" role="status">{checking ? t("Checking all your QR codes…", "آپ کے تمام QR کوڈز چیک ہو رہے ہیں…")
+        : scan?.capped ? t(`Results cover your first ${MAX_SCAN_PAGES * 8} QR codes.`, `نتائج آپ کے پہلے ${MAX_SCAN_PAGES * 8} QR کوڈز کے ہیں۔`) : ""}</p>}
+      {scan?.error && <div role="alert" className="lib-error"><p>{t("We couldn’t check all of your QR codes, so these results may be incomplete.", "ہم آپ کے تمام QR کوڈز چیک نہیں کر سکے، اس لیے یہ نتائج نامکمل ہو سکتے ہیں۔")}</p>
+        <button className="lib-secondary" onClick={() => { setEverything(null); setScanKey(key => key + 1); }}>{t("Retry", "دوبارہ کوشش کریں")}</button></div>}
+      {visible.length ? <div className="lib-grid">{visible.map(item => <QRCard key={item.qr_id} ur={ur} item={item} name={labels[item.qr_id]} released={page.activation_released}
         hint={finder[item.qr_id]} busy={busy} act={open}/>)}</div> :
+        checking ? <div className="lib-grid" aria-hidden="true">{[0, 1].map(n => <div className="lib-skeleton-card" key={n}><i className="ui-skeleton"/><div><i className="ui-skeleton"/><i className="ui-skeleton"/><i className="ui-skeleton"/></div><b className="ui-skeleton"/></div>)}</div> :
         <div className="lib-empty"><span className="lib-empty-icon"><CustomerIcon name={items.length ? "search" : "tag"}/></span>
           <h2>{items.length ? t("No Matching QR Codes", "کوئی مماثل QR کوڈ نہیں") : after ? t("No More QR Codes", "مزید QR کوڈز نہیں") : t("No QR Codes Yet", "ابھی کوئی QR کوڈ نہیں")}</h2>
           <p>{items.length ? t("Try a different search or filter.", "تلاش یا فلٹر تبدیل کریں۔") : after ? t("Return to the previous page to see your tags.", "اپنے ٹیگ دیکھنے کے لیے پچھلے صفحے پر جائیں۔") : t("Start protecting your belongings with a SafeReturn QR tag.", "اپنے سامان کی حفاظت SafeReturn QR ٹیگ سے شروع کریں۔")}</p>
           {items.length ? <button className="lib-secondary" onClick={reset}>{t("Clear Filters", "فلٹر صاف کریں")}</button>
             : !after && <Link className="lib-primary" href="/portal/shop">{t("Shop QR Tags", "QR ٹیگز خریدیں")}</Link>}</div>}
-      {(after || page.next_cursor) && <div className="lib-pager"><button disabled={busy || !after} onClick={() => load(cursors.slice(0, -1))}>{t("Previous", "پچھلا")}</button>
+      {paged && !needAll && <div className="lib-pager"><button disabled={busy || !after} onClick={() => load(cursors.slice(0, -1))}>{t("Previous", "پچھلا")}</button>
         <span>{t("Page", "صفحہ")} {cursors.length}</span><button disabled={busy || !page.next_cursor} onClick={() => load([...cursors, page.next_cursor])}>{t("Next", "اگلا")}</button></div>}
     </>}
     {sheet && <CustomerDialog title={titles[sheet.kind]} ur={ur} busy={busy} dismissOnBackdrop onClose={close}>
       {sheet.kind === "filters" && <div className="lib-filter-fields">
-        <label>{t("Status", "حالت")}<select aria-label={t("Status", "حالت")} value={status} onChange={e => setStatus(e.target.value)}><option value="all">{t("All QR Codes", "تمام QR کوڈز")}</option>
+        <label>{t("Status", "حالت")}<select aria-label={t("Status", "حالت")} value={status} onChange={e => setStatus(e.target.value)}><option value="all">{t("All QR Codes", "تمام QR کوڈز")}</option><option value="attention">{t("Needs attention", "توجہ درکار")}</option>
           {Object.entries(statuses).map(([key, text]) => <option key={key} value={key}>{text[ur ? 1 : 0]}</option>)}</select></label>
         <label>{t("Tag type", "ٹیگ کی قسم")}<select aria-label={t("Tag type", "ٹیگ کی قسم")} value={type} onChange={e => setType(e.target.value)}><option value="all">{t("All types", "تمام اقسام")}</option>
-          <option value="lost">{t("Lost", "گمشدہ")}</option><option value="ice">{t("Emergency", "ہنگامی")}</option></select></label>
+          <option value="lost">{kindName("lost", ur)}</option><option value="ice">{kindName("ice", ur)}</option></select></label>
         <label>{t("Sort by", "ترتیب")}<select aria-label={t("Sort by", "ترتیب")} value={sort} onChange={e => setSort(e.target.value)}><option value="original">{t("Original order", "اصل ترتیب")}</option><option value="name">{t("Name A–Z", "نام کے لحاظ سے")}</option></select></label>
         <div className="lib-sheet-actions"><button className="lib-secondary" onClick={reset}>{t("Clear Filters", "فلٹر صاف کریں")}</button>
           <button className="lib-primary" onClick={close}>{t("Done", "مکمل")}</button></div></div>}
       {selected && <>
-        {sheet.kind !== "menu" && <p className="lib-sheet-context"><bdi>{name(selected)}</bdi> · <bdi>{selected.qr_id.slice(-8).toUpperCase()}</bdi></p>}
+        {sheet.kind !== "menu" && <p className="lib-sheet-context"><bdi>{name(selected)}</bdi> · <bdi>{shortId(selected)}</bdi></p>}
         {sheet.kind === "menu" && <div className="lib-menu">
           {canEdit(selected) && <Link href={`/my-qr/${selected.qr_id}`} prefetch={false} onClick={close}><CustomerIcon name="tag"/>{t("Edit QR Profile", "QR پروفائل میں ترمیم")}</Link>}
           <button onClick={() => open("product", selected)}><CustomerIcon name="box"/>{t("View Linked Product", "منسلک پروڈکٹ دیکھیں")}</button>
@@ -202,9 +259,9 @@ export function IndependentQRs({ ur, finder = {} }: { ur: boolean; finder?: Find
           {(selected.ownership_status === "active" || finder[selected.qr_id]) && <Link href={`/inbox?qr_id=${selected.qr_id}`} prefetch={false} onClick={close}><CustomerIcon name="inbox"/>{t("View Finder Messages", "فائنڈر پیغامات دیکھیں")}</Link>}
           {selected.ownership_status === "active" && (selected.public_status === "active" || enable && page?.activation_released) && <button onClick={() => open("access", selected)}><CustomerIcon name="qr"/>{enable ? t("Enable Public Access", "عوامی رسائی بحال کریں") : t("Turn Off Public Access", "عوامی رسائی بند کریں")}</button>}
         </div>}
-        {sheet.kind === "product" && <><h3><bdi>{selected.product_name_snapshot}</bdi></h3><p>{qrType(selected, ur)}</p>
+        {sheet.kind === "product" && <><div className="qs-sheet-product"><StickerArt type={selected.tag_type}/><div><h3><bdi>{selected.product_name_snapshot}</bdi></h3><p>{kindName(selected.tag_type, ur)}</p></div></div>
           <Link className="lib-secondary" href={`/orders/${selected.order_id}`}>{t("View Purchase", "خریداری دیکھیں")}<CustomerIcon name="arrow"/></Link></>}
-        {sheet.kind === "status" && <><span className={"lib-badge is-" + statusOf(selected)}>{statuses[statusOf(selected)][ur ? 1 : 0]}</span>
+        {sheet.kind === "status" && <><StatusBadge item={selected} ur={ur}/>
           <p>{statusOf(selected) === "pending" ? t("Activation becomes available after payment verification when your print file is ready.", "ادائیگی کی تصدیق اور پرنٹ فائل تیار ہونے پر QR فعال کیا جا سکے گا۔")
             : t("This QR’s current status limits the actions available.", "اس QR کی موجودہ حالت میں اقدامات محدود ہیں۔")}</p>
           <Link className="lib-secondary" href={`/orders/${selected.order_id}`}>{t("View Purchase", "خریداری دیکھیں")}</Link></>}

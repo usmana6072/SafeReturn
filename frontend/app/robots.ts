@@ -1,15 +1,8 @@
 import type { MetadataRoute } from "next";
-
-function getBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.SAFERETURN_WEB_ORIGIN;
-  if (envUrl && !envUrl.includes("localhost")) {
-    return envUrl.replace(/\/$/, "");
-  }
-  return "https://safe-return-frontend.vercel.app";
-}
+import { siteBaseUrl } from "../lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = getBaseUrl();
+  const baseUrl = siteBaseUrl();
 
   return {
     rules: [
@@ -36,6 +29,8 @@ export default function robots(): MetadataRoute.Robots {
           "/checkout",
           "/checkout/*",
           "/cart",
+          "/portal",
+          "/portal/*",
           "/auth/*",
           "/api/*",
           "/q/*",

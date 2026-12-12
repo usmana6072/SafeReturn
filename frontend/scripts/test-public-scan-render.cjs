@@ -12,8 +12,10 @@ vm.runInNewContext(source,{module:moduleValue,exports:moduleValue.exports,requir
  if(name==='next/link')return {__esModule:true,default:({href,children,...rest})=>React.createElement('a',{href,...rest},children)};
  if(name.endsWith('/qr-server'))return {ownerApi:()=>async()=>{calls++;if(current instanceof Error)throw current;return current;}};
  if(name.endsWith('/i18n'))return {getLanguage:async()=>language};
+ if(name.endsWith('/customer-capabilities'))return {customerOperationAvailable:()=>true};
+ if(name.endsWith('/customer-icon'))return {CustomerIcon:()=>null};
  if(name.endsWith('/scan-language'))return {changeScanLanguage:async()=>{}};
- if(name.endsWith('/qr-forms'))return {ScanForm:stub};
+ if(name.endsWith('/scan-form'))return {ScanForm:stub};
  if(name.endsWith('/public-actions'))return {ContactReveal:stub,WhatsAppAction:stub};
  if(name.endsWith('/finder-message'))return {FinderMessageForm:stub};
  throw Error('Unexpected import '+name);

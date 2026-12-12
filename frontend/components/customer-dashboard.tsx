@@ -2,7 +2,8 @@ import { getLanguage } from "../lib/i18n";
 import { Suspense, type ReactNode } from "react";
 import { customerSession, readCustomerDashboard } from "../lib/customer-dashboard";
 import { ownerApi } from "../lib/qr-server";
-import { DashboardOverview, qrName } from "./dashboard-overview";
+import { stickerTitle } from "../lib/qr-presentation";
+import { DashboardOverview, dashboardStickers } from "./dashboard-overview";
 
 async function ProfileName({ qrId, fallback }: { qrId: string; fallback: string }) {
   try {
@@ -19,10 +20,11 @@ export async function CustomerDashboard() {
   const [language, data] = await Promise.all([getLanguage(), readCustomerDashboard()]);
   const ur = language === "ur";
   const names: Record<string, ReactNode> = {};
-  for (const qr of data.identities?.items.slice(0, 4) ?? []) {
+  // Only the rows the dashboard actually lists get a name lookup (same ordering as the overview).
+  for (const qr of dashboardStickers(data.identities)) {
     if (qr.ownership_status !== "active") continue;
     const known = data.inbox?.items.find(m => m.qr_id === qr.qr_id && m.qr_label)?.qr_label;
-    const fallback = qrName(qr, ur);
+    const fallback = stickerTitle(qr, undefined, ur);
     names[qr.qr_id] = known ? <bdi>{known}</bdi> : <Suspense fallback={fallback}><ProfileName qrId={qr.qr_id} fallback={fallback}/></Suspense>;
   }
   return <DashboardOverview ur={ur} data={data} names={names}/>;

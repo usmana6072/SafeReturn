@@ -30,3 +30,9 @@
 @media (prefers-reduced-motion: reduce) {
   [data-motion-ready="true"] { opacity: 1 !important; translate: none !important; scale: none !important; transition: none !important; }
 }
+
+/* Page entrance for public routes (shop, cart, login, signup, help): opacity only, so fixed/sticky
+   descendants never shift; starts at .4 so no empty frame; never delays navigation. */
+@keyframes page-enter { from { opacity: .4 } }
+.page-enter { animation: page-enter 200ms var(--motion-easing) both }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none } }

@@ -7,7 +7,14 @@ const { chromium } = require("@playwright/test");
 
 const base = "http://127.0.0.1:3491";
 const api = "http://127.0.0.1:8118";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDTsAAAAASUVORK5CYII=", "base64");
+// 80x60 solid PNG (not 1x1: with srcset width descriptors the browser divides an image's size by its pixel density, so a 1px fixture reports naturalWidth 0).
+const png = (() => { const zlib = require("node:zlib"), w = 80, h = 60, raw = Buffer.alloc((w * 3 + 1) * h, 0x9b);
+  for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = buf => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const body = Buffer.concat([Buffer.from(type), data]); const sum = Buffer.alloc(4); sum.writeUInt32BE(crc(body)); return Buffer.concat([len, body, sum]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]); })();
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const product = (sku, count) => ({
   product_id: id(sku.length + count), slug: sku.toLowerCase(), name: `Gallery test ${sku}`, description: null,

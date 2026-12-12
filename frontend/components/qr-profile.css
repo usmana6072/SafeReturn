@@ -1,0 +1,150 @@
+/* QR profile management (CP.03.08–16). Phase 1 tokens; accent follows the sticker type (brown Lost & Found, teal Emergency ICE). */
+.qr-profile { --qp-accent: var(--sr-lost); --qp-accent-tint: var(--sr-lost-tint); }
+.qr-profile.qr-profile--ice { --qp-accent: var(--sr-emergency); --qp-accent-tint: var(--sr-emergency-tint); }
+
+/* Back link and header */
+.customer-portal .qr-profile .profile-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 var(--sr-space-2); padding: 0; border: 0; background: none; border-radius: 0;
+  font-size: var(--sr-text-small); font-weight: 600; color: var(--sr-primary); }
+.qr-profile .profile-back svg { width: 16px; height: 16px; transform: scaleX(-1); }
+[dir=rtl] .qr-profile .profile-back svg { transform: none; }
+.qp-header { display: flex; gap: var(--sr-space-3); align-items: flex-start; margin-bottom: var(--sr-space-2); }
+.qp-header-text { min-width: 0; display: grid; gap: 6px; }
+.customer-portal .qr-profile .qp-header h1 { display: grid; gap: 2px; margin: 0; font-size: var(--sr-text-title); line-height: 1.2; font-weight: var(--sr-weight-semibold); letter-spacing: var(--sr-tracking-heading); }
+.qp-eyebrow { font-size: var(--sr-text-caption); font-weight: 600; letter-spacing: 0; color: var(--sr-ink-2); }
+.qp-name { overflow-wrap: anywhere; }
+.qp-pub { font-size: var(--sr-text-caption); color: var(--sr-ink-2); }
+.qp-id { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: var(--sr-text-caption); color: var(--sr-ink-2); font-variant-numeric: tabular-nums; }
+.customer-portal .qp-copy { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px -6px; padding: 0; border: 0; border-radius: var(--sr-radius-control); background: none; color: var(--sr-ink-2); min-height: 44px; }
+.customer-portal .qp-copy:hover { background: var(--sr-hover-tint); color: var(--sr-ink); }
+.qp-copy svg { width: 16px; height: 16px; }
+.qp-copy-state { font-size: var(--sr-text-caption); color: var(--sr-success); min-width: 0; margin-inline-start: 8px; }
+.qp-lead { margin: 0 0 var(--sr-space-4); font-size: var(--sr-text-small); color: var(--sr-ink-2); }
+
+/* Saved confirmation: sticky so it is seen wherever the customer was on a long page */
+.qp-saved { position: sticky; top: calc(var(--sr-header-h) + 8px); z-index: 5; display: flex; align-items: center; gap: 10px; margin: 0 0 var(--sr-space-3); padding: 10px 14px;
+  background: var(--sr-success-tint); color: var(--sr-success); border: 1px solid color-mix(in srgb, var(--sr-success) 25%, transparent); border-radius: var(--sr-radius-control); font-size: var(--sr-text-small); font-weight: 600; animation: qp-in var(--sr-dur) var(--sr-ease) both; }
+.qp-saved svg { width: 20px; height: 20px; flex: none; }
+.qp-saved span { flex: 1; }
+.customer-portal .qp-saved button { min-height: 36px; width: 36px; padding: 0; border: 0; background: none; color: inherit; font-size: 1.25rem; line-height: 1; box-shadow: none; }
+@keyframes qp-in { from { opacity: .6; } to { opacity: 1; } }
+
+/* Layout: forms left (reading width), "what a finder sees" right on wide screens */
+.qp-layout { display: grid; gap: var(--sr-space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.qp-main { display: grid; gap: var(--sr-space-4); min-width: 0; max-width: 42rem; }
+@container qr-library (min-width: 62rem) {
+  .qp-layout { grid-template-columns: minmax(0, 42rem) minmax(16rem, 21rem); gap: var(--sr-space-6); }
+  .qp-aside { position: sticky; top: calc(var(--sr-header-h) + var(--sr-space-4)); }
+}
+
+/* Sections */
+.qp-section { min-width: 0; padding: var(--sr-space-4); background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: var(--sr-radius-card); border-inline-start: 3px solid var(--qp-accent); }
+.qp-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sr-space-3); margin-bottom: var(--sr-space-2); }
+.customer-portal .qr-profile .qp-section h2 { margin: 0; font-size: 1.0625rem; line-height: 1.35; font-weight: var(--sr-weight-semibold); letter-spacing: -.01em; color: var(--sr-ink); }
+.qp-count { font-size: var(--sr-text-caption); font-weight: 600; color: var(--sr-ink-2); background: var(--sr-surface-2); border-radius: var(--sr-radius-pill); padding: 0 10px; line-height: 1.7; }
+.qp-section-desc, .qp-empty { margin: 0 0 var(--sr-space-3); font-size: var(--sr-text-small); line-height: 1.5; color: var(--sr-ink-2); }
+
+/* Forms */
+.customer-portal .qr-profile .qr-editor.qp-form { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; border-radius: 0; }
+.qp-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.qp-fields { display: grid; gap: var(--sr-space-4); }
+.customer-portal .qr-profile .qp-group { border: 0; border-radius: 0; background: none; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--sr-space-3); }
+.customer-portal .qr-profile .qp-group > legend { float: none; width: auto; padding: 0; margin-bottom: var(--sr-space-2); font-size: var(--sr-text-caption); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--qp-accent); }
+[dir=rtl] .customer-portal .qr-profile .qp-group > legend { float: none; width: auto; letter-spacing: normal; text-transform: none; font-size: var(--sr-text-small); }
+.qp-field { display: grid; gap: 6px; min-width: 0; }
+.qp-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; }
+.customer-portal .qp-label label { margin: 0; font-size: var(--sr-text-small); font-weight: 600; line-height: 1.4; color: var(--sr-ink); }
+.qp-req { color: var(--sr-ink-2); }
+.customer-portal .qp-field :is(input:not([type=checkbox]), select, textarea) { display: block; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 9px 12px; font-size: 1rem; line-height: 1.4; color: var(--sr-ink);
+  background: var(--sr-surface); border: 1px solid var(--sr-border-input); border-radius: var(--sr-radius-control); box-shadow: none;
+  transition: border-color var(--sr-dur-fast) var(--sr-ease), box-shadow var(--sr-dur-fast) var(--sr-ease); }
+.customer-portal .qp-field textarea { resize: vertical; min-height: 88px; }
+.customer-portal .qp-field :is(input, select, textarea):focus-visible { outline: none; border-color: var(--sr-primary); box-shadow: var(--sr-focus-ring); }
+.customer-portal .qp-field--short input { max-width: 8rem; }
+.qp-hint { margin: 0; font-size: var(--sr-text-caption); line-height: 1.45; color: var(--sr-ink-2); }
+.qp-grid { display: grid; gap: var(--sr-space-3); grid-template-columns: minmax(0, 1fr); }
+@container qr-library (min-width: 34rem) { .qp-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Visibility labels: icon + words, never colour alone */
+.qp-vis { display: inline-flex; align-items: center; gap: 4px; font-size: var(--sr-text-caption); font-weight: 500; line-height: 1.4; color: var(--sr-ink-2); white-space: nowrap; }
+.qp-vis svg { width: 14px; height: 14px; flex: none; }
+.qp-vis--public { color: var(--qp-accent); }
+
+/* Checkboxes */
+.qp-check { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 2px 0; }
+.customer-portal .qp-check input[type=checkbox] { flex: none; width: 24px; height: 24px; min-height: 24px; margin: 10px 0 0; accent-color: var(--sr-primary); }
+.qp-check > div { display: grid; gap: 2px; padding-block: 10px; min-width: 0; }
+.customer-portal .qp-check label { margin: 0; font-size: var(--sr-text-small); line-height: 1.45; font-weight: 500; color: var(--sr-ink); cursor: pointer; }
+.qp-check small { font-size: var(--sr-text-caption); line-height: 1.45; color: var(--sr-ink-2); }
+
+/* Actions: quiet when clean, a docked bar above the tab bar once something changed */
+.qp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: var(--sr-space-4); padding-top: var(--sr-space-3); border-top: 1px solid var(--sr-border); }
+.qp-actions.is-dirty { position: sticky; z-index: 4; bottom: calc(var(--sr-tabbar-h) + env(safe-area-inset-bottom) + 8px); margin-inline: calc(-1 * var(--sr-space-2)); padding: 10px var(--sr-space-2);
+  background: color-mix(in srgb, var(--sr-surface) 96%, transparent); border: 1px solid var(--sr-border); border-radius: var(--sr-radius-control); box-shadow: var(--sr-shadow-raised); }
+@media (min-width: 800px) { .qp-actions.is-dirty { bottom: 8px; } }
+.customer-portal .qp-save { min-height: 44px; padding: 0 20px; }
+.customer-portal .qp-discard, .customer-portal .qp-remove { min-height: 44px; padding: 0 14px; background: var(--sr-surface); color: var(--sr-ink); border: 1px solid var(--sr-border-strong); }
+.customer-portal .qp-discard:hover, .customer-portal .qp-remove:hover { background: var(--sr-surface-2); }
+.customer-portal .qp-remove { color: var(--sr-danger); margin-inline-start: auto; }
+.customer-portal .qp-remove:hover { background: var(--sr-ice-tint); border-color: var(--sr-danger); }
+.customer-portal .qp-danger { min-height: 44px; background: var(--sr-danger); border-color: var(--sr-danger); color: #fff; }
+.qp-state { font-size: var(--sr-text-caption); color: var(--sr-ink-2); }
+.qp-notice { margin: var(--sr-space-3) 0 0; padding: 10px 12px; font-size: var(--sr-text-small); line-height: 1.45; color: var(--sr-danger); background: var(--sr-ice-tint); border: 1px solid color-mix(in srgb, var(--sr-danger) 30%, transparent); border-radius: var(--sr-radius-control); }
+.qp-notice:focus { outline: 2px solid var(--sr-danger); outline-offset: 2px; }
+.qp-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: var(--sr-space-3); }
+
+/* Contacts: compact summary rows that expand into the editor */
+.qp-contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sr-space-2); }
+.qp-contact { border: 1px solid var(--sr-border); border-radius: var(--sr-radius-control); background: var(--sr-surface); }
+.qp-contact[open] { border-color: var(--sr-border-strong); }
+.qp-contact > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; min-height: 64px; padding: 10px 12px; cursor: pointer; list-style: none; border-radius: var(--sr-radius-control); }
+.qp-contact > summary::-webkit-details-marker { display: none; }
+.qp-contact > summary:hover { background: var(--sr-hover-tint); }
+.qp-contact > summary:focus-visible { outline: 2px solid var(--sr-primary); outline-offset: 2px; }
+.qp-contact-tile { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--qp-accent-tint); color: var(--qp-accent); font-weight: 700; }
+.qp-contact-tile svg { width: 20px; height: 20px; }
+.qp-contact-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.qp-contact-main strong { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.qp-contact-main > span { font-size: var(--sr-text-caption); color: var(--sr-ink-2); overflow-wrap: anywhere; }
+.qp-pill { flex: none; font-size: var(--sr-text-caption); font-weight: 600; padding: 2px 10px; border-radius: var(--sr-radius-pill); background: var(--sr-surface-2); color: var(--sr-ink-2); }
+.qp-pill.is-on { background: var(--qp-accent-tint); color: var(--qp-accent); }
+.qp-contact > summary > svg { flex: none; width: 16px; height: 16px; color: var(--sr-ink-3); transition: transform var(--sr-dur) var(--sr-ease); }
+.qp-contact[open] > summary > svg.directional { transform: rotate(90deg); }
+.qp-contact-body { padding: var(--sr-space-2) var(--sr-space-3) var(--sr-space-3); border-top: 1px solid var(--sr-border); }
+.qp-contact--new > summary .qp-contact-main strong { color: var(--qp-accent); }
+
+/* What a finder sees */
+.qp-aside { padding: var(--sr-space-4); background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: var(--sr-radius-card); }
+.customer-portal .qr-profile .qp-aside h2 { margin: 0 0 var(--sr-space-2); font-size: 1.0625rem; font-weight: var(--sr-weight-semibold); letter-spacing: -.01em; }
+.qp-aside-state { margin: 0 0 var(--sr-space-3); font-size: var(--sr-text-small); font-weight: 600; color: var(--sr-ink-2); }
+.qp-aside-state.is-on { color: var(--sr-success); }
+.qp-aside-list { margin: 0; display: grid; gap: var(--sr-space-3); }
+.qp-aside-list > div { display: grid; gap: 2px; }
+.qp-aside-list dt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; font-size: var(--sr-text-small); font-weight: 600; }
+.qp-aside-list dd { margin: 0; font-size: var(--sr-text-caption); line-height: 1.45; color: var(--sr-ink-2); }
+.qp-aside-foot { margin: var(--sr-space-3) 0 0; font-size: var(--sr-text-caption); line-height: 1.45; color: var(--sr-ink-2); border-top: 1px solid var(--sr-border); padding-top: var(--sr-space-3); }
+.qp-aside-foot + .qp-aside-foot { margin-top: var(--sr-space-2); border-top: 0; padding-top: 0; }
+
+/* Loading */
+.qp-loading { display: grid; gap: var(--sr-space-4); }
+.qp-loading .ui-skeleton { display: block; border-radius: 8px; }
+.qp-loading-head { display: flex; gap: var(--sr-space-3); }
+.qp-loading-head > .ui-skeleton:first-child { width: 56px; height: 76px; border-radius: 10px; flex: none; }
+.qp-loading-head > div { display: grid; gap: 10px; flex: 1; align-content: start; }
+.qp-loading-head > div .ui-skeleton { height: 16px; width: 60%; }
+.qp-loading-head > div .ui-skeleton:first-child { height: 30px; width: 75%; }
+.qp-loading-card { padding: var(--sr-space-4); background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: var(--sr-radius-card); display: grid; gap: 14px; max-width: 42rem; }
+.qp-loading-card .ui-skeleton { height: 44px; border-radius: var(--sr-radius-control); }
+.qp-loading-card .ui-skeleton:first-child { height: 20px; width: 9rem; border-radius: 6px; }
+
+[dir=rtl] .qr-profile :is(h1, h2) { letter-spacing: normal; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .qp-saved { animation: none; } .qp-contact > summary > svg { transition: none; } }
+
+/* Narrow cards: the status pill drops under the name instead of squeezing it. */
+@container qr-library (max-width: 30rem) {
+  .qp-contact > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .qp-contact > summary > .qp-pill { grid-column: 2; grid-row: 2; justify-self: start; }
+  .qp-contact > summary > svg { grid-column: 3; grid-row: 1; }
+}
+
+/* CP.06.06 — when the finder preview stacks under the editor (narrower than 62rem) it ran full width beside a 42rem editor; keep one column width. */
+.qp-layout > .qp-aside { max-width: 42rem; }

@@ -1,0 +1,170 @@
+/* Authentication screens — Customer Portal Refinement Phase 1 (CP.01.09–11).
+   Every rule is scoped to .auth-page (always paired with .sr-theme), so the legacy global
+   .auth-* and .account-form rules in globals.css that admin forms still use are untouched.
+   Tokens come from app/design-system.css. */
+
+.auth-page {
+  min-height: 100dvh; display: flex; flex-direction: column;
+  background: var(--sr-bg); color: var(--sr-ink);
+}
+
+/* Header: logo + language + back to website. 56px mobile / 64px ≥800 (same --sr-header-h as the portal). */
+.auth-page .auth-top {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sr-space-3);
+  width: 100%; max-width: 1280px; margin-inline: auto;
+  min-height: calc(var(--sr-header-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(var(--sr-gutter), env(safe-area-inset-right)) 0 max(var(--sr-gutter), env(safe-area-inset-left));
+}
+.auth-page .auth-brand {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; flex: none;
+  color: var(--sr-ink); font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; white-space: nowrap;
+}
+.auth-page .auth-brand img { display: block; border-radius: 8px; }
+.auth-page .auth-top-actions { display: flex; align-items: center; gap: var(--sr-space-1); min-width: 0; }
+.auth-page .auth-top-actions form { margin: 0; }
+.auth-page :is(.auth-language, .auth-back) {
+  display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+  min-width: 44px; min-height: 44px; padding: 0 .625rem; margin: 0;
+  border: 0; border-radius: var(--sr-radius-control); background: transparent; box-shadow: none;
+  color: var(--sr-ink-2); font-size: .875rem; font-weight: 500; line-height: 1.2;
+  transition: background-color var(--sr-dur-fast) var(--sr-ease), color var(--sr-dur-fast) var(--sr-ease);
+}
+.auth-page :is(.auth-language, .auth-back):hover { background: var(--sr-surface-2); color: var(--sr-ink); }
+.auth-page .auth-back svg { width: 18px; height: 18px; transform: scaleX(-1); }
+.auth-page[dir=rtl] .auth-back svg { transform: none; }
+/* "اردو" is set in the Latin UI size; Nastaliq needs room for its descenders. */
+.auth-page .auth-language[lang=ur] { font-family: var(--sr-font-urdu); font-size: 1rem; line-height: 1.9; }
+@media (max-width: 479px) { .auth-page .auth-back span { display: none; } }
+
+/* Layout: one column on phones; form + branded artwork panel from 960px. */
+.auth-page .auth-main {
+  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  width: 100%; max-width: 1280px; margin-inline: auto;
+  padding: var(--sr-space-4) max(var(--sr-gutter), env(safe-area-inset-right)) calc(var(--sr-space-7) + env(safe-area-inset-bottom)) max(var(--sr-gutter), env(safe-area-inset-left));
+}
+.auth-page .auth-main:focus { outline: none; }
+.auth-page .auth-card { width: 100%; max-width: var(--sr-auth-form); margin-inline: auto; min-width: 0; }
+.auth-page .auth-visual { display: none; }
+@media (min-width: 640px) { .auth-page .auth-main { padding-block-start: var(--sr-space-7); } }
+@media (min-width: 960px) {
+  .auth-page .auth-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sr-space-7); align-content: stretch;
+    padding-block: var(--sr-space-4) var(--sr-space-6);
+  }
+  .auth-page .auth-card { align-self: center; padding-block: var(--sr-space-6); }
+  .auth-page .auth-visual {
+    position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sr-space-6);
+    min-height: min(640px, calc(100dvh - var(--sr-header-h) - var(--sr-space-4) - var(--sr-space-6)));
+    padding: var(--sr-space-7); overflow: hidden; border-radius: var(--sr-radius-sheet);
+    background: radial-gradient(60% 55% at 50% 38%, rgba(255, 255, 255, .07), transparent 70%), var(--sr-espresso);
+    color: var(--sr-on-espresso);
+  }
+}
+
+/* Original sticker artwork, unmodified (only scaled and rotated). */
+.auth-page .auth-visual-stage { position: relative; flex: 1; min-height: 260px; }
+.auth-page .auth-sticker {
+  position: absolute; top: 50%; left: 50%; width: min(36%, 210px); height: auto;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .35));
+}
+.auth-page .auth-sticker--lost { transform: translate(-104%, -54%) rotate(-6deg); }
+.auth-page .auth-sticker--ice { transform: translate(2%, -44%) rotate(5deg); }
+.auth-page .auth-visual-copy { position: relative; max-width: 26rem; }
+.auth-page .auth-visual-copy p { margin: 0; color: rgba(255, 255, 255, .74); font-size: 1rem; line-height: 1.55; }
+.auth-page .auth-visual-copy .auth-visual-title { margin-bottom: var(--sr-space-2); color: #fff; font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -.025em; }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-page .auth-sticker { animation: auth-sticker-in .5s var(--sr-ease) both; }
+  .auth-page .auth-sticker--ice { animation-delay: .08s; }
+}
+@keyframes auth-sticker-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+
+/* Heading */
+.auth-page .auth-heading { margin-bottom: var(--sr-space-5); }
+.auth-page .auth-heading h1 {
+  margin: 0 0 var(--sr-space-2); color: var(--sr-ink);
+  font-size: clamp(1.75rem, 1.45rem + 1.2vw, 2.125rem); font-weight: 700; line-height: 1.15; letter-spacing: -.03em;
+}
+.auth-page .auth-heading p { margin: 0; color: var(--sr-ink-2); font-size: 1rem; line-height: 1.5; }
+
+/* Form */
+.auth-page .auth-form { display: grid; gap: var(--sr-space-4); margin: 0; }
+.auth-page .auth-field { display: grid; gap: 6px; min-width: 0; }
+.auth-page .auth-field label { color: var(--sr-ink); font-size: .875rem; font-weight: 600; line-height: 1.4; }
+.auth-page .auth-label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sr-space-3); }
+.auth-page .auth-form input:not([type=hidden]) {
+  display: block; width: 100%; min-width: 0; min-height: var(--sr-input-h, 48px); margin: 0; padding: 0 14px;
+  border: 1px solid var(--sr-border-input); border-radius: var(--sr-radius-control);
+  background: var(--sr-surface); color: var(--sr-ink); font: inherit; font-size: 1rem; line-height: 1.4;
+  transition: border-color var(--sr-dur-fast) var(--sr-ease), box-shadow var(--sr-dur-fast) var(--sr-ease);
+}
+.auth-page .auth-form input:not([type=hidden]):hover { border-color: var(--sr-border-strong); }
+.auth-page .auth-form input:not([type=hidden]):focus-visible { outline: none; border-color: var(--sr-primary); box-shadow: var(--sr-focus-ring); }
+.auth-page .auth-form input[aria-invalid=true] { border-color: var(--sr-danger); }
+/* Email and password are typed in Latin script, so keep their LTR caret and alignment in Urdu too. */
+.auth-page[dir=rtl] .auth-form input[dir=ltr] { text-align: left; }
+
+.auth-page .auth-password { position: relative; display: block; }
+.auth-page .auth-password input:not([type=hidden]) { padding-inline-end: 76px; }
+/* The input is LTR (Latin password) inside an RTL page: the toggle sits at the RTL inline end (left), so pad the left. */
+.auth-page[dir=rtl] .auth-password input[dir=ltr] { padding-left: 76px; padding-right: 14px; }
+.auth-page .auth-password button {
+  position: absolute; inset-block: 2px; inset-inline-end: 2px; min-width: 64px; margin: 0; padding: 0 12px;
+  border: 0; border-radius: calc(var(--sr-radius-control) - 2px); background: transparent; box-shadow: none;
+  color: var(--sr-primary); font-size: .875rem; font-weight: 600;
+}
+.auth-page .auth-password button:hover { background: var(--sr-surface-2); }
+.auth-page .auth-password button:focus-visible { outline: 2px solid var(--sr-primary); outline-offset: -2px; }
+
+.auth-page .auth-hint { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sr-ink-2); font-size: .8125rem; line-height: 1.45; }
+.auth-page .auth-hint:empty { display: block; min-height: 0; }
+.auth-page .auth-hint svg { width: 16px; height: 16px; flex: none; }
+.auth-page .auth-hint.is-met { color: var(--sr-success); }
+.auth-page .auth-hint.is-error { color: var(--sr-danger); }
+
+.auth-page .auth-submit { gap: .5rem; margin-top: var(--sr-space-1); }
+.auth-page .auth-submit:disabled { opacity: .72; cursor: progress; }
+.auth-page .auth-spinner {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-inline-end-color: transparent; animation: auth-spin .7s linear infinite;
+}
+@keyframes auth-spin { to { rotate: 1turn; } }
+
+/* Links and notices */
+.auth-page .auth-inline-link {
+  color: var(--sr-primary); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.auth-page .auth-inline-link:hover { color: var(--sr-primary-hover); }
+.auth-page .auth-label-row .auth-inline-link { padding-block: 10px; margin-block: -10px; font-size: .875rem; }
+/* Recovery link sits under the password field, aligned to the inline end; 44px hit area without extra height. */
+.auth-page .auth-recovery { margin: 0; text-align: end; }
+.auth-page .auth-recovery .auth-inline-link { display: inline-block; padding-block: 12px; margin-block: -10px -12px; font-size: .875rem; }
+.auth-page .auth-notice {
+  margin: 0 0 var(--sr-space-4); padding: 12px 14px; border: 1px solid var(--sr-border); border-radius: var(--sr-radius-control);
+  background: var(--sr-hover-tint); color: var(--sr-ink); font-size: .875rem; line-height: 1.5;
+}
+.auth-page .auth-form .auth-notice { margin: 0; }
+.auth-page .auth-notice--error { border-color: #F1C6C1; background: var(--sr-ice-tint); color: #8E1D13; }
+.auth-page .auth-notice--success { border-color: #C6E2D1; background: var(--sr-success-tint); color: #17603C; }
+.auth-page .auth-switch {
+  margin: var(--sr-space-5) 0 0; padding: var(--sr-space-5) 0 0; border: 0; border-top: 1px solid var(--sr-border); border-radius: 0;
+  background: none; color: var(--sr-ink-2); font-size: .9375rem; font-weight: 400; text-align: center;
+}
+.auth-page .auth-card > p:not([class]) { margin: var(--sr-space-3) 0 0; }
+
+/* Signup: confirmation sent */
+.auth-page .auth-sent { display: grid; gap: var(--sr-space-4); justify-items: start; }
+.auth-page .auth-sent-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--sr-radius-control); background: var(--sr-success-tint); color: var(--sr-success); }
+.auth-page .auth-sent-icon svg { width: 24px; height: 24px; }
+.auth-page .auth-sent h2 { margin: 0; color: var(--sr-ink); font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
+.auth-page .auth-sent .auth-notice { margin: 0; }
+.auth-page .auth-sent-actions { display: grid; gap: var(--sr-space-2); width: 100%; }
+.auth-page .auth-text-button { min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--sr-primary); font-weight: 600; }
+
+/* Urdu: Nastaliq needs taller lines and no negative tracking. */
+.auth-page[lang=ur] :is(.auth-heading h1, .auth-visual-title, .auth-sent h2) { letter-spacing: normal; line-height: 1.7; }
+.auth-page[lang=ur] :is(.auth-heading p, .auth-field label, .auth-notice, .auth-hint, .auth-switch) { line-height: 1.9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page .auth-spinner { animation: none; border-inline-end-color: currentColor; opacity: .6; }
+  .auth-page :is(.auth-language, .auth-back, .auth-form input) { transition: none; }
+}

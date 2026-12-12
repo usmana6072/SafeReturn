@@ -9,6 +9,7 @@ import { CustomerIcon } from "./customer-icon";
 
 type Attempt = { id: string; state: string; evidence_received: boolean };
 type Payment = {
+    lastRejected: boolean;
     attempt: Attempt | null;
     paymentOpen: boolean;
     amount: string;
@@ -25,6 +26,8 @@ function parsePayment(raw: { items: Attempt[]; payment_open: boolean; payment_du
     }
     return {
         attempt: raw.items.find(a => [...uploadStates, 'verified', 'disputed'].includes(a.state)) ?? null,
+        // The API lists attempts newest first; a rejected newest attempt means the customer is being asked to submit again.
+        lastRejected: raw.items[0]?.state === 'rejected',
         paymentOpen: raw.payment_open,
         amount: raw.payment_due,
         currency: raw.currency_code,
@@ -45,7 +48,7 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
     const [busy, setBusy] = useState(true);
     const [status, setStatus] = useState('');
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null), dropzoneRef = useRef<HTMLDivElement>(null);
     const keys = useRef(new Map<string, string>());
     const pending = useRef<Upload | null>(null);
     const running = useRef(false);
@@ -151,6 +154,14 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (running.current || !canSubmit || !payment) return;
+        // The real file input is hidden, so the browser cannot show its own "required" message (it silently refuses to submit).
+        // Say it ourselves and move focus to the visible drop zone.
+        const chosen = new FormData(event.currentTarget).get('file');
+        if (!(chosen instanceof File) || !chosen.size) {
+            setStatus(t('Choose your payment receipt before submitting.', 'جمع کرانے سے پہلے ادائیگی کی رسید منتخب کریں۔'));
+            dropzoneRef.current?.focus();
+            return;
+        }
         running.current = true;
         setBusy(true);
         setStatus('');
@@ -231,7 +242,7 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
 
             {attempt?.state === 'verified' && (
                 <div className="payment-status-card" role="status">
-                    <div className="payment-status-icon success">✓</div>
+                    <div className="payment-status-icon success" aria-hidden="true">✓</div>
                     <h2>{t('Payment Verified Successfully!', 'ادائیگی کی تصدیق ہو گئی!')}</h2>
                     <p>
                         {t(
@@ -250,14 +261,14 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                 </div>
             )}
 
-            {attempt?.evidence_received && attempt.state === 'under_review' && payment?.paymentOpen && (
+            {attempt?.evidence_received && ['under_review', 'submitted'].includes(attempt.state) && payment?.paymentOpen && (
                 <div className="payment-status-card" role="status">
-                    <div className="payment-status-icon waiting">⏱</div>
+                    <div className="payment-status-icon waiting" aria-hidden="true">⏱</div>
                     <h2>{t('Payment Receipt Under Review', 'ادائیگی کی رسید زیرِ جائزہ ہے')}</h2>
                     <p>
                         {t(
-                            'Your transfer details and receipt have been received. Our finance team will review and verify your transaction shortly. Once verified, QR preparation begins.',
-                            'آپ کی منتقلی کی تفصیلات اور رسید موصول ہو گئی ہیں۔ ہماری ٹیم جلد تصدیق مکمل کرے گی جس کے بعد QR کی تیاری شروع ہو جائے گی۔'
+                            'Your transfer details and receipt have been received. Our finance team will review and verify your transaction. Your order status updates when the review is complete, and QR preparation begins after verification.',
+                            'آپ کی منتقلی کی تفصیلات اور رسید موصول ہو گئی ہیں۔ ہماری ٹیم آپ کی ادائیگی کی تصدیق کرے گی۔ جائزہ مکمل ہونے پر آپ کے آرڈر کی حالت تبدیل ہو جائے گی اور تصدیق کے بعد QR کی تیاری شروع ہوگی۔'
                         )}
                     </p>
                     <div className="payment-actions-row">
@@ -271,9 +282,26 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                 </div>
             )}
 
+            {attempt?.state === 'disputed' && (
+                <div className="payment-status-card" role="status">
+                    <div className="payment-status-icon attention" aria-hidden="true">!</div>
+                    <h2>{t('Payment Needs Further Review', 'ادائیگی کا مزید جائزہ جاری ہے')}</h2>
+                    <p>
+                        {t(
+                            'Our team is reviewing this payment further. You do not need to submit it again. Your order status updates when the review is complete.',
+                            'ہماری ٹیم اس ادائیگی کا مزید جائزہ لے رہی ہے۔ آپ کو دوبارہ جمع کرانے کی ضرورت نہیں۔ جائزہ مکمل ہونے پر آپ کے آرڈر کی حالت تبدیل ہو جائے گی۔'
+                        )}
+                    </p>
+                    <div className="payment-actions-row">
+                        <Link className="button" href={`/orders/${orderId}`}>{t('View Order Details', 'آرڈر کی تفصیلات دیکھیں')}</Link>
+                        <Link className="button secondary" href="/portal/help">{t('Contact Support', 'سپورٹ سے رابطہ کریں')}</Link>
+                    </div>
+                </div>
+            )}
+
             {payment && !canSubmit && attempt?.state !== 'verified' && !attempt?.evidence_received && (
                 <div className="payment-status-card" role="status">
-                    <div className="payment-status-icon attention">!</div>
+                    <div className="payment-status-icon attention" aria-hidden="true">!</div>
                     <h2>{t('Payment Closed', 'ادائیگی بند ہے')}</h2>
                     <p>
                         {t(
@@ -293,7 +321,7 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                 <>
                     <div className="payment-hero-banner">
                         <div className="payment-hero-copy">
-                            <h1>{t('Complete Your Payment', 'اپنی ادائیگی مکمل کریں')}</h1>
+                            <h2>{t('Complete Your Payment', 'اپنی ادائیگی مکمل کریں')}</h2>
                             <p>
                                 {t(
                                     'Transfer the exact amount using Raast or Online Banking, then upload your transaction receipt below to begin QR manufacturing.',
@@ -307,6 +335,12 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                         </div>
                     </div>
 
+                    {payment.lastRejected && (
+                        <p className="payment-rejected-note" role="alert">
+                            <strong>{t('Your previous payment submission could not be accepted.', 'آپ کی پچھلی ادائیگی کی جمع کردہ تفصیلات قبول نہیں کی جا سکیں۔')}</strong>{' '}
+                            {t('Check the transfer details and receipt, then submit again. Contact support if you need help.', 'منتقلی کی تفصیلات اور رسید دیکھ کر دوبارہ جمع کرائیں۔ مدد کے لیے سپورٹ سے رابطہ کریں۔')}
+                        </p>
+                    )}
                     <div className="checkout-layout">
                         <div className="checkout-main">
                             {instructions ? (
@@ -348,12 +382,11 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                                 )}
 
                                 <div className="checkout-field">
-                                    <label>{t('Payment Receipt (Required)', 'ادائیگی کی رسید (لازمی)')}</label>
+                                    <label id="payment-receipt-label">{t('Payment Receipt (Required)', 'ادائیگی کی رسید (لازمی)')}</label>
                                     <input
                                         ref={fileInputRef}
                                         name="file"
                                         type="file"
-                                        required
                                         accept="image/png,image/jpeg,application/pdf"
                                         disabled={busy}
                                         style={{ display: 'none' }}
@@ -361,7 +394,10 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                                     />
                                     <div
                                         className="upload-dropzone"
+                                        ref={dropzoneRef}
                                         role="button"
+                                        aria-labelledby="payment-receipt-label"
+                                        aria-required="true"
                                         tabIndex={0}
                                         onClick={() => fileInputRef.current?.click()}
                                         onKeyDown={(e) => {
@@ -429,7 +465,7 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
 
                                 <div className="checkout-trust-badge">
                                     <CustomerIcon name="shield" />
-                                    <span>{t('Official Bank Account · SafeReturn Verified', 'سرکاری بینک اکاؤنٹ · محفوظ تصدیق')}</span>
+                                    <span>{t('Official SafeReturn bank details', 'سیف ریٹرن کی سرکاری بینک تفصیلات')}</span>
                                 </div>
 
                                 <div style={{ marginTop: '1rem' }}>
