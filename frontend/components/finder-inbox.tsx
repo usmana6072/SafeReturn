@@ -47,7 +47,7 @@ export function FinderInbox({items,next,context,unread,failed,ur,result}:{items:
       })}</div>}
     <div className="finder-pagination">{context.cursor&&<Link className="finder-secondary" href={inboxHref({...context,cursor:undefined})}>{t("Latest Messages","تازہ ترین پیغامات")}</Link>}
       {next&&<Link className="finder-secondary" href={inboxHref({...context,cursor:next})}>{t("Older Messages","پرانے پیغامات")}</Link>}
-      <Link className="finder-help" href="/help">{t("Support","مدد")}</Link></div>
+      <Link className="finder-help" href="/portal/help">{t("Support","مدد")}</Link></div>
   </section>;
 }
 

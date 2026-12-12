@@ -7,6 +7,7 @@ import { authClient, verifiedSession, accountRequest } from "../../lib/auth/serv
 import { authConfig } from "../../lib/auth/config";
 import { recoveryAllowed } from "../../lib/auth/recovery";
 import { readTicket, ScanTicket, ActivationTicket } from "../../lib/scan-ticket";
+import { safeReturnPath } from "../../lib/safe-return";
 
 export type FormState = { status: "idle" | "error" | "confirmation" | "saved";
   reason?: "invalid" | "mismatch" | "denied" | "unavailable" | "limited" | "email_limited" | "stale" };
@@ -46,8 +47,7 @@ function limited(email: string) {
 export async function submitIdentity(mode: "login" | "signup", _previous: FormState,
   form: FormData): Promise<FormState> {
   let signedIn = false;
-  const returnTo = String(form.get("returnTo") ?? "").trim();
-  const safeReturn = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : null;
+  const safeReturn = safeReturnPath(form.get("returnTo"));
   try {
     if (!(await sameOrigin())) return { status: "error", reason: "denied" };
     const email = String(form.get("email") ?? "").trim();
@@ -78,7 +78,12 @@ export async function submitIdentity(mode: "login" | "signup", _previous: FormSt
   } catch { return { status: "error", reason: "unavailable" }; }
   if (signedIn) {
     const jar = await cookies();
-    if (safeReturn) {
+    const scan = readTicket<ScanTicket>(jar.get("sr-scan")?.value, "scan");
+    const activation = readTicket<ActivationTicket>(jar.get("sr-activation")?.value, "activation");
+    // The destination is parked in a cookie only when it still has to survive a detour (activation, or the /auth/continue hop).
+    // When we redirect straight to it the cookie is not needed, and leaving it behind used to break the next sign-in: /auth/continue
+    // found the stale value and tried to delete it during a page render, which Next.js forbids (found by the authenticated journeys, CP.03.06).
+    if (safeReturn && (scan || activation)) {
       jar.set("sr-return-to", safeReturn, {
         path: "/",
         httpOnly: true,
@@ -86,9 +91,7 @@ export async function submitIdentity(mode: "login" | "signup", _previous: FormSt
         secure: process.env.NODE_ENV === "production",
         maxAge: 3600,
       });
-    }
-    const scan = readTicket<ScanTicket>(jar.get("sr-scan")?.value, "scan");
-    const activation = readTicket<ActivationTicket>(jar.get("sr-activation")?.value, "activation");
+    } else jar.delete("sr-return-to");
     redirect(scan || activation ? "/activate" : safeReturn || "/auth/continue");
   }
   return { status: "error", reason: "unavailable" };

@@ -1,0 +1,12 @@
+/* Support page (CP.03.05): one reading-width column, identical in the public storefront and the portal shell. */
+.help-page { max-width: 44rem; margin-inline: 0; padding-block: var(--sr-space-4) var(--sr-space-6); color: var(--sr-ink); }
+.storefront-shell .help-page { margin-inline: auto; }
+.help-page .help-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--sr-text-small); font-weight: 600; color: var(--sr-primary); }
+.help-page .help-back .customer-icon.directional { width: 16px; height: 16px; transform: scaleX(-1); }
+[dir=rtl].help-page .help-back .customer-icon.directional { transform: none; }
+.help-page h1 { margin: var(--sr-space-2) 0 var(--sr-space-4); font-size: var(--sr-text-title); line-height: 1.2; font-weight: var(--sr-weight-semibold); letter-spacing: var(--sr-tracking-heading); }
+.help-page section { padding: var(--sr-space-4) 0; border-top: 1px solid var(--sr-border); }
+.help-page h2 { margin: 0 0 var(--sr-space-2); font-size: 1.0625rem; line-height: 1.4; font-weight: var(--sr-weight-semibold); }
+.help-page p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--sr-ink-2); }
+.help-page .help-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--sr-primary); text-decoration: underline; text-underline-offset: 3px; }
+[dir=rtl].help-page :is(h1, h2) { letter-spacing: normal; line-height: 1.65; }

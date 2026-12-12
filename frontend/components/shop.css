@@ -7,7 +7,7 @@
 .shop-intro { display:flex; align-items:flex-start; gap:.7rem; justify-content:space-between; margin-bottom:1.3rem; }
 .shop-intro p { font-size:.94rem; line-height:1.55; margin:.55rem 0 0; color:var(--shop-muted); max-width:30rem; }
 .shop-screen .shop-cart { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; flex:none; padding:.55rem .8rem; border:1px solid var(--shop-line); border-radius:99px; background:var(--shop-paper); font-size:.875rem; }
-.shop-cart span { background:var(--shop-brand); color:white; border-radius:99px; padding:.1rem .4rem; }
+.shop-screen .shop-cart span { background:var(--shop-brand); color:white; border-radius:99px; padding:.1rem .4rem; }
 .shop-search { display:flex; align-items:center; gap:.6rem; padding-inline:.9rem .25rem; background:white; border:1px solid var(--shop-line); border-radius:99px; color:var(--shop-muted); }
 :is(.customer-portal, .storefront-shell) .shop-search input { width:100%; min-width:0; min-height:50px; border:0; background:transparent; outline:0; padding:.6rem 0; font-size:1rem; }
 .shop-search:focus-within { outline:2px solid var(--shop-brand); outline-offset:2px; }
@@ -28,7 +28,7 @@
 .shop-card > a { display:block; }
 .shop-image { display:grid; place-items:center; width:100%; aspect-ratio:4/3; background:#f1e8dd; overflow:hidden; }
 :is(.customer-portal, .storefront-shell) .shop-screen .shop-image img { width:100%; height:100%; object-fit:contain; max-height:100%; padding:.75rem; }
-.shop-image-fallback { display:flex; flex-direction:column; align-items:center; gap:.7rem; padding:1.5rem; color:#866b5b; text-align:center; font-size:.875rem; }
+.shop-image-fallback { display:flex; flex-direction:column; align-items:center; gap:.7rem; padding:1.5rem; color:#745a4b; text-align:center; font-size:.875rem; }
 .shop-image-fallback svg { width:42px; height:42px; stroke-width:1; }
 .shop-card-content { display:flex; flex:1; flex-direction:column; gap:.5rem; padding:1rem 1.1rem 1.1rem; }
 .shop-category { font-size:.8125rem; color:var(--shop-muted); }
@@ -65,6 +65,8 @@
 .shop-gallery-fallback { width:100%; height:100%; justify-content:center; }
 .shop-gallery-control { position:absolute; z-index:1; top:50%; display:grid; place-items:center; width:46px; height:46px; padding:0; border:1px solid #e7dcd2; border-radius:50%; background:rgba(255,253,251,.94); color:#3d2929; box-shadow:0 2px 8px rgba(53,37,37,.12); transform:translateY(-50%); }
 .shop-gallery-control span { font-size:1.8rem; line-height:1; margin-top:-.12em; }
+/* ‹ › are drawn as brackets by Nastaliq; always use the Latin UI face for these glyphs (CP.01.13). */
+.shop-gallery-control span { font-family:var(--sr-font-sans, Inter, system-ui, sans-serif); }
 .shop-gallery-previous { inset-inline-start:1rem; }
 .shop-gallery-next { inset-inline-end:1rem; }
 .shop-gallery-counter { position:absolute; inset-inline-end:.9rem; inset-block-end:.8rem; padding:.2rem .6rem; border:1px solid #e7dcd2; border-radius:99px; background:rgba(255,253,251,.94); color:#3d2929; font-size:.8rem; font-variant-numeric:tabular-nums; line-height:1.5; }
@@ -74,6 +76,21 @@
 .shop-gallery-thumbnail img { display:block; width:100%; height:100%; object-fit:contain; }
 .shop-gallery-thumb-fallback { display:grid; place-items:center; width:100%; height:100%; color:var(--shop-muted); }
 .shop-gallery-thumb-fallback svg { width:25px; height:25px; }
+/* CP.01.05 shared-page parity: gallery controls are not form buttons. Re-assert the values above in both shells
+   so the portal's generic button retrofit (customer-portal.css, specificity 0,2,0) cannot fill them brown. */
+:is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-control { min-height:0; gap:0; padding:0; border:1px solid #e7dcd2; border-radius:50%; background:rgba(255,253,251,.94); color:#3d2929; box-shadow:0 2px 8px rgba(53,37,37,.12); font-weight:inherit; transform:translateY(-50%); }
+:is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-control:active:not(:disabled) { transform:translateY(-50%); }
+:is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-thumbnail { min-height:0; gap:0; padding:.2rem; border:2px solid transparent; border-radius:10px; background:white; color:inherit; box-shadow:none; }
+:is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-thumbnail[aria-pressed="true"] { border-color:var(--shop-brand); background:#f5e5d7; }
+:is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-thumbnail:active:not(:disabled) { transform:none; }
+/* Description headings from catalog HTML: one quiet size in both shells (was 1.17rem in the portal, page-heading size publicly). */
+:is(.customer-portal, .storefront-shell) .shop-screen .rich-description :is(h1,h2) { font-size:1.17rem; font-weight:600; letter-spacing:-.015em; }
+:is(.customer-portal, .storefront-shell) .shop-screen .rich-description :is(h3,h4) { font-size:1.04rem; font-weight:600; }
+@media(hover:hover) and (pointer:fine) {
+  :is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-control:hover { border-color:#cd805f; background:#f5e5d7; color:#3d2929; }
+  :is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-thumbnail:hover { border-color:#cd805f; background:white; }
+  :is(.customer-portal, .storefront-shell) .shop-screen .shop-gallery-thumbnail[aria-pressed="true"]:hover { border-color:var(--shop-brand); background:#f5e5d7; }
+}
 @media(hover:hover) and (pointer:fine) {
   .shop-gallery-control:hover { border-color:#cd805f; background:#f5e5d7; }
   .shop-gallery-thumbnail:hover { border-color:#cd805f; }
@@ -138,11 +155,45 @@
 .shop-loading .shop-card i:last-child { height:2.75rem; border-radius:99px; }
 @container shop (min-width:35rem) { .shop-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container shop (min-width:54rem) { .shop-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .shop-detail-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:2rem; } }
+/* Portal tab bar: uses the shared docked glass style from customer-portal.css on every page (CP.01.07). */
 @media(max-width:799px) {
-  .customer-portal:has(.shop-screen) .portal-nav { margin:.5rem max(.5rem,env(safe-area-inset-right)) max(.4rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); bottom:max(.4rem,env(safe-area-inset-bottom)); padding:.25rem; border:1px solid #4b3e3a; border-radius:24px; background:#302827; box-shadow:0 5px 20px #31262435; }
-  .customer-portal:has(.shop-screen) .portal-nav > :is(a,button) { background:transparent; color:#faf3ed; border-radius:19px; }
-  .customer-portal:has(.shop-screen) .portal-nav > .active { background:#594842; color:white; }
   :is(.customer-portal, .storefront-shell) .shop-screen .dialog { position:fixed; inset:auto 0 0; margin:0 auto; border-radius:22px 22px 0 0; max-width:100%; max-height:88dvh; overflow-y:auto; padding-bottom:calc(1rem + env(safe-area-inset-bottom)); }
 }
 :is(.customer-portal, .storefront-shell)[dir=rtl] .shop-screen :is(h1,h2) { letter-spacing:normal; line-height:1.6; }
 @media(prefers-reduced-motion:reduce) { .shop-screen * { transition:none!important; } }
+
+/* ---------- Phase 4: product cards, product page (CP.04.08–16) ---------- */
+.shop-category { display: inline-flex; align-items: center; gap: 6px; }
+.shop-category svg { width: 16px; height: 16px; flex: none; }
+.shop-card--lost .shop-category { color: var(--sr-lost); font-weight: 600; }
+.shop-card--ice .shop-category { color: var(--sr-emergency); font-weight: 600; }
+.shop-unavailable { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--shop-muted); }
+/* Two products read better as two wide cards than as two thirds of an empty row. */
+@container shop (min-width:35rem) { .shop-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container shop (min-width:54rem) { .shop-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 28rem)); } }
+.shop-card h2 { font-size: 1.125rem; }
+
+.shop-category--lost { color: var(--sr-lost); }
+.shop-category--ice { color: var(--sr-emergency); background: var(--sr-emergency-tint); }
+.shop-product-price { display: flex; align-items: baseline; gap: .5rem; margin: 0 0 1rem; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.shop-product-price strong { font-weight: 600; letter-spacing: -.02em; }
+.shop-product-price small { font-size: .875rem; color: var(--shop-muted); }
+.shop-product-title, :is(.customer-portal, .storefront-shell) .shop-screen .shop-product-title { font-size: clamp(1.5rem, 3.2vw, 2rem); margin-bottom: .35rem; }
+/* The purchase panel stays in view beside a long description once the two columns sit side by side. */
+@container shop (min-width:54rem) {
+  .storefront-shell .shop-purchase { position: sticky; top: 5.5rem; }
+  .customer-portal .shop-purchase { position: sticky; top: calc(var(--sr-header-h) + var(--sr-space-4)); }
+}
+
+/* Phase 4: cart classification label (text + icon-free; not colour-only) */
+.cart-kind{display:inline-block;margin-inline-start:var(--sr-space-2,.5rem);padding:.1rem .5rem;border-radius:999px;font-size:.75rem;font-weight:700;border:1px solid currentColor}
+.cart-kind--lost{color:var(--sr-lost,#8A4A30)}
+.cart-kind--ice{color:var(--sr-emergency,#1F6B63)}
+
+/* Phase 4: WCAG 2.2 target size (2.5.8) for title links and the QR-option radios */
+.shop-card h2 a, .cart-card h2 a { display: inline-block; min-height: 24px; padding-block: 2px }
+.shop-identity input[type="radio"], .shop-purchase input[type="radio"] { width: 24px; height: 24px }
+
+/* CP.06.05 — the public header already carries the cart link and count, so the second "Cart" pill at the top of the catalog and product pages repeated it.
+   The portal header has no cart control, so portal pages keep theirs. */
+.storefront-shell .shop-screen .shop-cart { display:none; }

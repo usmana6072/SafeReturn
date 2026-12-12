@@ -58,12 +58,12 @@ export function AccountSettings({account,email,initialName,ur,saved,logoutFailed
  [c.security,<><SettingsRow icon="check" title={c.password} description={c.passwordHelp} href="/auth/forgot-password"/>{!account.email_verified&&<SettingsRow icon="inbox" title={c.verify} href="/auth/verify-email"/>}</>],
  [c.preferences,<SettingsRow icon="language" title={c.language} description={c.languageHelp} value={ur?"اردو":"English"} onClick={()=>open("language")}/>],
  [c.privacy,<><SettingsRow icon="box" title={c.download} description={c.downloadHelp} href="/account/privacy/exports"/><SettingsRow icon="account" title={c.requests} description={c.requestsHelp} href="/settings"/><SettingsRow icon="pending" title={c.history} description={c.historyHelp} href="/settings#privacy-history"/></>],
- [c.support,<><SettingsRow icon="pin" title={c.addresses} description={c.addressesHelp} href="/account/shipping-addresses"/><SettingsRow icon="help" title={c.help} description={c.helpText} href="/help"/></>]
+ [c.support,<><SettingsRow icon="pin" title={c.addresses} description={c.addressesHelp} href="/account/shipping-addresses"/><SettingsRow icon="help" title={c.help} description={c.helpText} href="/portal/help"/></>]
  ];
  return <section className="settings-screen"><header className="settings-intro"><h1>{c.title}</h1><p>{c.subtitle}</p></header>
  {saved&&<p className="settings-feedback" role="status">{c.saved}</p>}{logoutFailed&&<p className="settings-feedback error" role="alert">{c.logoutFailed}</p>}
  <section className="settings-profile" aria-label={c.personal}><span className="settings-avatar" aria-hidden="true">{accountInitials(name)}</span><div><h2><bdi>{name||c.customer}</bdi></h2>{email&&<p><bdi>{email}</bdi></p>}<span className={"settings-verification "+(account.email_verified?"verified":"")}><CustomerIcon name={account.email_verified?"check":"inbox"}/>{account.email_verified?c.verified:c.unverified}</span></div><button className="settings-secondary" onClick={()=>open("profile")}>{c.edit}</button></section>
- <div className="settings-grid">{sections.map(([title,content])=><section className="settings-group" key={title}><h2>{title}</h2><div className="settings-card">{content}</div></section>)}</div>
+ <div className="settings-cols">{sections.map(([title,content])=><section className="settings-group" key={title}><h2>{title}</h2><div className="settings-card">{content}</div></section>)}</div>
  <form className="settings-logout-form" action={logoutAction}><LogoutButton ur={ur}/></form>
  {editor&&<AccountEditor mode={editor} key={editor} account={account} name={name} email={email} ur={ur} action={editor==="profile"?saveAction:languageAction} onClose={close}/>}</section>;
 }

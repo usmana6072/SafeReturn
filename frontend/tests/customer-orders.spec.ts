@@ -39,7 +39,7 @@ test("full detail presents purchase snapshots, actual prices and independent shi
  await expect(page.getByText("Shipping information couldn’t be loaded.",{exact:true})).toBeVisible();
  await expect(page.locator(".orders-timeline")).toContainText("Payment Confirmed");
  await expect(page.locator(".orders-timeline")).not.toContainText("Shipped");
- await expect(page.getByRole("link",{name:"View Payment Details"})).toHaveAttribute("href","/checkout?orderId="+id(1));
+ await expect(page.getByRole("link",{name:"View Payment Details"})).toHaveAttribute("href","/portal/checkout?orderId="+id(1));
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath("full-order-details-390.png"),fullPage:true});
 });

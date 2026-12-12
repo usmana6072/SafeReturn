@@ -123,5 +123,6 @@ export async function saveQR(qrId: string, kind: "lost" | "ice" | "preferences" 
     await ownerApi(session.token)(path, method, method === "DELETE" ? undefined : body, version);
     revalidatePath(`/my-qr/${qrId}`); revalidatePath("/dashboard"); revalidatePath("/my-qr"); revalidatePath("/kits");
   } catch (error) { return errorState(error); }
-  redirect(`/my-qr/${qrId}?saved=1`);
+  // `saved=1` is the existing flag; `s` (section) and `a` (action) only tell the confirmation what to say.
+  redirect(`/my-qr/${qrId}?saved=1&s=${kind}${kind === "contact" && form.get("remove") === "on" ? "&a=removed" : ""}`);
 }

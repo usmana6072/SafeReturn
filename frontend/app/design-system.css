@@ -26,6 +26,7 @@
   --sr-ink: #1E1714;
   --sr-ink-2: #5A4C44;              /* secondary text, >= 4.5:1 on --sr-bg */
   --sr-ink-3: #8A7B71;              /* only at 16px+ or for inactive nav icons */
+  --sr-ink-nav: #74665D;            /* inactive navigation LABELS (small text): 5.2:1 on --sr-bg, 5.6:1 on white (ink-3 is 3.8:1) */
   --sr-primary: #7A3B24;
   --sr-primary-hover: #652F1C;      /* decision: ~10% darker primary */
   --sr-primary-tint: #F4E9E3;
@@ -34,6 +35,13 @@
   --sr-on-espresso: #F3EDE6;
   --sr-ice: #B42318;                /* Emergency / ICE accent only */
   --sr-ice-tint: #FDECEA;
+  /* Sticker-type accents (CP.02.07). Emergency ICE stickers use a calm teal, taken from the printed sticker band, so an
+     ordinary active ICE sticker never reads as an alarm; --sr-ice (red) stays reserved for real warnings. Lost & Found
+     uses the brand brown. Contrast: emergency on its tint 5.3:1, on white 6.3:1. */
+  --sr-emergency: #1F6B63;
+  --sr-emergency-tint: #E4F0EE;
+  --sr-lost: var(--sr-primary);
+  --sr-lost-tint: var(--sr-primary-tint);
   --sr-success: #1F7A4D;
   --sr-success-tint: #E8F3EC;
   --sr-warning: #B25E09;
@@ -88,6 +96,11 @@
   --sr-tabbar-h: 64px;
   --sr-content-bottom: calc(88px + env(safe-area-inset-bottom));
   --sr-sidebar-w: 232px;
+  /* Content widths (CP.01.04): a page picks the width that suits its purpose instead of one cap for all.
+     Shared commerce pages use --sr-content-wide in the portal and the 72rem storefront column publicly. */
+  --sr-content-wide: 1200px;    /* dashboards, grids, shop, cart, checkout */
+  --sr-content-narrow: 640px;   /* forms and reading-oriented content */
+  --sr-auth-form: 400px;        /* authentication forms */
 
   /* Sizing */
   --sr-control-h: 44px;
@@ -218,6 +231,10 @@ html[lang=ur] .sr-theme :is(.ui-h1, .ui-h2, .ui-h3, .ui-title),
 @media (max-width: 359px) {
   .sr-theme.storefront-shell .storefront-header .header-inner { gap: 6px; }
   .sr-theme.storefront-shell .storefront-actions { gap: 4px; }
+  /* CP.01.14: with a cart count badge the header still overflowed (11px EN / 25px UR, pre-existing).
+     Below 360px the logo keeps its mark and accessible name ("SafeReturn" aria-label) but drops the
+     wordmark text; globals.css pins .home-brand bdi with !important, hence the override. */
+  .sr-theme.storefront-shell .storefront-header .home-brand bdi { display: none !important; }
 }
 
 /* ---------- 5. Buttons ---------- */

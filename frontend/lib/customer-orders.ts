@@ -45,6 +45,10 @@ export function mainOrderState(value:CustomerOrder) {
   if(value.order_status==="cancelled")return {kind:"order" as const,value:"cancelled"};
   return {kind:"fulfillment" as const,value:value.fulfillment_status};
 }
+// Payment is the customer's turn only while a transfer is awaited or was rejected; "submitted" and "under review" are the team's turn.
+export function needsPayment(value:Pick<CustomerOrder,"order_status"|"payment_status">) {
+  return value.order_status!=="cancelled"&&["awaiting_transfer","rejected"].includes(value.payment_status);
+}
 export function badgeTone(value:string) {
   if(["verified","delivered","fulfilled","qa_passed"].includes(value))return "success";
   if(["rejected","cancelled","failed","exception","returned"].includes(value))return "attention";

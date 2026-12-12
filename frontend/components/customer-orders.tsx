@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { CustomerOrder } from "../lib/customer-orders";
-import { badgeTone, customerOrderLabel, mainOrderState, orderDate } from "../lib/customer-orders";
+import { badgeTone, customerOrderLabel, mainOrderState, needsPayment, orderDate } from "../lib/customer-orders";
 import { CustomerIcon } from "./customer-icon";
+import { commercePaths } from "../lib/commerce-context";
 
 export function OrderRetry({ur}:{ur:boolean}) {
   const router=useRouter(),[pending,start]=useTransition();
@@ -22,7 +23,7 @@ export function OrdersList({items,next,older,cursor,ur,unavailable=false}:{items
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
   const t=(en:string,u:string)=>ur?u:en,complete=!next&&!older;
   const matches=(o:CustomerOrder,key:string)=>{
-    if(key==="awaiting")return o.order_status!=="cancelled"&&["awaiting_transfer","rejected"].includes(o.payment_status);
+    if(key==="awaiting")return needsPayment(o);
     if(key==="processing")return o.order_status!=="cancelled"&&["unallocated","allocated","preparing","packed"].includes(o.fulfillment_status);
     if(key==="shipped")return o.order_status!=="cancelled"&&o.fulfillment_status==="dispatched";
     if(key==="delivered")return o.order_status!=="cancelled"&&o.fulfillment_status==="delivered";
@@ -51,10 +52,15 @@ export function OrdersList({items,next,older,cursor,ur,unavailable=false}:{items
         return <article className="orders-card" key={o.id}><div className="orders-card-top"><time dateTime={o.created_at}>{orderDate(o.created_at,ur)}</time><OrderBadge {...state} ur={ur}/></div>
           <div className="orders-purchase"><span className="orders-art" aria-hidden="true"><CustomerIcon name="box"/></span><div><h2><bdi>{o.order_number.length>24?"…"+o.order_number.slice(-16):o.order_number}</bdi></h2>
             <span className="orders-meta">{t("Order Total","آرڈر کی کل رقم")}</span><strong><bdi>{o.currency_code} {o.total_pkr}</bdi></strong></div></div>
-          {o.order_status==="cancelled"&&<p className="orders-meta">{customerOrderLabel(o.fulfillment_status,"fulfillment",ur)}</p>}
+          {o.order_status==="cancelled"&&o.fulfillment_status!=="unallocated"&&<p className="orders-meta">{customerOrderLabel(o.fulfillment_status,"fulfillment",ur)}</p>}
           <div className="orders-payment"><span>{t("Payment","ادائیگی")}</span><OrderBadge kind="payment" value={o.payment_status} ur={ur}/></div>
-          <Link className="orders-primary" prefetch={false} href={`/orders/${o.id}`+(cursor?"?cursor="+encodeURIComponent(cursor):"")}>{t("View Order Details","آرڈر کی تفصیلات دیکھیں")}<CustomerIcon name="arrow"/></Link>
-          <Link className="orders-payment-link" prefetch={false} href={`/checkout?orderId=${o.id}`}>{t("View Payment Details","ادائیگی کی تفصیلات دیکھیں")}</Link>
+          {(()=>{
+            const detail=`/orders/${o.id}`+(cursor?"?cursor="+encodeURIComponent(cursor):""),pay=commercePaths("portal").payment(o.id),needs=needsPayment(o);
+            return needs?<><Link className="orders-primary" prefetch={false} href={pay}>{o.payment_status==="rejected"?t("Review Payment","ادائیگی کا جائزہ لیں"):t("Complete Payment","ادائیگی مکمل کریں")}<CustomerIcon name="arrow"/></Link>
+                <Link className="orders-payment-link" prefetch={false} href={detail}>{t("View Order Details","آرڈر کی تفصیلات دیکھیں")}</Link></>:
+              <><Link className="orders-primary" prefetch={false} href={detail}>{t("View Order Details","آرڈر کی تفصیلات دیکھیں")}<CustomerIcon name="arrow"/></Link>
+                {o.order_status!=="cancelled"&&o.payment_status!=="verified"&&<Link className="orders-payment-link" prefetch={false} href={pay}>{t("View Payment Details","ادائیگی کی تفصیلات دیکھیں")}</Link>}</>;
+          })()}
         </article>;
       })}</div>}
     <div className="orders-pagination">{older&&<Link className="orders-secondary" href="/orders">{t("Latest Orders","تازہ ترین آرڈرز")}</Link>}

@@ -7,6 +7,8 @@ import { uuid } from "../lib/qr-contract";
 import {SavedAddressSelector,type SavedAddress} from "./shipping-addresses";
 
 import { CustomerIcon } from "./customer-icon";
+import { commercePaths, type CommerceContext } from "../lib/commerce-context";
+import { formatSizeLabel, productTitle } from "../lib/product-display";
 
 export function OfficialPaymentInstructions({value,ur}:{value:PaymentInstructions;ur:boolean}){
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -58,8 +60,8 @@ export function OfficialPaymentInstructions({value,ur}:{value:PaymentInstruction
     </div>
   );
 }
-export function ItemConfigurator({product,language,premium=false}:{product:CatalogProduct;language:"en"|"ur";premium?:boolean}){
- const ur=language==="ur",[sizes,setSizes]=useState(product.variants.map((v,index)=>({variant_id:v.variant_id,copies:premium&&index===0?1:0}))),[separate,setSeparate]=useState(false),[status,setStatus]=useState("");
+export function ItemConfigurator({product,language,premium=false,context="public"}:{product:CatalogProduct;language:"en"|"ur";premium?:boolean;context?:CommerceContext}){
+ const paths=commercePaths(context),ur=language==="ur",[sizes,setSizes]=useState(product.variants.map((v,index)=>({variant_id:v.variant_id,copies:premium&&index===0?1:0}))),[separate,setSeparate]=useState(false),[status,setStatus]=useState("");
  const submitting=useRef(false),[busy,setBusy]=useState(false);
  function handleAction(redirectUrl: string){try{
   if(submitting.current)return;
@@ -77,10 +79,10 @@ export function ItemConfigurator({product,language,premium=false}:{product:Catal
   function update(index:number,value:number){setSizes(previous=>previous.map((s,i)=>i===index?{...s,copies:value}:s));setStatus("");}
   return <section className="shop-config" aria-label={ur?"اپنا ٹیگ منتخب کریں":"Customize your tag"}>
     <h2>{ur?"سائز اور کاپیاں":"Sizes & Copies"}</h2><p>{ur?"سائز کے مطابق کاپیوں کی تعداد منتخب کریں۔":"Choose how many copies you’d like in each size."}</p>
-    <div className="shop-sizes">{sizes.map((s,i)=><div className="shop-size" key={s.variant_id}><label htmlFor={"copies-"+s.variant_id}>{product.variants[i].name}</label>
-      <div className="shop-stepper"><button type="button" aria-label={(ur?"کم کریں، ":"Decrease copies for ")+product.variants[i].name} disabled={busy||s.copies<=0||total<=1} onClick={()=>update(i,s.copies-1)}>−</button>
+    <div className="shop-sizes">{sizes.map((s,i)=><div className="shop-size" key={s.variant_id}><label htmlFor={"copies-"+s.variant_id}>{formatSizeLabel(product.variants[i].name)}</label>
+      <div className="shop-stepper"><button type="button" aria-label={(ur?"کم کریں، ":"Decrease copies for ")+formatSizeLabel(product.variants[i].name)} disabled={busy||s.copies<=0||total<=1} onClick={()=>update(i,s.copies-1)}>−</button>
       <input id={"copies-"+s.variant_id} type="number" inputMode="numeric" min={0} max={product.max_order_copies} step={1} disabled={busy} value={Number.isNaN(s.copies)?"":s.copies} onChange={e=>update(i,e.target.value===""?NaN:Number(e.target.value))}/>
-      <button type="button" aria-label={(ur?"بڑھائیں، ":"Increase copies for ")+product.variants[i].name} disabled={busy||!Number.isInteger(total)||total>=product.max_order_copies} onClick={()=>update(i,s.copies+1)}>+</button></div></div>)}</div>
+      <button type="button" aria-label={(ur?"بڑھائیں، ":"Increase copies for ")+formatSizeLabel(product.variants[i].name)} disabled={busy||!Number.isInteger(total)||total>=product.max_order_copies} onClick={()=>update(i,s.copies+1)}>+</button></div></div>)}</div>
     <small>{ur?"تمام سائز ملا کر زیادہ سے زیادہ":"Maximum across all sizes"} {product.max_order_copies} {ur?"کاپیاں":"copies"}</small>
     {invalid&&<p role="alert">{ur?"کم از کم ایک کاپی اور حد کے اندر مکمل تعداد منتخب کریں۔":"Select at least one copy using whole numbers within the combined limit."}</p>}
     <fieldset className="shop-identity"><legend>{ur?"QR کوڈ کے اختیارات":"QR Code Options"}</legend>
@@ -90,17 +92,17 @@ export function ItemConfigurator({product,language,premium=false}:{product:Catal
     <dl className="shop-price-summary"><div><dt>{ur?"فی کاپی":"Unit price"}</dt><dd>PKR {product.price_per_copy}</dd></div><div><dt>{ur?"کل کاپیاں":"Total copies"}</dt><dd>{Number.isFinite(total)?total:"—"}</dd></div>
       <div><dt>{ur?"مصنوعات کی کل قیمت":"Product subtotal"}</dt><dd>{invalid?"—":"PKR "+(cents*total/100).toFixed(2)}</dd></div></dl>
     <p className="shop-charge-note">{ur?"ترسیل اور ٹیکس کی تصدیق چیک آؤٹ پر ہوگی۔":"Delivery and tax are confirmed at checkout."}</p>
-    <p role="status">{status}</p><div className="shop-buy-actions"><button className="shop-primary" disabled={busy||invalid} onClick={()=>handleAction("/cart")}>{ur?"کارٹ میں شامل کریں":"Add to Cart"}</button>
-      <button className="shop-secondary" disabled={busy||invalid} onClick={()=>handleAction("/checkout")}>{ur?"ابھی خریدیں":"Buy Now"}</button></div>
+    <p role="status">{status}</p><div className="shop-buy-actions"><button className="shop-primary" disabled={busy||invalid} onClick={()=>handleAction(paths.cart)}>{ur?"کارٹ میں شامل کریں":"Add to Cart"}</button>
+      <button className="shop-secondary" disabled={busy||invalid} onClick={()=>handleAction(paths.checkout)}>{ur?"ابھی خریدیں":"Buy Now"}</button></div>
   </section>;
  }
- return <section dir={ur?"rtl":"ltr"}><h2>{ur?"سائز اور کاپیاں":"Sizes and copies"}</h2><p>{product.qr_type==="ice"?(ur?"ایمرجنسی":"Emergency"):"Lost"} · PKR {product.price_per_copy} {ur?"فی کاپی، تمام سائز":"per copy, all sizes"}</p><p>{ur?"ہر آئٹم کے لیے ایک منفرد QR، تمام کاپیاں اسی QR کو استعمال کریں گی۔":"One distinct QR per item. Every selected size and copy shares that identity."}</p><p>{ur?"زیادہ سے زیادہ مشترکہ کاپیاں":"Maximum combined copies"}: {product.max_order_copies}</p>{sizes.map((s,i)=><label className="copy-count" key={s.variant_id}>{product.variants[i].name}<input type="number" min={0} max={product.max_order_copies} value={s.copies} onChange={e=>setSizes(sizes.map((row,n)=>n===i?{...row,copies:Number(e.target.value)}:row))}/></label>)}<label className="check-field"><input type="checkbox" checked={separate} onChange={e=>setSeparate(e.target.checked)}/>{ur?"اس مصنوعہ کے لیے الگ QR شناخت بنائیں":"Create a separate QR identity for this product"}</label><p>{ur?"ورنہ اس مصنوعہ کی کاپیاں کارٹ کے موجودہ آئٹم میں شامل ہوں گی۔":"By default, copies merge into the existing cart item for this product."}</p><div style={{display:"flex",gap:"12px",alignItems:"center",flexWrap:"wrap",marginBlockStart:"1rem"}}><button type="button" className="button secondary" onClick={()=>handleAction("/cart")}>{ur?"کارٹ میں شامل کریں":"Add to cart"}</button><button type="button" className="button" onClick={()=>handleAction("/checkout")}>{ur?"ابھی خریدیں":"Buy now"}</button></div><p role="status">{status}</p></section>;
+ return <section dir={ur?"rtl":"ltr"}><h2>{ur?"سائز اور کاپیاں":"Sizes and copies"}</h2><p>{product.qr_type==="ice"?(ur?"ایمرجنسی":"Emergency"):"Lost"} · PKR {product.price_per_copy} {ur?"فی کاپی، تمام سائز":"per copy, all sizes"}</p><p>{ur?"ہر آئٹم کے لیے ایک منفرد QR، تمام کاپیاں اسی QR کو استعمال کریں گی۔":"One distinct QR per item. Every selected size and copy shares that identity."}</p><p>{ur?"زیادہ سے زیادہ مشترکہ کاپیاں":"Maximum combined copies"}: {product.max_order_copies}</p>{sizes.map((s,i)=><label className="copy-count" key={s.variant_id}>{product.variants[i].name}<input type="number" min={0} max={product.max_order_copies} value={s.copies} onChange={e=>setSizes(sizes.map((row,n)=>n===i?{...row,copies:Number(e.target.value)}:row))}/></label>)}<label className="check-field"><input type="checkbox" checked={separate} onChange={e=>setSeparate(e.target.checked)}/>{ur?"اس مصنوعہ کے لیے الگ QR شناخت بنائیں":"Create a separate QR identity for this product"}</label><p>{ur?"ورنہ اس مصنوعہ کی کاپیاں کارٹ کے موجودہ آئٹم میں شامل ہوں گی۔":"By default, copies merge into the existing cart item for this product."}</p><div style={{display:"flex",gap:"12px",alignItems:"center",flexWrap:"wrap",marginBlockStart:"1rem"}}><button type="button" className="button secondary" onClick={()=>handleAction(paths.cart)}>{ur?"کارٹ میں شامل کریں":"Add to cart"}</button><button type="button" className="button" onClick={()=>handleAction(paths.checkout)}>{ur?"ابھی خریدیں":"Buy now"}</button></div><p role="status">{status}</p></section>;
 }
 
 type QuotedItem={product_name:string;qr_type:string;quantity:number;unit_price:string;line_total:string;sizes:{name:string;copies:number}[]};
 type Quote={quote_id:string;expires_at:string;subtotal_pkr:string;shipping_pkr:string;tax_pkr:string;total_pkr:string;currency_code:"PKR";items:QuotedItem[];identity_count:number;payment_instructions:PaymentInstructions};
-export function ItemCheckoutCart({products,language,checkout=false}:{products:CatalogProduct[];language:"en"|"ur";checkout?:boolean}){
- const ur=language==="ur",[items,setItems]=useState<ItemCart[]>([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[quote,setQuote]=useState<Quote|null>(null),[accepted,setAccepted]=useState(false),[confirmed,setConfirmed]=useState(false),[now,setNow]=useState(Date.now());
+export function ItemCheckoutCart({products,language,checkout=false,context="public"}:{products:CatalogProduct[];language:"en"|"ur";checkout?:boolean;context?:CommerceContext}){
+ const paths=commercePaths(context),ur=language==="ur",[items,setItems]=useState<ItemCart[]>([]),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[quote,setQuote]=useState<Quote|null>(null),[accepted,setAccepted]=useState(false),[confirmed,setConfirmed]=useState(false),[now,setNow]=useState(Date.now());
  const [address,setAddress]=useState({recipient_name:"",phone:"",address:"",city:"",province:"",postal_code:""}),[saved,setSaved]=useState<SavedAddress|null>(null);
  const keys=useRef(new Map<string,string>()),running=useRef(false),generation=useRef(0);
  useEffect(()=>{setItems(readItemCart());setLoaded(true);const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
@@ -122,7 +124,7 @@ export function ItemCheckoutCart({products,language,checkout=false}:{products:Ca
    const result = await send(`/me/checkout/item-quotes/${quote.quote_id}/confirm`, { accept_total: quote.total_pkr, accept_currency: "PKR" });
    if (typeof result.order_id !== 'string' || !uuid(result.order_id)) throw Error("PROVIDER_UNAVAILABLE");
    try { localStorage.removeItem(itemCartKey); } catch { /* My Orders can resume the confirmed order. */ }
-   location.replace(`/checkout?orderId=${result.order_id}`);
+   location.replace(paths.payment(result.order_id));
    return;
   } catch (error) {
    failure(error);
@@ -144,7 +146,7 @@ export function ItemCheckoutCart({products,language,checkout=false}:{products:Ca
      {items.map((item,index)=><div className="checkout-item-card" key={`${item.product_id}:${item.identity_group}`}>
       <div className="checkout-item-thumb"><CustomerIcon name="tag"/></div>
       <div className="checkout-item-info">
-       <h3>{catalog.get(item.product_id)?.name??(ur?"مصنوعہ دستیاب نہیں":"Product unavailable")}</h3>
+       <h3>{productTitle(catalog.get(item.product_id)?.name??"")||(ur?"مصنوعہ دستیاب نہیں":"Product unavailable")}</h3>
        <p className="checkout-item-meta">{item.identity_group?(ur?"الگ شناخت":"Separate identity"):(ur?"مشترکہ آئٹم":"Merged item")}</p>
        {item.sizes.map((s,n)=><div style={{display:"flex",alignItems:"center",gap:"0.5rem",margin:"0.4rem 0"}} key={s.variant_id}>
         <span className="checkout-item-meta">{catalog.get(item.product_id)?.variants.find(v=>v.variant_id===s.variant_id)?.name??(ur?"سائز دستیاب نہیں":"Size unavailable")}:</span>
@@ -155,7 +157,7 @@ export function ItemCheckoutCart({products,language,checkout=false}:{products:Ca
       </div>
      </div>)}
      <div style={{ marginTop: "1rem" }}>
-      <a className="button" href="/checkout">{ur?"چیک آؤٹ":"Continue to checkout"}</a>
+      <a className="button" href={paths.checkout}>{ur?"چیک آؤٹ":"Continue to checkout"}</a>
      </div>
     </div>
    </section>
@@ -171,11 +173,11 @@ export function ItemCheckoutCart({products,language,checkout=false}:{products:Ca
       {items.map((item,index)=><div className="checkout-item-card" key={`${item.product_id}:${item.identity_group}`}>
        <div className="checkout-item-thumb"><CustomerIcon name="tag"/></div>
        <div className="checkout-item-info">
-        <h3>{catalog.get(item.product_id)?.name??(ur?"مصنوعہ دستیاب نہیں":"Product unavailable")}</h3>
+        <h3>{productTitle(catalog.get(item.product_id)?.name??"")||(ur?"مصنوعہ دستیاب نہیں":"Product unavailable")}</h3>
         <p className="checkout-item-meta">{item.identity_group?(ur?"الگ شناخت":"Separate identity"):(ur?"مشترکہ آئٹم":"Merged item")}</p>
         <div style={{display:"flex",flexWrap:"wrap",gap:"0.75rem",margin:"0.4rem 0"}}>
          {item.sizes.map(s=><span key={s.variant_id} style={{fontSize:"0.85rem",background:"#f5eee6",padding:"0.2rem 0.6rem",borderRadius:"8px"}}>
-          {catalog.get(item.product_id)?.variants.find(v=>v.variant_id===s.variant_id)?.name}: <strong>{s.copies} {ur?"کاپیاں":"copies"}</strong>
+          {formatSizeLabel(catalog.get(item.product_id)?.variants.find(v=>v.variant_id===s.variant_id)?.name??"")}: <strong>{s.copies} {ur?"کاپیاں":"copies"}</strong>
          </span>)}
         </div>
        </div>
@@ -288,7 +290,7 @@ export function ItemCheckoutCart({products,language,checkout=false}:{products:Ca
 
       <div className="checkout-trust-badge">
        <CustomerIcon name="shield"/>
-       <span>{ur?"بینک / راست تصدیق شدہ آرڈر":"Bank & Raast Verified Checkout"}</span>
+       <span>{ur?"بینک یا راست ٹرانسفر؛ ادائیگی کی تصدیق ہماری ٹیم کرتی ہے":"Bank or Raast transfer; our team verifies your payment"}</span>
       </div>
      </div>
     </aside>

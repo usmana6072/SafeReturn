@@ -450,7 +450,8 @@
   padding-inline: max(var(--sr-gutter),env(safe-area-inset-left),calc((100% - 1440px)/2)) max(var(--sr-gutter),env(safe-area-inset-right),calc((100% - 1440px)/2));
 }
 /* globals.css sets .brand colour/size with !important; these overrides are scoped to the portal header. */
-.customer-portal .portal-header .brand { font-family: var(--sr-font-sans) !important; min-height: 44px; color: #fff !important; gap: .5rem !important; letter-spacing: -.03em; font-size: 1.25rem !important; font-weight: 700 !important; }
+.customer-portal .portal-header .brand { font-family: var(--sr-font-sans) !important; min-height: 44px; color: #fff !important; gap: .5rem !important; letter-spacing: -.03em; font-size: min(1.25rem, 7vw) !important; font-weight: 700 !important; min-width: 0; }
+/* The wordmark is a logotype: capped to the viewport so 200% text zoom at 320px cannot push the bell and avatar off-screen (WCAG 1.4.4 / 1.4.10). */
 .customer-portal .brand img { border-radius: 8px; background: #fff; width: 32px; height: 32px; }
 .customer-portal .header-controls { display: flex; align-items: center; gap: var(--sr-space-1); margin-inline-start: auto; }
 .customer-portal .header-controls a { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; transition: background-color var(--sr-dur-fast) var(--sr-ease); }
@@ -479,7 +480,7 @@ html:has(.customer-portal) { scroll-padding-bottom: var(--sr-content-bottom); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .customer-portal .portal-nav { background: rgba(250,247,243,.97); } }
 .customer-portal .portal-nav :is(a,button) {
-  position: relative; min-width: 0; min-height: 44px; margin: 0; color: var(--sr-ink-3); background: transparent; box-shadow: none; border: 0; border-radius: 0;
+  position: relative; min-width: 0; min-height: 44px; margin: 0; color: var(--sr-ink-nav); background: transparent; box-shadow: none; border: 0; border-radius: 0;
   display: flex; align-items: center; gap: .65rem; font-weight: 500; font-size: .875rem; padding: .55rem .75rem; line-height: 1.3; overflow-wrap: anywhere; transition: color var(--sr-dur-fast) var(--sr-ease);
 }
 .customer-portal .portal-nav > :is(a,button) { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; font-size: 11px; font-weight: 500; }
@@ -514,7 +515,7 @@ html[dir=rtl] .customer-portal .portal-nav > :is(a,button).active::after, .custo
 /* Desktop: 232px sidebar, fluid content up to 1200px */
 @media (min-width: 800px) {
   .customer-portal .layout { display: grid; grid-template-columns: var(--sr-sidebar-w) minmax(0,1fr); grid-template-areas: "nav main"; align-items: start; }
-  .customer-portal .portal-main { grid-area: main; max-width: calc(1200px + 2 * var(--sr-space-6)); margin-inline: 0; padding: var(--sr-space-6) var(--sr-space-6) var(--sr-space-8); }
+  .customer-portal .portal-main { grid-area: main; max-width: calc(var(--sr-content-wide) + 2 * var(--sr-space-6)); margin-inline: 0; padding: var(--sr-space-6) var(--sr-space-6) var(--sr-space-8); }
   .customer-portal .portal-nav {
     grid-area: nav; position: sticky; inset: auto; top: var(--sr-header-h); z-index: 1; height: auto; display: flex; flex-direction: column; gap: 2px; align-items: stretch;
     padding: var(--sr-space-4) var(--sr-space-3); min-height: calc(100dvh - var(--sr-header-h)); max-height: calc(100dvh - var(--sr-header-h)); overflow-y: auto;
@@ -540,85 +541,36 @@ html[dir=rtl] .customer-portal .portal-nav > :is(a,button).active::after, .custo
 @media (min-width: 800px) { .customer-portal .portal-main { padding-bottom: var(--sr-space-8); } }
 html[lang=ur] .customer-portal .portal-nav { letter-spacing: normal; }
 
-/* Customer dashboard */
-.customer-portal .dashboard { display: grid; gap: clamp(1.15rem,2.5vw,2rem); max-width: 70rem; margin-inline: auto; overflow-wrap: anywhere; container: dashboard / inline-size; }
-.dashboard .dash-welcome p { margin: 0; font-size: .94rem; }
-.dashboard .dash-welcome .dash-location { display: flex; align-items: center; gap: .45rem; font-size: .8125rem; font-weight: 650; color: var(--muted); margin-bottom: .45rem; }
-.dash-location svg { width: 15px; height: 15px; }
-.customer-portal .dash-welcome h1 { margin: 0 0 .3rem; font-size: clamp(1.45rem,4.4vw,1.625rem); line-height: 1.25; }
-.customer-portal .dashboard h2 { margin: 0 0 .7rem; font-size: 1.125rem; line-height: 1.4; }
-.customer-portal .dashboard h3 { margin: 0; font-size: 1rem; line-height: 1.4; }
-.dash-metrics, .dash-actions, .dash-panels { display: grid; gap: .6rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.dash-metric, .dash-panel { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--shadow); min-width: 0; }
-.dash-metric { padding: .8rem; }
-.metric-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .45rem; }
-.metric-top strong { order: -1; font-size: 1.8rem; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
-.metric-icon, .item-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #f8e9dd; color: #80452f; flex: none; }
-.metric-icon svg { width: 18px; height: 18px; }
-.metric-label { font-size: .9rem; font-weight: 650; line-height: 1.45; }
-.customer-portal .dash-metric small { display: block; font-size: .8125rem; line-height: 1.5; }
-.customer-portal .dash-metric.has-unread small { color: var(--danger); }
-.dash-metric.has-unread small::before { content: ""; display: inline-block; vertical-align: middle; width: 6px; height: 6px; border-radius: 50%; margin-inline-end: .35rem; background: currentColor; }
-.dash-metric:first-child { background: var(--navy); color: var(--paper); border-color: var(--navy); }
-.dash-metric:first-child .metric-icon { background: #594145; color: var(--accent); }
-.customer-portal .dash-metric:first-child small { color: var(--accent); }
-.dash-actions a { min-width: 0; display: flex; align-items: center; gap: .65rem; padding: .7rem; min-height: 50px; line-height: 1.4;
-  color: var(--navy); background: var(--paper); border: 1px solid var(--line); border-radius: 11px; font-size: .9rem; font-weight: 650; }
-.dash-actions a svg { color: #80452f; }
-.dash-actions a:first-child { background: #89482f; border-color: #89482f; color: white; }
-.dash-actions a:first-child svg { color: #fff0de; }
-.dash-actions a:hover, .dash-actions a:active { border-color: var(--teal-hover); background: #f7e6d8; }
-.dash-actions a:first-child:hover, .dash-actions a:first-child:active { background: #723b28; }
-.dash-panels { grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
-.dash-panel { padding: 1rem 1rem 0; }
-.dash-list { list-style: none; padding: 0; margin: 0; }
-.dash-list li { padding-block: .7rem; border-top: 1px solid var(--line); }
-.dash-item { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.dash-item > div { min-width: 0; }
-.dashboard .dash-list p, .dashboard .dash-empty p, .dashboard .dash-note, .dashboard .dash-error p { margin: .2rem 0; color: var(--muted); font-size: .875rem; }
-.dash-row, .order-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .6rem; }
-.dash-row { margin-top: .3rem; }
-.dash-status { display: inline-block; border-radius: 6px; padding: .2rem .5rem; font-size: .8125rem; line-height: 1.45; color: #574248; background: #f1e9e3; font-weight: 600; }
-.dash-status.payment { background: #f7e6cf; color: #633d24; }
-.dash-link { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: .4rem; color: #83442f; font-size: .875rem; font-weight: 650; }
-.dash-link:hover, .dash-link:active, .activity-list a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.dash-link svg, .activity-list .directional { width: 16px; height: 16px; }
-.panel-footer { border-top: 1px solid var(--line); margin-top: .25rem; padding-block: .2rem; }
-.activity-list a { min-height: 44px; }
-.activity-list .directional { margin-inline-start: auto; color: var(--muted); }
-.activity-list strong { display: block; line-height: 1.45; font-size: .94rem; }
-.activity-list time { display: block; color: var(--muted); font-size: .8125rem; }
-.order-preview time { font-size: .94rem; font-weight: 650; }
-.order-preview strong { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
-.order-statuses { display: flex; flex-wrap: wrap; gap: .35rem; }
-.dash-empty { padding: .85rem 0; border-top: 1px solid var(--line); }
-.dash-empty > svg { color: #80452f; margin-bottom: .45rem; }
-.dashboard .dash-note { margin-block: .55rem; }
-.dash-error { padding-block: .5rem; }
-.customer-portal .dashboard .dash-error button { margin: .35rem 0 0; color: #713921; }
-.dash-loading i { display: block; height: .85rem; width: 55%; margin-block: .5rem; border-radius: 5px; background: #e8dbd2; }
-.dash-loading .dash-welcome i:nth-child(2) { width: min(70%,20rem); height: 1.7rem; }
-.dash-loading .dash-welcome i:first-child { width: 6rem; }
-.dash-loading .dash-metric { min-height: 6.7rem; }
-.dash-loading .dash-metric i:first-child { width: 2.5rem; height: 1.75rem; }
-.dash-loading .dash-metric:first-child i { background: #6d5559; }
-.dash-loading .dash-actions i { width: 100%; height: 3.2rem; margin: 0; }
-.dash-loading .dash-panel { min-height: 10rem; }
-.customer-portal[dir=rtl] .dashboard :is(h1,h2,h3,.metric-label,.dash-link,.dash-actions a) { letter-spacing: normal; line-height: 1.65; }
-@media (min-width: 600px) {
-  .dash-actions, .dash-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .dash-metric { padding: 1rem; }
-}
+/* Customer Portal Refinement — Phase 1 (CP.01.05–07): shell alignment and shared-page compatibility. */
 @media (min-width: 800px) {
-  .customer-portal .dash-welcome h1 { font-size: 2rem; }
+  /* Logo starts on the same line as the sidebar icons (layout edge + 12px nav padding + 12px item padding). */
+  .customer-portal .portal-header {
+    padding-inline: max(24px, env(safe-area-inset-left), calc((100% - 1504px) / 2 + 24px)) max(24px, env(safe-area-inset-right), calc((100% - 1504px) / 2 + 24px));
+  }
 }
-@container dashboard (min-width: 42rem) {
-  .dash-actions, .dash-metrics, .dash-panels { gap: 1rem; }
-  .dash-panels { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
-  .dash-panel { padding: 1.2rem 1.3rem 0; }
-  .recent-orders { grid-column: 1 / -1; }
-  .recent-orders .dash-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
-  .recent-orders .dash-list li { padding-inline: 1rem; border-inline-start: 1px solid var(--line); }
-  .recent-orders .dash-list li:first-child { padding-inline-start: 0; border-inline-start: 0; }
-  .recent-orders .dash-row { align-items: start; flex-direction: column; gap: .3rem; }
-}
+/* The sidebar scrolls, so an outset focus ring would be clipped at its edges; draw it inside instead. */
+.customer-portal .portal-nav :is(a,button):focus-visible { outline: 2px solid var(--sr-primary); outline-offset: -2px; }
+.customer-portal .portal-nav .nav-sheet :is(a,button):focus-visible { outline-offset: -2px; }
+
+/* Shared commerce pages (shop, product, cart, checkout) follow the portal's width system and ground
+   colour instead of the storefront's centred 72rem column and its own cream background. */
+.customer-portal.sr-theme:has(:is(.shop-screen, .cart-screen, .checkout-screen)) { background: var(--sr-bg); }
+.customer-portal .portal-main > :is(.shop-screen, .cart-screen, .checkout-screen),
+.customer-portal .portal-main > .page-enter > :is(.shop-screen, .cart-screen, .checkout-screen) { max-width: var(--sr-content-wide); margin-inline: 0; }
+/* Product details: gallery column + purchase column only split when the main column is wide enough
+   beside the sidebar; the storefront keeps its own breakpoints. */
+.customer-portal .shop-detail { padding-block-start: 0; }
+
+/* Generic portal loading state (CP.01.12): heading + toolbar + card grid, shimmer from the design system. */
+.customer-portal .portal-loading { display: grid; gap: var(--sr-space-5); }
+.customer-portal .portal-loading-head { display: grid; gap: var(--sr-space-2); }
+.customer-portal .portal-loading-head .ui-skeleton:first-child { width: min(260px, 70%); height: 32px; }
+.customer-portal .portal-loading-head .ui-skeleton:last-child { width: min(380px, 90%); height: 16px; }
+.customer-portal .portal-loading-grid { display: grid; gap: var(--sr-space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.customer-portal .portal-loading-card { display: grid; gap: var(--sr-space-3); min-height: 168px; padding: var(--sr-space-4); border: 1px solid var(--sr-border); border-radius: var(--sr-radius-card); background: var(--sr-surface); }
+.customer-portal .portal-loading-card .ui-skeleton { height: 14px; }
+.customer-portal .portal-loading-card .ui-skeleton:first-child { width: 40px; height: 40px; border-radius: var(--sr-radius-control); }
+.customer-portal .portal-loading-card .ui-skeleton:nth-child(2) { width: 60%; height: 18px; }
+.customer-portal .portal-loading-card .ui-skeleton:last-child { width: 80%; }
+
+/* Customer dashboard: moved to components/dashboard.css (CP.02). */

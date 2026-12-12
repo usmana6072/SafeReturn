@@ -5,6 +5,7 @@ import type { CatalogProduct } from "../lib/catalog";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import { cloudinarySrcSet, cloudinaryUrl } from "../lib/home-media";
 import { createRevealObserver } from "../lib/home-reveal";
+import { productKind } from "../lib/product-display";
 import { HomeIcon } from "./home-visual";
 
 // Promotional sticker templates, matched to products by the API's qr_type (never by position).
@@ -21,16 +22,7 @@ function promoFor(product: CatalogProduct) {
 function productTitle(name: string) {
   return name.split(/\s[–—-]\s/)[0].replace(/^SafeReturn\s+/i, "").trim() || name;
 }
-/**
- * Display-only formatting of an API variant name: "size- 25 ✖ 30" → "25 × 30".
- * The numbers are never changed; a unit is shown only when the name itself contains one.
- * Names that are not "A x B" are shown as received (minus a leading "size" label).
- */
-export function formatSizeLabel(name: string) {
-  const match = name.match(/(\d+(?:[.,]\d+)?)\s*(?:[x×✕✖*]|by)\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|in(?:ch(?:es)?)?)?/i);
-  if (!match) return name.replace(/^\s*size\s*[-:–]?\s*/i, "").trim() || name;
-  return `${match[1]} × ${match[2]}${match[3] ? " " + match[3].toLowerCase() : ""}`;
-}
+export { formatSizeLabel } from "../lib/product-display";
 function cents(value: string) {
   return BigInt(value.replace(".", ""));
 }
@@ -167,6 +159,7 @@ export function HomeShowcase({
           const priceNote = single ? (ur ? "فی کاپی" : "per copy") : (ur ? "سے شروع" : "from");
           const ordering = canOrder(product);
           const title = productTitle(product.name);
+          const kind = productKind(product, ur);
           return (
             <li className="pp" id={product.qr_type ? `product-${product.qr_type}` : undefined} key={product.product_id} data-type={product.qr_type ?? "other"} data-promo={promo ? "true" : undefined}>
               <div className="pp-visual">
@@ -207,6 +200,7 @@ export function HomeShowcase({
                   )}
                 </div>
               </div>
+              {kind && <p className={`pp-kind pp-kind--${kind.kind}`}><HomeIcon name={kind.icon} /><span>{kind.label}</span></p>}
               <h3 className="pp-title" dir="auto"><a className="home-product-link" href={detail}><Words text={title} /></a></h3>
               <div className="pp-foot">
                 <p className="home-product-price">
@@ -214,15 +208,10 @@ export function HomeShowcase({
                   <span>{priceNote}</span>
                 </p>
                 <div className="pp-actions">
-                  <a className="home-button home-primary is-compact" href={detail}>
-                    <span>{ur ? "مصنوعہ دیکھیں" : "View product"}</span>
+                  <a className="home-button home-primary is-compact" href={ordering ? detail + "#order" : detail}>
+                    <span>{ordering ? (ur ? "منتخب کریں اور آرڈر کریں" : "Choose & order") : (ur ? "مصنوعہ دیکھیں" : "View product")}</span>
                     <HomeIcon name="arrow" />
                   </a>
-                  {ordering ? (
-                    <a className="home-button home-ghost is-compact" href={detail + "#order"}>{ur ? "آرڈر کریں" : "Order"}</a>
-                  ) : (
-                    <button type="button" className="home-button home-ghost is-compact" disabled>{ur ? "آرڈر کریں" : "Order"}</button>
-                  )}
                 </div>
                 {!ordering && <p className="home-product-availability">{checkoutUnavailableMessage(product, language)}</p>}
               </div>

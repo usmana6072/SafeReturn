@@ -45,6 +45,7 @@ export async function submitFinderMessage(
     }, undefined, String(formData.get("idempotency_key") ?? ""));
     return JSON.stringify({ status: receipt.status === "accepted" ? "accepted" : "unavailable" });
   } catch (error) {
-    return JSON.stringify({ status: error instanceof ApiError && error.status === 422 ? "invalid_contact" : "unavailable" });
+    const status = error instanceof ApiError ? (error.status === 422 ? "invalid_contact" : error.status === 429 ? "limited" : "unavailable") : "unavailable"; // "limited": too many attempts, said plainly instead of "could not be submitted"
+    return JSON.stringify({ status });
   }
 }

@@ -4,7 +4,7 @@ import { useActionState, useId, useRef, useState } from "react";
 import { submitFinderMessage } from "../app/q/[token]/finder-message";
 import { ContactChallenge } from "./contact-challenge";
 
-type FinderState = { status: "idle" | "accepted" | "unavailable" | "invalid_contact" };
+type FinderState = { status: "idle" | "accepted" | "unavailable" | "invalid_contact" | "limited" };
 
 function parse(value: string): FinderState {
   try {
@@ -236,6 +236,7 @@ export function FinderMessageForm({
             : "The message could not be submitted right now."}
         </p>
       )}
+      {state.status === "limited" && <p role="alert" className="form-notice">{ur ? "کوششیں بہت زیادہ ہو گئی ہیں۔ پیغام نہیں بھیجا گیا۔ کچھ دیر بعد دوبارہ کوشش کریں۔" : "Too many attempts. Your message was not sent. Please wait a few minutes and try again."}</p>}
       {state.status === "invalid_contact" && <p role="alert" className="form-notice">{ur ? "درست ای میل یا ملکی کوڈ کے ساتھ فون نمبر درج کریں، پیغام اور رضامندی بھی چیک کریں۔" : "Enter a valid email or phone number with country code, and check your message and consent."}</p>}
       <button
         type="submit"

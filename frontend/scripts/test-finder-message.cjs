@@ -22,9 +22,10 @@ async function main() {
   data.set('accuracy_m', '150000');
   assert.equal(await send(), 'accepted'); assert.equal(calls[2][2].location.accuracy_m, null);
   failure = new ApiError('http', 422); assert.equal(await send(), 'invalid_contact');
-  for (const error of [new ApiError('http', 503), new ApiError('http', 429), new Error('timeout')]) {
+  for (const error of [new ApiError('http', 503), new Error('timeout')]) {
     failure = error; assert.equal(await send(), 'unavailable');
   }
+  failure = new ApiError('http', 429); assert.equal(await send(), 'limited'); // Phase 6: rate limiting is reported as such, still never as accepted
   failure = null; receipt = { status: 'unexpected' }; assert.equal(await send(), 'unavailable');
   console.log('PASS finder action: confirmed saves only, validation, failures and stable retries');
 }

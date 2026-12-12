@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { safeReturnPath } from "../../lib/safe-return";
 import { Suspense } from "react";
 import { customerSession, unreadMessages } from "../../lib/customer-dashboard";
 import { CustomerShell, Unavailable, initialsOf } from "../../components/customer";
@@ -17,7 +19,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const ur = await getLanguage() === "ur";
   let session;
   try { session = await customerSession(); } catch { return <CustomerShell ur={ur}><Unavailable ur={ur} /></CustomerShell>; }
-  if (!session) redirect("/login");
+  if (!session) {
+    // Bookmarked or refreshed portal URLs return to the same page after login (CP.01.03, scenario E).
+    const from = safeReturnPath((await headers()).get("x-sr-path"));
+    redirect(from ? `/login?returnTo=${encodeURIComponent(from)}` : "/login");
+  }
   const unread = <Suspense fallback={null}><UnreadIndicator token={session.token} ur={ur}/></Suspense>;
   return <CustomerShell ur={ur} unread={unread} initials={initialsOf(session.user.user_metadata?.display_name)}>{children}</CustomerShell>;
 }

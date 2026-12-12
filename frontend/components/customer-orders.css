@@ -86,10 +86,10 @@
 .orders-loading .orders-card i:last-child { height:2.75rem; border-radius:99px; }
 @container orders (min-width:35rem) { .orders-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container orders (min-width:59rem) { .orders-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .orders-detail-grid { grid-template-columns:minmax(0,1fr) minmax(17rem,.65fr); gap:1.4rem; } .orders-price-summary { position:sticky; top:1rem; } }
-@media(max-width:799px) {
-  .customer-portal:has(.orders-screen) .portal-nav { margin:.5rem max(.5rem,env(safe-area-inset-right)) max(.4rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left)); bottom:max(.4rem,env(safe-area-inset-bottom)); padding:.25rem; border:1px solid #4b3e3a; border-radius:24px; background:#302827; box-shadow:0 5px 20px #31262435; }
-  .customer-portal:has(.orders-screen) .portal-nav > :is(a,button) { background:transparent; color:#faf3ed; border-radius:19px; }
-  .customer-portal:has(.orders-screen) .portal-nav > .active { background:#594842; color:white; }
-}
+/* Portal tab bar: uses the shared docked glass style from customer-portal.css on every page (CP.01.07). */
 .customer-portal[dir=rtl] .orders-screen :is(h1,h2,h3) { letter-spacing:normal; line-height:1.6; }
 @media(prefers-reduced-motion:reduce) { .orders-screen * { transition:none!important; } }
+
+/* Phase 5: the one thing the customer has to do next, shown where they look first. Warning tone only because it is a real action. */
+.orders-action-needed { display:grid; gap:.6rem; justify-items:start; margin:.25rem 0; padding:.9rem 1rem; border:1px solid var(--sr-border, #E6DCD4); border-inline-start:4px solid var(--sr-warning, #B7791F); border-radius:12px; background:var(--sr-warning-tint, #FBF3E2); }
+.orders-action-needed p { margin:0; color:var(--sr-ink, #2A1D18); }

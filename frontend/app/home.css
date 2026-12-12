@@ -238,7 +238,8 @@ html[dir=rtl] .home-progress { transform-origin: 100% 50% }
 .home-purpose-lost { background: linear-gradient(160deg, #F7EDE6 0%, var(--sr-primary-tint) 100%); border: 1px solid #EAD9CE; color: var(--sr-ink) }
 .home-purpose-ice { background: linear-gradient(160deg, #33231D 0%, var(--sr-espresso) 100%); color: var(--sr-on-espresso) }
 .home-purpose-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--sr-primary); color: #fff }
-.home-purpose-ice .home-purpose-icon { background: var(--sr-ice) }
+/* Emergency ICE uses the calm teal accent, not the red reserved for real warnings (CP.04.11). */
+.home-purpose-ice .home-purpose-icon { background: var(--sr-emergency, #1F6B63) }
 .home-purpose-icon svg { width: 22px; height: 22px }
 .home-page .home-purpose h3 { margin-top: 8px; font-family: var(--home-display); font-weight: 400; font-size: clamp(34px, 1.6vw + 26px, 48px); line-height: 1.04; letter-spacing: -.02em }
 .home-purpose-text { margin: 0; font-size: 17px; line-height: 1.5; color: var(--sr-ink-2); max-width: 28rem }
@@ -294,10 +295,15 @@ html[dir=rtl] .pp { --ex: calc(var(--ex0) * -1) }
 .pp-title a:hover { color: var(--pp-accent) }
 .pp-foot { margin-top: auto; padding-top: 14px; display: grid; gap: 14px }
 .pp-title + .pp-foot { margin-top: 14px }
-.pp-actions { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px }
+.pp-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
+.home-page .pp-kind { display: inline-flex; align-items: center; gap: 8px; margin: 18px 0 0; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--home-ink-2, #5A4C44) }
+.pp-kind svg { width: 18px; height: 18px; flex: none }
+.home-page .pp-kind--lost { color: var(--sr-lost, #7A3B24) }
+.home-page .pp-kind--ice { color: var(--sr-emergency, #1F6B63) }
+.pp-kind + .pp-title { margin-top: 8px }
 .pp-actions .home-button { width: 100% }
 @supports (grid-template-rows: subgrid) {
-  .pp { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0 }
+  .pp { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0 }
   .pp-title + .pp-foot { margin-top: 14px; align-self: end }
 }
 .home-product-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 15px; color: var(--sr-ink-2) }
@@ -312,7 +318,7 @@ html[dir=rtl] .pp { --ex: calc(var(--ex0) * -1) }
 @media (min-width: 760px) {
   /* A lone product gets the whole row: visual and information side by side */
   .home-showcase[data-count="1"] .pp { display: grid; grid-row: auto; grid-template: auto / minmax(0, 1.05fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 64px); align-content: center }
-  .home-showcase[data-count="1"] .pp-visual { grid-column: 1; grid-row: 1 / span 3 }
+  .home-showcase[data-count="1"] .pp-visual { grid-column: 1; grid-row: 1 / span 4 }
   .home-showcase[data-count="1"] .pp > :not(.pp-visual) { grid-column: 2 }
   .home-showcase[data-count="1"] .pp-title { align-self: end }
 }

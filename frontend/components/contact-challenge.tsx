@@ -13,7 +13,7 @@ export function ContactChallenge({siteKey,action,binding,ur,onToken}:{siteKey:st
     return ()=>{if(widget.current && window.turnstile)window.turnstile.remove(widget.current);};
   },[ready,siteKey,action,binding,ur,onToken]);
   return <><Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={()=>setReady(true)} onError={()=>setFailed(true)} />
-    <div ref={container} aria-label={ur?"رابطے کی تصدیق":"Contact verification"}/>
+    <div ref={container} role="group" aria-label={ur?"رابطے کی تصدیق":"Contact verification"}/>
     {failed && <p role="alert">{ur?"تصدیق دستیاب نہیں۔ دوبارہ کوشش کریں۔":"Verification is unavailable. Please try again."}</p>}
   </>;
 }

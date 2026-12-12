@@ -6,8 +6,8 @@ import {CustomerIcon} from "./customer-icon";
 import {accountCopy} from "../lib/account-copy";
 import {uuid} from "../lib/qr-contract";
 export function CustomerPrivacyExports({ur,items,id,setId,confirmed,setConfirmed,busy,notice,perform}:{ur:boolean;items:ExportStatus[];id:string;setId:(value:string)=>void;confirmed:boolean;setConfirmed:(value:boolean)=>void;busy:boolean;notice:string;perform:(action:string,row?:ExportStatus)=>Promise<void>}){
- const c=accountCopy(ur),[invalid,setInvalid]=useState(false),[copy,setCopy]=useState("");
- async function copyReference(value:string){try{await navigator.clipboard.writeText(value);setCopy(c.copied);}catch{setCopy(c.copyFailed);}}
+ const c=accountCopy(ur),[invalid,setInvalid]=useState(false),[copy,setCopy]=useState<{id:string;message:string}|null>(null);
+ async function copyReference(value:string){try{await navigator.clipboard.writeText(value);setCopy({id:value,message:c.copied});}catch{setCopy({id:value,message:c.copyFailed});}setTimeout(()=>setCopy(null),3000);}
  return <section className="settings-screen settings-export"><Link className="settings-back" href="/account"><CustomerIcon name="arrow"/>{c.back}</Link><header className="settings-intro"><h1>{c.exportTitle}</h1><p>{c.exportIntro}</p></header>
  <div className="settings-grid"><section className="settings-panel"><span className="settings-feature-icon"><CustomerIcon name="box"/></span><h2>{c.exportRequest}</h2><p className="settings-note">{c.exportTiming}</p>
  <label className="settings-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event=>setConfirmed(event.target.checked)}/><span>{c.exportConfirm}</span></label>
@@ -22,7 +22,7 @@ export function CustomerPrivacyExports({ur,items,id,setId,confirmed,setConfirmed
  const states=c.exportStates as Record<string,string>,label=states[row.status]??(ur?"معاونت سے حالت معلوم کریں":"Contact Support for Status"),expired=!!row.expires_at&&Date.parse(row.expires_at)<=Date.now();
  return <article className="settings-export-result" key={row.request_id}><span className={"settings-verification "+(row.status==="ready"&&!expired?"verified":"")}><CustomerIcon name={row.status==="ready"?"check":"pending"}/>{label}</span>
  <p className="settings-note">{c.requestAgain}</p><div className="settings-reference"><code dir="ltr">{row.request_id}</code><button className="settings-secondary" onClick={()=>void copyReference(row.request_id)}><CustomerIcon name="copy"/>{c.copy}</button></div>
- {copy&&<p className="settings-note" role="status">{copy}</p>}
+ <p className="settings-note" role="status">{copy?.id===row.request_id?copy.message:""}</p>
  {row.expires_at&&Number.isFinite(Date.parse(row.expires_at))&&<p className="settings-note">{c.expires}: <time dateTime={row.expires_at}>{new Intl.DateTimeFormat(ur?"ur-PK":"en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Karachi"}).format(new Date(row.expires_at))}</time></p>}
  {row.status==="ready"&&<button className="settings-primary" disabled={busy||!confirmed||expired} onClick={()=>void perform("download",row)}>{busy?c.working:c.downloadReady}</button>}
  {row.categories&&<details className="settings-disclosure"><summary>{ur?"برآمد کی تفصیلات":"Export Details"}</summary><dl className="settings-export-details">{Object.entries(row.categories).map(([name,category])=><div key={name}><dt>{name.replace(/_/g," ")}</dt><dd>{category.disposition.replace(/_/g," ")} · {category.reason_code.replace(/_/g," ")}{category.source_count!==null&&<> · {category.source_count}</>}</dd></div>)}</dl></details>}

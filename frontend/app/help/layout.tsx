@@ -1,0 +1,7 @@
+import { StorefrontShell } from "../../components/storefront-shell";
+
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  return <StorefrontShell>{children}</StorefrontShell>;
+}

@@ -1,3 +1,4 @@
+import { loginRedirect } from "../../../lib/safe-return";
 import { redirect } from "next/navigation";
 import { verifiedSession } from "../../../lib/auth/server";
 import { getLanguage } from "../../../lib/i18n";
@@ -9,6 +10,6 @@ export default async function Page() {
   const ur = await getLanguage() === "ur";
   let session;
   try { session = await verifiedSession(); } catch { return <CustomerShell ur={ur}><Unavailable ur={ur}/></CustomerShell>; }
-  if (!session) redirect("/login");
+  if (!session) redirect(loginRedirect("/account/shipping-addresses"));
   return <CustomerShell ur={ur}><ShippingAddresses ur={ur}/></CustomerShell>;
 }
