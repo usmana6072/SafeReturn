@@ -19,14 +19,21 @@ export async function submitFinderMessage(
     && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
   const rawAccuracy = String(formData.get("accuracy_m") ?? "").trim();
   const accuracy = rawAccuracy ? Number(rawAccuracy) : null;
+  const capturedAt = formData.get("captured_at");
+  const consent = formData.get("location_consent") === "on";
+  if (consent && (!hasCoordinates || (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100000))
+    || (capturedAt !== null && (typeof capturedAt !== "string" || !Number.isFinite(Date.parse(capturedAt)))))) {
+    return JSON.stringify({ status: "invalid_location" });
+  }
   const location =
-    formData.get("location_consent") === "on" && hasCoordinates
+    consent
       ? {
           latitude,
           longitude,
-          accuracy_m: accuracy !== null && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100000
-            ? accuracy
-            : null,
+          accuracy_m: accuracy,
+          ...(typeof capturedAt === "string" && Number.isFinite(Date.parse(capturedAt))
+            ? { captured_at: new Date(capturedAt).toISOString() }
+            : {}),
         }
       : null;
   try {
@@ -40,7 +47,7 @@ export async function submitFinderMessage(
       consent_version: "finder-public-v1",
       contact_consent_accepted: formData.get("contact_consent_accepted") === "on",
       location,
-      location_consent: formData.get("location_consent") === "on",
+      location_consent: location !== null,
       turnstile_token: formData.get("cf-turnstile-response") || null,
     }, undefined, String(formData.get("idempotency_key") ?? ""));
     return JSON.stringify({ status: receipt.status === "accepted" ? "accepted" : "unavailable" });

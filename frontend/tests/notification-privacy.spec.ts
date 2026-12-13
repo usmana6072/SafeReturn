@@ -21,13 +21,12 @@ test("denied location leaves a keyboard-submittable form and truthful receipt", 
   const form = page.locator("form[data-finder-message]");
   await expect(form).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, "fixtureLocationRequests"))).toBe(0);
-  const location = form.getByRole("checkbox", { name: /Share my one-time location/ });
-  await expect(location).toHaveAccessibleDescription(/shared once with this item's owner/);
+  const location = form.getByRole("button", { name: "Use my current location" });
+  await expect(location).toHaveAccessibleDescription(/shared once with this item's registered owner/);
   await location.focus();
   await page.keyboard.press("Space");
-  await expect(location).not.toBeChecked();
-  await expect(form.getByRole("status")).toContainText("Location is unavailable");
-  await expect(form.locator('[name="latitude"]')).toHaveValue("");
+  await expect(form.getByRole("status")).toContainText("Location permission was denied");
+  await expect(form.locator('[name="latitude"]')).toHaveCount(0);
   await form.getByRole("textbox", { name: "Email", exact: true }).fill("finder@example.test");
   await form.getByRole("textbox", { name: "Message", exact: true }).fill("I found your keys near the entrance.");
   await form.getByRole("checkbox", { name: /I consent/ }).focus();
@@ -36,7 +35,7 @@ test("denied location leaves a keyboard-submittable form and truthful receipt", 
   await expect(submit).toBeEnabled();
   await submit.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Your message is saved. Email notification is not guaranteed.");
+  await expect(page.getByRole("status")).toContainText("Your message is saved in the owner's inbox");
 });
 
 test("challenge outage preserves typed data and never claims email delivery", async ({ page }) => {
@@ -68,7 +67,7 @@ test("public form has labels, touch targets and no private notification payload"
   }
   await form.getByRole("textbox", { name: "Email", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(form.getByRole("textbox", { name: "Phone", exact: true })).toBeFocused();
+  await expect(form.getByRole("button", { name: /select country/i })).toBeFocused();
   for (const response of [await request.get(path), await request.get(path, { headers: { RSC: "1" } })]) {
     const html = await response.text();
     for (const privateValue of ["PRIVATE-FINDER-MESSAGE", "original-owner@example.test", "recipient_email_snapshot_ciphertext", "provider_message_id"]) expect(html).not.toContain(privateValue);

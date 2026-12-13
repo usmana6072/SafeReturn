@@ -2,10 +2,10 @@ import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 
 // One maintained SDK adapter for proxy, actions and callback; no browser client.
 export function createAuthClient(configuration: { url: string; key: string },
-  cookies: CookieMethodsServer, fetchImpl: typeof fetch = fetch) {
+  cookies: CookieMethodsServer, fetchImpl: typeof fetch = fetch, scope?: { name: string; path: string }) {
   return createServerClient(configuration.url, configuration.key, {
     cookieOptions: { httpOnly: true, secure: process.env.NODE_ENV === "production",
-      sameSite: "lax", path: "/" },
+      sameSite: "lax", path: "/", ...scope },
     cookies,
     global: { fetch: async (input, init) => {
       const response = await fetchImpl(input, {

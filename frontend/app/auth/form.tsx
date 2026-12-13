@@ -1,7 +1,7 @@
 "use client";
 
 import { SafeReturnLoader } from "../../components/safereturn-loader";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { submitIdentity, FormState, saveAccount } from "./actions";
 import type { Account } from "../../lib/auth/server";
@@ -10,6 +10,7 @@ const initial: FormState = { status: "idle" };
 function Notice({ state, ur, signup = false }: { state: FormState; ur: boolean; signup?: boolean }) {
   if (state.status === "idle") return null;
   const messages = {
+    mismatch: ur ? "پاس ورڈ ایک جیسے نہیں ہیں۔" : "Passwords do not match.",
     invalid: ur ? "درست معلومات درج کریں۔" : "Check your details and try again.",
     denied: signup
       ? (ur ? "اکاؤنٹ نہیں بنایا جا سکا۔ معلومات چیک کریں یا موجودہ اکاؤنٹ سے لاگ اِن کریں۔" : "Unable to create an account. Check your details or sign in to an existing account.")
@@ -28,6 +29,17 @@ export function IdentityForm({ mode, ur }: { mode: "login" | "signup"; ur: boole
   const signup = mode === "signup";
   const [state, action, pending] = useActionState(submitIdentity.bind(null, mode), initial);
   const [visible, setVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const password = useRef<HTMLInputElement>(null);
+  const confirmation = useRef<HTMLInputElement>(null);
+  const [confirmationError, setConfirmationError] = useState(false);
+  function checkConfirmation() {
+    const field = confirmation.current;
+    if (!field) return;
+    const mismatch = Boolean(field.value) && field.value !== password.current?.value;
+    field.setCustomValidity(mismatch ? (ur ? "پاس ورڈ ایک جیسے نہیں ہیں۔" : "Passwords do not match.") : "");
+    setConfirmationError(mismatch);
+  }
   return <>
     <form action={action} className="account-form">
       {signup && <label>{ur ? "پورا نام" : "Full name"}<input name="display_name"
@@ -35,13 +47,25 @@ export function IdentityForm({ mode, ur }: { mode: "login" | "signup"; ur: boole
       <label>{ur ? "ای میل" : "Email address"}<input name="email" type="email"
         autoComplete="email" required maxLength={254} /></label>
       <label>{ur ? "پاس ورڈ" : "Password"}<span className="password-field">
-        <input name="password" type={visible ? "text" : "password"} required
+        <input ref={password} onChange={checkConfirmation} name="password" type={visible ? "text" : "password"} required
           minLength={signup ? 12 : 1} maxLength={128}
           autoComplete={signup ? "new-password" : "current-password"} />
         <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>
           {visible ? (ur ? "چھپائیں" : "Hide") : (ur ? "دکھائیں" : "Show")}</button>
       </span></label>
       {signup && <p className="form-help">{ur ? "کم از کم ۱۲ حروف۔ ای میل کی تصدیق ضروری ہے۔" : "Use at least 12 characters. Email confirmation is required."}</p>}
+      {signup && <label>{ur ? "پاس ورڈ کی تصدیق کریں" : "Confirm Password"}<span className="password-field">
+        <input id="confirm-password" ref={confirmation} onChange={checkConfirmation} name="confirm_password"
+          type={confirmVisible ? "text" : "password"} required maxLength={128} autoComplete="new-password"
+          aria-invalid={confirmationError || undefined} aria-describedby={confirmationError ? "confirm-password-error" : undefined} />
+        <button type="button" aria-pressed={confirmVisible} aria-controls="confirm-password"
+          aria-label={ur ? "تصدیقی پاس ورڈ دکھائیں" : "Show confirmation password"} onClick={() => setConfirmVisible(!confirmVisible)}>
+          {confirmVisible ? (ur ? "چھپائیں" : "Hide") : (ur ? "دکھائیں" : "Show")}
+        </button>
+      </span></label>}
+      {confirmationError && <p className="form-notice" id="confirm-password-error" role="alert">
+        {ur ? "پاس ورڈ ایک جیسے نہیں ہیں۔" : "Passwords do not match."}
+      </p>}
       <Notice state={state} ur={ur} signup={signup} />
       <button className="button" type="submit" disabled={pending} aria-busy={pending}>
         {pending ? <SafeReturnLoader variant="inline" ur={ur}/>

@@ -3,11 +3,13 @@
 import base64
 import json
 import os
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from independent_finance_local import local_cluster
 from sqlalchemy import create_engine, text
 from test_health import ASGIClient
@@ -27,7 +29,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_submission_reaches_owner_inbox_and_structured_email():
-    with local_cluster("0058_finder_email_details") as (url, _, _):
+    with local_cluster("0077_finder_location_capture") as (url, _, _):
         db = Database(create_engine(url, hide_parameters=True))
         try:
             owner, other = uuid4(), uuid4()
@@ -80,7 +82,12 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                 "consent_version": "finder-public-v1",
                 "contact_consent_accepted": True,
                 "location_consent": True,
-                "location": {"latitude": 31.5, "longitude": 74.3},
+                "location": {
+                    "latitude": 31.5,
+                    "longitude": 74.3,
+                    "accuracy_m": 15,
+                    "captured_at": "2026-12-13T12:00:00Z",
+                },
                 "turnstile_token": uuid4().hex,
             }
             key = str(uuid4())
@@ -91,6 +98,7 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                     headers={"Idempotency-Key": key},
                 )
                 assert response.status_code == 202, response.text
+                assert "31.5" not in response.text and "captured_at" not in response.text
                 body["turnstile_token"] = uuid4().hex
                 assert (
                     client.post(
@@ -115,6 +123,10 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                 assert detail["finder_email"] == body["finder_email"]
                 assert detail["preferred_contact"] == "email"
                 assert detail["location"]["latitude"] == 31.5
+                assert detail["location"]["accuracy_m"] == 15
+                assert detail["location"]["captured_at"] == datetime.fromisoformat(
+                    body["location"]["captured_at"]
+                )
             with api_transaction(db, other) as session:
                 context = SimpleNamespace(
                     session=session, principal=SimpleNamespace(user_id=other)
@@ -125,6 +137,9 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                     )["items"]
                     == []
                 )
+                with pytest.raises(HTTPException) as denied:
+                    get_finder_message(mid, context)
+                assert denied.value.status_code == 404
             with worker_transaction(db, "unleased-worker") as session:
                 assert (
                     session.execute(
@@ -170,10 +185,11 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                 body["message"],
                 body["finder_email"],
                 body["finder_phone"],
-                "google.com/maps?q=31.5,74.3",
                 f"/inbox/{mid}",
             ):
                 assert value in args["html"]
+            assert "google.com/maps" not in args["html"]
+            assert "31.5" not in args["html"] and "74.3" not in args["html"]
             assert not process_one(db, settings, provider)
             assert provider.send.call_count == 1
             with db.engine.connect() as c:
@@ -193,5 +209,14 @@ def test_submission_reaches_owner_inbox_and_structured_email():
                         ),
                         {"role": role},
                     ).scalar_one()
+            if os.environ.get("SAFERETURN_FINDER_BROWSER_REHEARSAL") == "1":
+                from public_qr_browser import run
+
+                cluster = SimpleNamespace(connect=db.engine.connect)
+                with patch("app.api.v1.public_actions.verify"):
+                    run(
+                        (cluster, client, ids, {"lost": token}, None, None),
+                        test_files=["tests/finder-message.spec.ts"],
+                    )
         finally:
             db.close()

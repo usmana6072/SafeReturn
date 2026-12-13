@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { createAuthClient } from "../lib/auth/client";
+import { recoveryScope } from "../lib/auth/recovery";
 
 test("authorized manual mailbox: signup confirmation and password recovery through real callbacks", async ({ page, context }) => {
   test.skip(!process.env.SAFERETURN_LIVE_EMAIL_DESTINATION, "Requires explicit --email authorization and manual mailbox access");
@@ -16,6 +17,7 @@ test("authorized manual mailbox: signup confirmation and password recovery throu
       document.querySelector<HTMLInputElement>('input[name="display_name"]')!.value = "Authorized auth verification";
       document.querySelector<HTMLInputElement>('input[name="email"]')!.value = email;
       document.querySelector<HTMLInputElement>('input[name="password"]')!.value = password;
+      document.querySelector<HTMLInputElement>('input[name="confirm_password"]')!.value = password;
     }, { email, password });
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Check your email", { timeout: 20000 });
@@ -36,20 +38,28 @@ test("authorized manual mailbox: signup confirmation and password recovery throu
     await page.evaluate(email => { document.querySelector<HTMLInputElement>('input[name="email"]')!.value = email; }, email);
     await page.getByRole("button", { name: "Send reset link", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("If an eligible account exists", { timeout: 20000 });
-    console.log("ACTION REQUIRED: Open the recovery email link in this same test browser tab. Do not paste it into chat.");
+    console.log("ACTION REQUIRED: Open the new recovery email link in the test browser tab. Do not paste it into chat.");
+    await page.getByRole("button", { name: "Continue to reset password" }).waitFor({ timeout: 240000 });
+    await page.getByRole("button", { name: "Continue to reset password" }).click();
     await expect.poll(() => new URL(page.url()).pathname, { timeout: 240000 }).toBe("/auth/reset-password");
     await expect(page.locator('input[name="password"]')).toHaveCount(1);
     // Read-only proof that the recovery session reached the guarded form. Do not
     // change a potentially pre-existing account's password or globally log it out.
-    console.log("PASS: real recovery email/PKCE callback minted the guarded recovery session; password mutation not requested.");
+    console.log("PASS: the real recovery email reached the guarded password form after explicit confirmation.");
   } finally {
     const jar = new Map((await context.cookies()).map(cookie => [cookie.name, cookie.value]));
     client = createAuthClient({ url: process.env.SAFERETURN_SUPABASE_URL!, key: process.env.SAFERETURN_SUPABASE_PUBLISHABLE_KEY! }, {
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
       setAll: items => items.forEach(item => { if (item.value) jar.set(item.name, item.value); else jar.delete(item.name); }),
     });
-    const result = await client.auth.signOut({ scope: "local" });
-    if (result.error) throw new Error("Manual email test session cleanup requires retry");
+    const recovery = createAuthClient({ url: process.env.SAFERETURN_SUPABASE_URL!, key: process.env.SAFERETURN_SUPABASE_PUBLISHABLE_KEY! }, {
+      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+      setAll: items => items.forEach(item => { if (item.value) jar.set(item.name, item.value); else jar.delete(item.name); }),
+    }, fetch, recoveryScope);
+    for (const activeClient of [client, recovery]) {
+      const result = await activeClient.auth.signOut({ scope: "local" });
+      if (result.error) throw new Error("Manual email test session cleanup requires retry");
+    }
     await context.clearCookies();
   }
 });

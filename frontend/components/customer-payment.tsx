@@ -1,4 +1,5 @@
 "use client";
+import { PhoneOrIdentifierInput } from "./phone-or-identifier-input";
 
 import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
@@ -209,7 +210,9 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
             <form className="card account-form" onSubmit={submit}>
                 {!attempt && <div>
                     <label>{t('Sender holder name', 'بھیجنے والے کا نام')}<input name="holder" required maxLength={160} disabled={busy}/></label>
-                    <label>{t('Sender account', 'بھیجنے والے کا اکاؤنٹ')}<input name="account" required minLength={4} maxLength={80} autoComplete="off" disabled={busy}/></label>
+                    <div><label htmlFor="payment-account">{t('Sender Account / IBAN / Phone', 'اکاؤنٹ نمبر یا موبائل فون')}</label>
+                      <PhoneOrIdentifierInput id="payment-account" name="account" ur={ur} disabled={busy}
+                        identifierLabel={t('Use an account or IBAN', 'اکاؤنٹ یا آئی بین استعمال کریں')} /></div>
                     <label>{t('Transfer reference (optional)', 'ٹرانسفر ریفرنس (اختیاری)')}<input name="reference" maxLength={120} disabled={busy}/></label>
                 </div>}
                 {attempt?.state === 'initiated' && <p>{t('Your payment details are saved. Submit your receipt to finish checkout.', 'ادائیگی کی تفصیلات محفوظ ہیں۔ چیک آؤٹ مکمل کرنے کے لیے رسید جمع کریں۔')}</p>}

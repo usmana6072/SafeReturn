@@ -1,3 +1,4 @@
+import { finderMapHref } from "../../../../lib/finder-inbox";
 import { ApiError } from "../../../../lib/api/transport";
 import { changeMessage } from "../../../inbox-actions";
 import Link from "next/link";
@@ -15,7 +16,7 @@ type Message = {
   message: string;
   status: string;
   submitted_at: string;
-  location: { latitude: number; longitude: number; accuracy_m: number | null; maps_url: string } | null;
+  location: { latitude: number; longitude: number; accuracy_m: number | string | null; captured_at?: string | null; maps_url: string } | null;
 };
 
 export default async function FinderMessagePage({ params, searchParams }: { params: Promise<{ messageId: string }>; searchParams: Promise<{ result?: string }> }) {
@@ -28,6 +29,10 @@ export default async function FinderMessagePage({ params, searchParams }: { para
   catch (error) { return <><h1>{ur ? "فائنڈر پیغام" : "Finder message"}</h1>
     {error instanceof ApiError && error.status === 404 ? <p role="status">{ur ? "یہ پیغام دستیاب نہیں ہے۔" : "This message is no longer available."}</p> : <Unavailable ur={ur} />}
     <Link className="text-link" href="/inbox">{ur ? "واپس اِن باکس" : "Back to inbox"}</Link></>; }
+  const map = finderMapHref(message.location);
+  const capturedAt = message.location?.captured_at;
+  const rawAccuracy = message.location?.accuracy_m;
+  const accuracy = rawAccuracy == null ? NaN : Number(rawAccuracy);
   return <>
     <p><Link className="text-link" href="/inbox">{ur ? "واپس اِن باکس" : "Back to inbox"}</Link></p>
     <h1>{ur ? "فائنڈر پیغام" : "Finder message"}</h1>
@@ -40,9 +45,16 @@ export default async function FinderMessagePage({ params, searchParams }: { para
       {message.finder_phone && <p>{ur ? "فون" : "Phone"}: <bdi>{message.finder_phone}</bdi></p>}
       {message.preferred_contact && <p>{ur ? "رابطے کی ترجیح" : "Preferred contact"}: {message.preferred_contact === "email" ? (ur ? "ای میل" : "Email") : (ur ? "فون" : "Phone")}</p>}
       <p><bdi>{new Date(message.submitted_at).toLocaleString(ur ? "ur-PK" : "en-PK")}</bdi></p>
-      {message.location && <p><a className="text-link" href={message.location.maps_url} rel="noreferrer">
-        {ur ? "نقشے میں مقام دیکھیں" : "View consented location on map"}
-      </a></p>}
+      {map && <section>
+        <h3>{ur ? "بھیجنے والے کا فراہم کردہ مقام" : "Finder-shared location"}</h3>
+        {capturedAt && !Number.isNaN(Date.parse(capturedAt)) && <p><time dateTime={capturedAt}>
+          {new Date(capturedAt).toLocaleString(ur ? "ur-PK" : "en-PK", { timeZone: "Asia/Karachi" })}
+        </time></p>}
+        {Number.isFinite(accuracy) && accuracy >= 0 && <p>{ur ? "تخمینی درستگی" : "Approximate accuracy"} <bdi>{Math.round(accuracy)} m</bdi></p>}
+        <a className="text-link" href={map} target="_blank" rel="noopener noreferrer">
+          {ur ? "نقشے میں مقام دیکھیں" : "View consented location on map"}
+        </a>
+      </section>}
       <p>{ur ? "حالت" : "Status"}: <bdi>{message.status}</bdi></p>
       <form action={changeMessage.bind(null, messageId)}>
         <label htmlFor="message-status">{ur ? "پیغام کی حالت" : "Message status"}</label>

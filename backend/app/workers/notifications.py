@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import math
 import re
 import secrets
 import sys
@@ -97,47 +96,12 @@ def finder_email_html(settings, claimed, row):
         f'<tr><th align="left" style="padding:8px">{escape(label)}</th><td style="padding:8px">{escape(value)}</td></tr>'
         for label, value in values
     )
-    location = ""
-    if row["latitude_ciphertext"] and row["longitude_ciphertext"]:
-        try:
-            lat = float(
-                decode(
-                    "finder_latitude",
-                    row["latitude_ciphertext"],
-                    row["location_key_version"],
-                )
-            )
-            lon = float(
-                decode(
-                    "finder_longitude",
-                    row["longitude_ciphertext"],
-                    row["location_key_version"],
-                )
-            )
-        except (ValueError, TypeError):
-            raise NotificationProviderError(
-                "invalid_finder_location", transient=False
-            ) from None
-        if not (
-            math.isfinite(lat)
-            and math.isfinite(lon)
-            and -90 <= lat <= 90
-            and -180 <= lon <= 180
-        ):
-            raise NotificationProviderError("invalid_finder_location", transient=False)
-        accuracy = (
-            f" (accuracy: {escape(str(row['accuracy_m']))} m)"
-            if row["accuracy_m"] is not None
-            else ""
-        )
-        location = f'<h2>Shared location</h2><p>{lat}, {lon}{accuracy}</p><p><a href="https://www.google.com/maps?q={lat},{lon}">View location on Google Maps</a></p>'
     link = f"{PUBLIC_WEB_ORIGIN}/inbox/{claimed.aggregate_id}"
     return (
         '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#173c3a;max-width:640px;margin:auto;padding:24px">'
         + HTML
         + f'<table style="border-collapse:collapse;width:100%">{rows}</table>'
         + f'<h2>Finder message</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere" dir="auto">{escape(message or "")}</p>'
-        + location
         + f'<p><a href="{link}">View message in your SafeReturn inbox</a></p>'
         + "<p>Contact the finder using the details above to arrange a return. This message does not confirm that the item has been returned.</p></body></html>"
     )
@@ -561,7 +525,14 @@ def process_one(
 def _finder_html(session, settings, claimed):
     row = (
         session.execute(
-            text("SELECT * FROM public.sr_notification_finder_details(:id,:attempt)"),
+            text(
+                """
+                SELECT qr_id, finder_name, finder_email_ciphertext, finder_phone_ciphertext,
+                       finder_contact_key_version, preferred_contact, message_text_ciphertext,
+                       message_key_version, submitted_at
+                FROM public.sr_notification_finder_details(:id,:attempt)
+                """
+            ),
             {"id": claimed.id, "attempt": claimed.attempt},
         )
         .mappings()

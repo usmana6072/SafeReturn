@@ -4,6 +4,7 @@ import asyncio
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Barrier
 
 import httpx
@@ -22,6 +23,8 @@ from app.main import create_app
 
 public_sample = _public_sample
 contact_sample = _contact_sample
+
+CAPTURE_SCHEMA = Path(__file__).parents[2] / "alembic/versions/0077_finder_location_capture.sql"
 
 
 @pytest.fixture(scope="module")
@@ -61,6 +64,8 @@ def public_database():
                 "'location_sharing_available', false",
                 f"'location_sharing_available', EXISTS(SELECT 1 FROM {pg.schema}.lost_item_profiles WHERE qr_id=qr.id AND published)",
             )
+            c.exec_driver_sql(CAPTURE_SCHEMA.read_text(encoding="utf-8"))
+            c.commit()
         app = create_app(Settings())
         app.state.database = Database(pg.engine)
         yield pg, ASGIClient(app)

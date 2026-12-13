@@ -60,7 +60,7 @@ def sample():
     return settings, row, claimed
 
 
-def test_structured_finder_email_escapes_input_and_contains_contact_and_location():
+def test_structured_finder_email_contains_contact_and_keeps_location_in_inbox():
     settings, row, claimed = sample()
     html = finder_email_html(settings, claimed, row)
     for value in [
@@ -69,12 +69,12 @@ def test_structured_finder_email_escapes_input_and_contains_contact_and_location
         "phone",
         "Found your bag.",
         "2026-11-19 00:00 UTC",
-        "https://www.google.com/maps?q=31.5,74.3",
         f"/inbox/{claimed.aggregate_id}",
     ]:
         assert value in html
     assert "<script>" not in html and "<img" not in html
     assert "&lt;script&gt;" in html
+    assert "31.5" not in html and "74.3" not in html and "google.com/maps" not in html
     assert finder_email_html(settings, claimed, row) == html
 
 

@@ -39,6 +39,20 @@ def test_location_is_optional():
             "location_consent": True,
         },
         {"location": {"latitude": 91.0, "longitude": 2.0}, "location_consent": True},
+        {"location": {"latitude": 0, "longitude": -181}, "location_consent": True},
+        {"location": {"latitude": 1.0}, "location_consent": True},
+        {
+            "location": {"latitude": 1.0, "longitude": 2.0, "accuracy_m": -1},
+            "location_consent": True,
+        },
+        {
+            "location": {
+                "latitude": 1.0,
+                "longitude": 2.0,
+                "captured_at": "2026-12-13T12:00:00",
+            },
+            "location_consent": True,
+        },
     ],
 )
 def test_rejects_invalid_contact_consent_message_and_coordinates(changes):

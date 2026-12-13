@@ -1,4 +1,5 @@
 "use client";
+import { PhoneOrIdentifierInput } from "./phone-or-identifier-input";
 
 import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState, type FormEvent } from "react";
@@ -60,7 +61,12 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
         {active ? <div className="grid gap-2 sm:grid-cols-2"><p>Version: <bdi>{active.version}</bdi></p><p>Published: <bdi>{active.approved_at}</bdi></p>{fields.map(([key, en, urLabel]) => <p key={key}><strong>{ur ? urLabel : en}:</strong> <bdi>{active[key]}</bdi></p>)}</div> : <p>{ur ? "ابھی کوئی ہدایات شائع نہیں ہوئیں۔" : "No instructions have been published."}</p>}
         <h2>{ur ? "نیا ورژن شائع کریں" : "Publish a new version"}</h2>
         <p>{ur ? "اشاعت سے پہلے تمام معلومات کی تصدیق کریں۔ سابقہ ورژن آڈٹ کے لیے محفوظ رہیں گے۔" : "Review every field before publishing. Previous versions remain available in the audit history."}</p>
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={publish}>{fields.map(([key, en, urLabel, max]) => <label key={key} className={key.startsWith("instructions_") ? "sm:col-span-2" : ""}>{ur ? urLabel : en}<textarea required minLength={key === "account_number" || key === "raast_id" ? 4 : 1} maxLength={max} rows={key.startsWith("instructions_") ? 4 : 2} autoComplete="off" value={values[key] ?? ""} onChange={e => setValues(current => ({ ...current, [key]: e.target.value }))}/></label>)}<button type="submit" disabled={saving || busy} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">{saving ? (ur ? "شائع ہو رہا ہے…" : "Publishing…") : (ur ? "تفصیلات کا جائزہ لے کر شائع کریں" : "Review and publish")}</button></form>
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={publish}>{fields.map(([key, en, urLabel, max]) => key === "raast_id" ? <div key={key}>
+          <label htmlFor="payment-raast-id">{ur ? urLabel : en}</label>
+          <PhoneOrIdentifierInput id="payment-raast-id" ur={ur} value={values[key] ?? ""} disabled={saving}
+            onChange={raast_id => setValues(current => ({ ...current, raast_id }))}
+            identifierLabel={ur ? "راست آئی ڈی استعمال کریں" : "Use a Raast identifier"} />
+        </div> : <label key={key} className={key.startsWith("instructions_") ? "sm:col-span-2" : ""}>{ur ? urLabel : en}<textarea required minLength={key === "account_number" ? 4 : 1} maxLength={max} rows={key.startsWith("instructions_") ? 4 : 2} autoComplete="off" value={values[key] ?? ""} onChange={e => setValues(current => ({ ...current, [key]: e.target.value }))}/></label>)}<button type="submit" disabled={saving || busy} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">{saving ? (ur ? "شائع ہو رہا ہے…" : "Publishing…") : (ur ? "تفصیلات کا جائزہ لے کر شائع کریں" : "Review and publish")}</button></form>
       </>}
     </section></AdminCard></>;
 }

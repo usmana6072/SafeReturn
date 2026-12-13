@@ -131,7 +131,7 @@ test("SDK confirmation exchanges code using stored PKCE verifier", async () => {
   expect(String(exchange?.body.code_verifier).length).toBeGreaterThan(20);
 });
 
-test("SDK recovery exchange emits PASSWORD_RECOVERY; signup does not", async () => {
+test("legacy PKCE recovery cannot exchange a code after changing browsers", async () => {
   const fixture = provider();
   await fixture.client().auth.resetPasswordForEmail("fixture@example.invalid", { redirectTo: "https://web.test/auth/callback" });
   const next = fixture.client();

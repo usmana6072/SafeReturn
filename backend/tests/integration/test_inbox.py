@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import text
 from test_auth import ORIGIN, claims, keyset, signed
 from test_checkout import sample as checkout_sample  # noqa: F401
+from test_finder_submission import CAPTURE_SCHEMA
 
 from app.core.auth import JWTVerifier
 from app.core.config import Settings
@@ -25,6 +26,7 @@ def inbox(checkout_sample):  # noqa: F811
     settings = app.state.settings
     with pg.connect() as c:
         pg.upgrade(c, "0019_retention_recovery")
+        c.exec_driver_sql(CAPTURE_SCHEMA.read_text(encoding="utf-8"))
         c.commit()
         c.execute(
             text(

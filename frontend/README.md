@@ -9,18 +9,20 @@ The existing `scripts/test-live-auth.py` runner now also runs browser negatives.
 For an explicitly authorized user-controlled mailbox, its opt-in
 `--email <authorized-destination>` mode opens a visible Edge test window, submits
 signup once and waits for the user to open confirmation and recovery links in
-that same tab. Do not paste token-bearing links into chat. It verifies delivery
-only when both real callbacks complete; a neutral email-request response alone
-is not delivery evidence. It does not change passwords, globally revoke sessions,
+that tab. The runner presses Continue on the recovery confirmation page.
+Do not paste token-bearing links into chat. It verifies delivery when both
+emails reach the mailbox and the corresponding flows complete.
+It does not change passwords, globally revoke sessions,
 delete Auth users or change provider redirect configuration. The new test account
 remains controlled through the mailbox. Only newly created test sessions are
 locally revoked; servers stop and installed metadata/domain counts are checked.
 The runner refuses live requests if database/client UTC clocks differ by more
 than 60 seconds; correct the system clock rather than weakening JWT validation.
 Use `--recovery-email <authorized-destination>` to verify recovery for the same
-mailbox without submitting signup again. The callback allowlist must permit
-`http://127.0.0.1:3100/auth/callback`; a neutral request result does not verify
-that allowlist. User mailbox interaction is required while the test window is open.
+mailbox without submitting signup again. Allow
+`http://127.0.0.1:3100/auth/callback` for signup confirmation and
+`http://127.0.0.1:3100/auth/recovery` for recovery, with the token-hash email
+template below. User mailbox interaction is required while the test window is open.
 
 Node.js 24 was used for local verification. From this folder:
 
@@ -70,7 +72,7 @@ real local servers and are skipped in ordinary browser runs without an explicit
 ## Account flows (Task 2.2)
 
 Approved `/auth/sign-in`, `/auth/sign-up`, `/auth/verify-email`,
-`/auth/forgot-password`, `/auth/reset-password` and `/auth/callback` routes use
+`/auth/forgot-password`, `/auth/recovery`, `/auth/reset-password` and `/auth/callback` routes use
 the supplied authentication visual reference; `/login` and `/signup` also render
 the forms. `/account` reads/edits the authenticated user's name and locale through
 FastAPI. English/Urdu layouts and accessible password controls are included.
@@ -90,7 +92,7 @@ origins. Database, migration, worker and test URLs are removed from its child
 environment. It never prints values. Set `SAFERETURN_API_ORIGIN` and
 `SAFERETURN_WEB_ORIGIN` explicitly when using different ports/hosts. The configured
 web origin must exactly match the browser's origin. Add that origin's
-`/auth/callback` to the development project's approved Auth redirect allowlist;
+`/auth/callback` and `/auth/recovery` to the development project's approved Auth redirect allowlist;
 no provider configuration is changed by the launcher. Production requires HTTPS,
 proper secrets management and the production callback allowlist.
 
@@ -98,10 +100,32 @@ proper secrets management and the production callback allowlist.
 
 The production web origin is `https://www.safereturnqr.me`. In Supabase
 **Authentication → URL Configuration**, set **Site URL** to that origin and
-add `https://www.safereturnqr.me/auth/callback` to **Redirect URLs** for email
-confirmation and password recovery. Use the same origin for
-`SAFERETURN_WEB_ORIGIN` in Vercel. Browser sessions are scoped to their host,
-so users moving from the Vercel hostname must sign in again.
+keep `https://www.safereturnqr.me/auth/callback` in **Redirect URLs** for email
+confirmation. Add `https://www.safereturnqr.me/auth/recovery` for password
+recovery. Use the same origin for `SAFERETURN_WEB_ORIGIN` in Vercel, and keep
+the existing `SAFERETURN_SESSION_SIGNING_KEY` configured.
+
+After deploying the frontend confirmation route, replace **Authentication →
+Email → Reset password → Message** in Supabase with this template. Use
+**Reset your SafeReturn password** as the subject.
+
+```html
+<!doctype html>
+<html lang="en">
+  <body>
+    <h1>Reset your SafeReturn password</h1>
+    <p>Continue to SafeReturn to choose a new password.</p>
+    <p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Continue to reset your password</a></p>
+    <p>If you did not request a password reset, you can ignore this email.</p>
+  </body>
+</html>
+```
+
+Use the exact `/auth/recovery` URL in each approved development or staging
+project's redirect list when testing there. Turn off click tracking for Supabase
+Auth mail in the SMTP provider if it rewrites recovery URLs. The fragment stays
+out of HTTP requests and the page consumes the token only after Continue.
+Users with older PKCE recovery emails must request a fresh link after rollout.
 
 `vercel.json` pins the Next.js framework, `npm ci` install, and production
 build command. Only approved public configuration may use `NEXT_PUBLIC_`
@@ -116,17 +140,17 @@ HttpOnly, SameSite=Lax cookies are Secure in production; no browser Auth client,
 localStorage tokens or serialized sessions. The Next proxy refreshes cookies;
 server reads verify with provider `getUser`, and FastAPI independently checks
 signature and active DB session. Mutations require Next Server Actions' Origin
-protection plus exact configured-origin checks. Callback exchanges only a bounded
-PKCE code with the cookie verifier and redirects to fixed internal paths. Open
-confirmation/recovery emails in the initiating browser. Token URLs are never
-generated; callback responses remove the code and set no-referrer/no-store.
+protection plus exact configured-origin checks. Signup confirmation exchanges
+a bounded PKCE code with the cookie verifier and redirects to fixed internal
+paths. Open signup confirmation emails in the initiating browser. Callback
+responses remove the code and set no-referrer/no-store.
 
 Signup with confirmation enabled returns a neutral check-email state. Resend and
-recovery requests avoid account enumeration. Password recovery additionally needs
-a signed 10-minute, token-bound HttpOnly ticket minted after the SDK's
-PASSWORD_RECOVERY event. `SAFERETURN_SESSION_SIGNING_KEY` is a private 32-byte hex
-web key (ignored development value generated locally); never expose it as
-NEXT_PUBLIC configuration. Logout requests provider global-session invalidation.
+recovery requests avoid account enumeration. Password recovery verifies the
+Supabase token hash after the user presses Continue. It issues a signed
+10-minute, token-bound HttpOnly ticket and a recovery session scoped to
+`/auth/reset-password`. `SAFERETURN_SESSION_SIGNING_KEY` is a private 32-byte
+hex server key. Password reset and logout request provider global-session invalidation.
 Auth attempts have a bounded per-process limiter and provider throttling; a shared
 limiter is required before multiple-instance production rollout.
 

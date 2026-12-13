@@ -17,6 +17,7 @@ from pg_rehearsal import rehearsal
 from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from test_finder_submission import CAPTURE_SCHEMA
 from test_health import ASGIClient
 from test_identity_schema import pair
 from test_public_contacts import contact_sample as _contact_sample
@@ -68,6 +69,7 @@ def notification_database():
             c.rollback()
             pg.upgrade(c, TARGET)
             c.execute(text((Path(__file__).parents[2] / "alembic/versions/0058_finder_email_details.sql").read_text()))
+            c.exec_driver_sql(CAPTURE_SCHEMA.read_text(encoding="utf-8"))
             owner = uuid4()
             c.execute(
                 text(

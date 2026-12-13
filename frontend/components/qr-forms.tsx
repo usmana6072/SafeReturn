@@ -1,4 +1,5 @@
 "use client";
+import { InternationalPhoneInput } from "./international-phone-input";
 
 import { useActionState, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -24,11 +25,12 @@ function Notice({ state, ur }: { state: QRState; ur: boolean }) {
 function Check({ name, children, checked = false }: { name: string; children: ReactNode; checked?: boolean }) {
   return <label className="check-field"><input type="checkbox" name={name} defaultChecked={checked} />{children}</label>;
 }
-function Field({ name, label, value, max = 1000, multiline = false, required = false, phone = false }: {
-  name: string; label: string; value?: string | null; max?: number; multiline?: boolean; required?: boolean; phone?: boolean;
+function Field({ name, label, value, max = 1000, multiline = false, required = false, phone = false, ur = false }: {
+  name: string; label: string; value?: string | null; max?: number; multiline?: boolean; required?: boolean; phone?: boolean; ur?: boolean;
 }) {
   return <label>{label}{multiline ? <textarea name={name} defaultValue={value ?? ""} maxLength={max} rows={3} />
-    : <input name={name} defaultValue={value ?? ""} maxLength={max} required={required} type={phone ? "tel" : "text"} autoComplete="off" dir={phone ? "ltr" : undefined} />}</label>;
+    : phone ? <InternationalPhoneInput name={name} defaultValue={value ?? undefined} required={required} ur={ur} />
+    : <input name={name} defaultValue={value ?? ""} maxLength={max} required={required} autoComplete="off" />}</label>;
 }
 function Editor({ qrId, kind, version, ur, children }: { qrId: string; kind: "lost" | "ice" | "preferences" | "contact" | "privacy";
   version: number; ur: boolean; children: ReactNode }) {
@@ -90,7 +92,7 @@ export function ContactEditor({ qrId, version, contact: c, ur }: { qrId: string;
     {c && <><input type="hidden" name="contact_id" value={c.contact_id} /><p><bdi>{c.phone_masked ?? (ur ? "نمبر دستیاب نہیں" : "Number unavailable")}</bdi></p></>}
     <Field name="relationship_label" label={ur ? "رشتہ" : "Relationship"} value={c?.relationship_label} max={60} required />
     <Field name="display_name" label={ur ? "نام (اختیاری)" : "Name (optional)"} value={c?.display_name} max={120} />
-    <Field name="phone" label={ur ? "بین الاقوامی نمبر (+92…)؛ خالی چھوڑنے سے محفوظ نمبر برقرار رہے گا" : "International phone (+92…); leave blank to keep an existing number"} max={16} phone />
+    <Field name="phone" ur={ur} required={!c} label={ur ? "بین الاقوامی نمبر (+92…)؛ خالی چھوڑنے سے محفوظ نمبر برقرار رہے گا" : "International phone (+92…); leave blank to keep an existing number"} max={16} phone />
     <label>{ur ? "ترتیب" : "Display order"}<input type="number" min={0} max={100} name="display_order" defaultValue={c?.display_order ?? 0} /></label>
     <Check name="published" checked={c?.published}>{ur ? "یہ رابطہ شائع کریں" : "Publish this contact"}</Check>
     <Check name="consent">{ur ? "مجھے اس نمبر کو محفوظ کرنے اور ظاہر کرنے کی اجازت ہے۔" : "I have permission to store this number and consent to its protected public reveal (ice-contact-v1)."}</Check>
@@ -101,7 +103,7 @@ export function PreferenceEditor({ qrId, preferences: p, ur }: { qrId: string; p
   return <Editor qrId={qrId} kind="preferences" version={p.version} ur={ur}><h2>{ur ? "واٹس ایپ کی ترجیح" : "WhatsApp preference"}</h2>
     <p>{ur ? "آن کرنے سے آپ کا نمبر QR اسکین کرنے والوں کو مل سکتا ہے۔ واٹس ایپ کی گفتگو SafeReturn میں محفوظ نہیں ہوتی۔" : "Enabling this allows QR scanners to obtain your selected number. WhatsApp conversations are external and are not saved by SafeReturn."}</p>
     <p><bdi>{p.whatsapp_phone_masked}</bdi></p>
-    <Field name="whatsapp_phone" label={ur ? "نیا بین الاقوامی نمبر؛ خالی چھوڑنے سے موجودہ نمبر برقرار رہے گا" : "New international number; leave blank to keep the existing number"} max={16} phone />
+    <Field name="whatsapp_phone" ur={ur} label={ur ? "نیا بین الاقوامی نمبر؛ خالی چھوڑنے سے موجودہ نمبر برقرار رہے گا" : "New international number; leave blank to keep the existing number"} max={16} phone />
     <Check name="whatsapp_enabled" checked={p.whatsapp_enabled}>{ur ? "واٹس ایپ فعال کریں" : "Enable WhatsApp preference"}</Check>
     <Check name="consent">{ur ? "میں منتخب نمبر عام کرنے پر رضامند ہوں۔" : "I consent to public disclosure of the selected number (wa-public-v1)."}</Check>
   </Editor>;

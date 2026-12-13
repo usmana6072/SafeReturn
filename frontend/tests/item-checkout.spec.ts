@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import { phoneCountries, phoneDraft, savedPhoneDraft } from "../lib/phone-number";
 const bundle=require("./qa-browser-bundle.cjs");
 const pid="00000000-0000-4000-8000-000000000010",v1="00000000-0000-4000-8000-000000000001",v2="00000000-0000-4000-8000-000000000002",qid="00000000-0000-4000-8000-000000000030",oid="00000000-0000-4000-8000-000000000040",aid="00000000-0000-4000-8000-000000000050";
 const key="safereturn-item-cart-v2";
@@ -10,11 +11,16 @@ async function mount(page:any,exportName:string,props:any,storage:any=cart){
  await page.route("**/account/shipping-addresses/api",(r:any)=>r.fulfill({json:{items:[],version:1}}));
  await page.goto("https://item-checkout.test/");
  await page.evaluate(({props,key,storage}:any)=>{(window as any).qaProps=props;localStorage.setItem(key,JSON.stringify(storage));localStorage.setItem("safereturn-cart-v1","legacy-cart-canary");},{props,key,storage});
- await page.addScriptTag({content:bundle({componentPath:exportName==="KitConfigurator"?"../components/checkout.tsx":exportName==="PaymentForm"?"../components/payments.tsx":"../components/item-checkout.tsx",exportName})});
+ const componentPath = ({
+  KitConfigurator: "../components/checkout.tsx",
+  PaymentForm: "../components/payments.tsx",
+  PaymentInstructionsAdmin: "../components/payment-instructions-admin.tsx",
+ } as Record<string,string>)[exportName] ?? "../components/item-checkout.tsx";
+ await page.addScriptTag({content:bundle({componentPath,exportName})});
 }
 async function fillAddress(page:any){for(const [label,value] of [["Recipient name","Synthetic"],["Phone","+923001234567"],["Street address","Synthetic street"],["City","Lahore"]])await page.getByLabel(label,{exact:true}).fill(value);await page.getByLabel("I confirm the shipping phone and address.",{exact:true}).check();}
 
-test('phone requires country code; three copies do not require a separate identity',async({page})=>{
+test('local phone is normalized and an invalid phone blocks checkout; three copies use one identity',async({page})=>{
  const commands:any[]=[];
  await page.route('**/checkout/api',r=>{commands.push(r.request().postDataJSON());return r.fulfill({status:503,json:{error:{code:'PROVIDER_UNAVAILABLE'}}});});
  const threeCopies=[{product_id:pid,identity_group:null,sizes:[{variant_id:v1,copies:3}]}];
@@ -94,9 +100,35 @@ test("private evidence retry never declares verified payment",async({page})=>{
  await expect(page.getByRole('status')).toHaveText('Payment details and receipt submitted. Your payment is under review.');
  expect(uploaded).toBe(1);
  expect(commands.filter(c=>c.path.endsWith('payment-attempts'))).toHaveLength(1);
+ expect(commands.find(c=>c.path.endsWith('payment-attempts')).body.sender_account).toBe("+14165550100");
  const final=commands.filter(c=>c.path.endsWith('evidence-finalize'));
  expect(final[0].key).toBe(final[1].key);
  expect(await page.evaluate(()=>localStorage.getItem('safereturn-item-cart-v2'))).not.toContain('synthetic-private-grant');
+});
+
+test("Raast payment instructions keep aliases and publish international phone identifiers", async ({ page }) => {
+ const attempts: { raast_id: string; confirm_publish: boolean }[] = [];
+ const approved = { ...instructions, version: "1", approved_at: "2026-12-01T00:00:00Z" };
+ await page.route("**/admin/payment-instructions-api", (route) => {
+  if (route.request().method() === "GET") return route.fulfill({ json: approved });
+  const body = route.request().postDataJSON();
+  attempts.push(body);
+  return route.fulfill({ json: { ...approved, raast_id: body.raast_id, version: "2" } });
+ });
+ await mount(page, "PaymentInstructionsAdmin", { ur: false });
+ const raast = page.getByRole("textbox", { name: "Raast ID", exact: true });
+ await expect(raast).toHaveValue(approved.raast_id);
+ await page.getByRole("button", { name: "Use a phone number", exact: true }).click();
+ await page.getByRole("button", { name: "Reset changes", exact: true }).click();
+ await expect(raast).toHaveValue(approved.raast_id);
+ await page.getByRole("button", { name: "Use a phone number", exact: true }).click();
+ await expect(page.getByRole("button", { name: "Select country, Pakistan +92" })).toBeVisible();
+ await raast.fill("+1 (416) 555-0100");
+ await page.getByRole("button", { name: "Review and publish", exact: true }).click();
+ await page.getByRole("dialog").getByRole("button", { name: "Publish instructions", exact: true }).click();
+ await expect(page.getByRole("status")).toContainText("New instructions published.");
+ expect(attempts).toMatchObject([{ raast_id: "+14165550100", confirm_publish: true }]);
+ await expect(raast).toHaveValue("(416) 555-0100");
 });
 
 test("Urdu single-QR cart fits mobile and unavailable size blocks quote",async({page},info)=>{

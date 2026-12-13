@@ -78,7 +78,7 @@ test("WhatsApp preference requires consent, masks the number and can be disabled
   await form.locator('input[name="whatsapp_enabled"]').check();
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form.getByRole("alert")).toBeVisible();
-  await expect(form.locator('input[name="whatsapp_phone"]')).toHaveValue("+923001234567");
+  await expect(form.locator('input[name="whatsapp_phone"]')).toHaveValue("0300 1234567");
   await expect(form.locator('input[name="whatsapp_enabled"]')).toBeChecked();
   await form.locator('input[name="consent"]').check();
   await form.getByRole("button", { name: "Save changes" }).click();
