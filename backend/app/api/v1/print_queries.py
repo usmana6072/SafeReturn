@@ -175,6 +175,7 @@ def decode(settings, actor, token, filters, sort):
 
 WHERE = """FROM public.print_jobs j JOIN public.orders o ON o.id=j.order_id
  WHERE public.sr_is_staff(ARRAY['operations']) AND j.created_at<=:as_of
+ AND (to_jsonb(j)->>'print_group_id') IS NULL
  AND (CAST(:job_id AS uuid) IS NULL OR j.id=:job_id)
  AND (CAST(:order_id AS uuid) IS NULL OR j.order_id=:order_id)
  AND (CAST(:order_number AS text) IS NULL OR o.order_number=:order_number)

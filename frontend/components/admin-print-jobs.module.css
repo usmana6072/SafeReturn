@@ -40,3 +40,12 @@
 .check input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--admin-primary, #0a756e); }
 @media(max-width: 639px) { .metrics,.facts { grid-template-columns: minmax(0,1fr); } .toolbar { flex-direction: column; align-items: stretch; } .toolbar label:first-child { min-width: 0; } .screen h1 { font-size: 20px; } }
 .details { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 16px; align-items: start; } .column { display: grid; gap: 16px; min-width: 0; } .screen .sizes { min-width: 0; } @media(max-width:767px) { .details { grid-template-columns: minmax(0,1fr); } }
+.groupForm { display: grid; gap: 12px; min-width: 0; }
+.groupForm ul { overflow-wrap: anywhere; padding-inline-start: 18px; }
+.screen .dots { min-width: 36px; padding: 2px 8px; font-size: 20px; line-height: 1; }
+.menuPanel { position: fixed; z-index: 40; display: grid; gap: 2px; width: 232px; max-width: calc(100vw - 16px); background: var(--admin-surface, #fff); border: 1px solid var(--admin-control-border, #cbd5e1); border-radius: 9px; box-shadow: 0 8px 24px #0f172a26; padding: 5px; }
+.screen .menuPanel :is(a,button) { display: block; min-height: 36px; width: 100%; padding: 9px; border: 0; border-radius: 5px; text-align: start; }
+.screen .menuPanel :is(a,button):hover { background: var(--admin-subtle, #f8fafc); }
+.menuDanger { border-block-start: 1px solid var(--admin-border, #e2e8f0); padding-block-start: 3px; }
+.screen .menuDanger button { color: var(--admin-danger, #b91c1c); }
+.deleteWarning { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; }

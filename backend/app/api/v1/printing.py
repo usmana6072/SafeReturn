@@ -143,7 +143,7 @@ def record(context, request, operation, payload, work):
                     "cipher": cipher,
                     "version": version,
                     "status": 202
-                    if operation == "print.enqueue"
+                    if operation == "print.enqueue" or operation.startswith("print.group.")
                     else 201
                     if operation in {"print.grant", "print.pair_qa"}
                     else 200,
@@ -160,7 +160,7 @@ def record(context, request, operation, payload, work):
                         "print.grant": "print_download_grant",
                         "print.qa": "print_job_qa",
                         "print.pair_qa": "pair_print_qa",
-                    }.get(operation, "print_job"),
+                    }.get(operation, "print_group" if operation.startswith("print.group.") else "print_job"),
                     "target": target,
                     "rid": getattr(request.state, "request_id", None),
                     "reference": reference,
@@ -226,6 +226,13 @@ def print_occurrence_products(session, oid, rows):
 
 
 def frozen(session, s, job):
+    from app.db.print_groups import decode_order
+
+    if job.get("print_group_id"):
+        member = session.execute(text("""
+            SELECT * FROM public.print_group_orders WHERE job_id=:id
+        """), {"id": job["id"]}).mappings().one()
+        return decode_order(s, member)["manifest"]
     payload = (
         session.execute(
             text(
@@ -272,6 +279,8 @@ def enqueue(session, s, oid, expected_revision, reason):
         .mappings()
         .one_or_none()
     )
+    if previous and previous.get("print_group_id") is not None:
+        fail(409, "PRINT_GROUP_MANAGED")
     if expected_revision != (previous["job_revision"] if previous else 0):
         fail(409, "VERSION_MISMATCH")
     if previous and previous["status"] in {"queued", "rendering"}:
@@ -360,7 +369,7 @@ def list_print_jobs(order_id: UUID, context: Authenticated):
     rows = (
         context.session.execute(
             text(
-                "SELECT id,job_revision,status,template_fingerprint,failure_code FROM public.print_jobs WHERE order_id=:id ORDER BY job_revision DESC"
+                "SELECT id,job_revision,status,template_fingerprint,failure_code FROM public.print_jobs j WHERE order_id=:id AND (to_jsonb(j)->>'print_group_id') IS NULL ORDER BY job_revision DESC"
             ),
             {"id": order_id},
         )
@@ -376,7 +385,8 @@ def get_print_job(job_id: UUID, context: Authenticated):
     r = (
         context.session.execute(
             text(
-                "SELECT id,order_id,job_revision,status,template_fingerprint,attempt_count,failure_code FROM public.print_jobs WHERE id=:id"
+                "SELECT id,order_id,job_revision,status,template_fingerprint,attempt_count,failure_code,"
+                " to_jsonb(j)->>'print_group_id' AS print_group_id FROM public.print_jobs j WHERE id=:id"
             ),
             {"id": job_id},
         )
@@ -396,7 +406,10 @@ def get_print_job(job_id: UUID, context: Authenticated):
         .all()
     )
     items = context.session.execute(text("SELECT id,product_name_snapshot,qr_type_snapshot FROM public.order_logical_items WHERE order_id=:id ORDER BY id"), {"id": r["order_id"]}).mappings().all()
-    return dict(r, artifacts=[dict(a) for a in artifacts], inspection_items=[dict(i) for i in items])
+    result = dict(r, artifacts=[dict(a) for a in artifacts], inspection_items=[dict(i) for i in items])
+    if not result.get("print_group_id"):
+        result.pop("print_group_id", None)
+    return result
 
 
 def artifact(session, aid, *, check_binding=True, typed_job_id=None):
@@ -588,6 +601,12 @@ def expected_measurements(manifest):
     return expected
 
 
+def group_sticker(session, job_id):
+    return session.execute(text(
+        "SELECT * FROM public.sr_print_group_sticker(:id)"
+    ), {"id": job_id}).mappings().one_or_none()
+
+
 def require_current_print(session, job):
     latest = session.execute(text("""SELECT id FROM public.print_jobs WHERE order_id=:oid
         ORDER BY job_revision DESC LIMIT 1"""), {"oid": job["order_id"]}).scalar_one()
@@ -599,9 +618,10 @@ def require_current_print(session, job):
 def physical_qa(job_id: UUID, context: Authenticated, request: Request):
     job = get_print_job(job_id, context)
     require_current_print(context.session, job)
-    if job["status"] not in {"ready", "downloaded", "qa_passed"}:
+    shared = group_sticker(context.session, job_id) if job.get("print_group_id") else None
+    if job["status"] not in {"ready", "downloaded", "qa_passed"} and not (shared and job["failure_code"] == "physical_qa_failed"):
         fail(409, "PRINT_NOT_READY")
-    pdf = next((a for a in job["artifacts"] if a["format"] == "pdf" and a["deleted_at"] is None), None)
+    pdf = shared or next((a for a in job["artifacts"] if a["format"] == "pdf" and a["deleted_at"] is None), None)
     if pdf is None:
         fail(410, "ARTIFACT_UNAVAILABLE")
     settings = request.app.state.settings
@@ -644,19 +664,28 @@ def record_physical_qa(job_id, body, context, request, *, current_only=False):
             require_current_print(context.session, job)
             if job["status"] == "qa_passed":
                 fail(409, "PRINT_QA_ALREADY_PASSED")
-        if job["status"] not in {"ready", "downloaded", "qa_passed"}:
-            fail(409, "PRINT_NOT_READY")
-        a = (
-            context.session.execute(
-                text(
-                    "SELECT * FROM public.print_artifacts WHERE print_job_id=:id AND deleted_at IS NULL AND format='pdf'"
-                ),
-                {"id": job_id},
-            )
-            .mappings()
-            .one()
-        )
-        artifact(context.session, a["id"])
+        if job.get("print_group_id") is not None:
+            from app.db.print_groups import group_row
+
+            # The order lock above serializes inspection with deletion and dispatch.
+            group = group_row(context.session, job["print_group_id"], lock=True)
+            a = group_sticker(context.session, job_id)
+            if group["status"] != "ready" or a is None:
+                fail(410, "ARTIFACT_UNAVAILABLE")
+            valid = context.session.execute(text(
+                "SELECT public.sr_print_group_valid(:gid)"
+            ), {"gid": job["print_group_id"]}).scalar_one()
+            if not valid:
+                fail(409, "PRINT_BINDING_CHANGED")
+        else:
+            if job["status"] not in {"ready", "downloaded", "qa_passed"}:
+                fail(409, "PRINT_NOT_READY")
+            a = context.session.execute(text("""
+                SELECT * FROM public.print_artifacts WHERE print_job_id=:id AND deleted_at IS NULL AND format='pdf'
+            """), {"id": job_id}).mappings().one_or_none()
+            if a is None:
+                fail(410, "ARTIFACT_UNAVAILABLE")
+            artifact(context.session, a["id"])
         typed = context.session.execute(text("SELECT commerce_model='single_qr' FROM public.orders WHERE id=:id"), {"id": job["order_id"]}).scalar_one()
         if typed is True and body.approved:
             ids = context.session.execute(text("SELECT id FROM public.order_logical_items WHERE order_id=:id"), {"id": job["order_id"]}).scalars().all()

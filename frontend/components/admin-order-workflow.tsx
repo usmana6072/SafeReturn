@@ -7,6 +7,8 @@ import { orderStatus } from '../lib/order-status';
 import { workflowRequest, type OrderShipment, type OrderSummary } from '../lib/fulfillment-workflow';
 import styles from './admin-orders.module.css';
 
+type AdminShipment = OrderShipment & { print_group_id?: string | null };
+
 export function OrderDetails({ orderId, ur }: { orderId: string; ur: boolean }) {
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [error, setError] = useState('');
@@ -38,7 +40,7 @@ export function OrderDetails({ orderId, ur }: { orderId: string; ur: boolean }) 
 }
 
 export function OrderShipmentForm({ orderId, ur }: { orderId: string; ur: boolean }) {
-  const [order, setOrder] = useState<OrderShipment | null>(null);
+  const [order, setOrder] = useState<AdminShipment | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -48,7 +50,7 @@ export function OrderShipmentForm({ orderId, ur }: { orderId: string; ur: boolea
     setBusy(true);
     setError('');
     try {
-      const latest = await workflowRequest<OrderShipment>('shipment', orderId, { signal });
+      const latest = await workflowRequest<AdminShipment>('shipment', orderId, { signal });
       setOrder(latest);
       setNextStatus(latest.next_statuses.find(value => value !== 'exception') ?? latest.next_statuses[0] ?? '');
     } catch (error) {
@@ -112,8 +114,11 @@ export function OrderShipmentForm({ orderId, ur }: { orderId: string; ur: boolea
         <div><dt>Tracking Number</dt><dd><bdi>{shipment.tracking_reference ?? 'Pending'}</bdi></dd></div>
       </dl> : <>
         <p>{orderStatus(order.payment_status, ur)} · {orderStatus(order.print_status ?? 'not_requested', ur)}</p>
-        {order.print_job_id && <Link href={`/admin/print-jobs/${order.print_job_id}`}>View current print job</Link>}
-        {!order.eligible && <p className={styles.notice}>{order.print_status === 'ready'
+        {order.print_group_id ? <Link href={`/admin/print-jobs?groupId=${order.print_group_id}`}>{ur ? 'پرنٹ گروپ دیکھیں' : 'View print group'}</Link>
+          : order.print_job_id && <Link href={`/admin/print-jobs/${order.print_job_id}`}>View current print job</Link>}
+        {!order.eligible && <p className={styles.notice}>{order.print_group_id
+          ? ur ? 'روانگی سے پہلے اس آرڈر کی جسمانی جانچ کریں۔' : 'Complete this order’s physical inspection in its print group before dispatch.'
+          : order.print_status === 'ready'
           ? 'Download the current PDF and check your print before creating the shipment.'
           : 'Shipment creation requires verified payment, allocated QR codes, an approved template, and a downloaded current PDF.'}</p>}
       </>}
