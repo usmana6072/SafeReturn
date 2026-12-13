@@ -19,12 +19,23 @@ export function paymentReadError(e: unknown) {
                                     : status === 429 ? 'Request limit reached; wait before retrying.'
                                         : 'Payment service or protected evidence unavailable. No success or settlement is assumed.';
 }
-export async function readAttempts(orderId: string, signal?: AbortSignal) { const query = new URLSearchParams({ kind: 'attempts', id: orderId }); paymentTarget(query); const r = await fetch('/admin/payments/read-api?' + query, { method: 'GET', cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(20000) }); if (!r.ok)
+export async function readAttempts(orderId: string, signal?: AbortSignal, attemptId?: string) { const query = new URLSearchParams({ kind: 'attempts', id: orderId }); if (attemptId) query.set('attempt_id', attemptId); paymentTarget(query); const r = await fetch('/admin/payments/read-api?' + query, { method: 'GET', cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(20000) }); if (!r.ok)
     throw new PaymentReadError(r.status); return attempts(await r.json()); }
-export async function readEvidence(e: Evidence, signal?: AbortSignal) { const query = new URLSearchParams({ kind: 'evidence', id: e.id }); paymentTarget(query); const r = await fetch('/admin/payments/read-api?' + query, { method: 'GET', cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(20000) }); if (!r.ok)
-    throw new PaymentReadError(r.status); if (r.headers.get('content-type')?.split(';')[0].trim() !== e.content_type)
-    throw new PaymentReadError(422); const blob = await r.blob(); if (blob.size !== e.bytes_size)
-    throw new PaymentReadError(422); safeEvidence(new Uint8Array(await blob.arrayBuffer()), e.content_type); return blob; }
+export async function readEvidence(file: Evidence, orderId: string, attemptId: string, signal: AbortSignal) {
+    const query = new URLSearchParams({ kind: 'evidence', id: file.id, order_id: orderId, attempt_id: attemptId });
+    paymentTarget(query);
+    const response = await fetch('/admin/payments/read-api?' + query, { method: 'GET', cache: 'no-store', redirect: 'error', signal });
+    if (!response.ok) throw new PaymentReadError(response.status);
+    if (response.headers.get('content-type')?.split(';')[0].trim() !== file.content_type) throw new PaymentReadError(422);
+    const blob = await response.blob();
+    if (blob.size !== file.bytes_size) throw new PaymentReadError(422);
+    try {
+        safeEvidence(new Uint8Array(await blob.arrayBuffer()), file.content_type);
+    } catch {
+        throw new PaymentReadError(422);
+    }
+    return blob;
+}
 export async function reviewPayment(attemptId: string, payload: {
     decision: 'verify' | 'reject';
     reason: string;

@@ -51,7 +51,7 @@ export function OrderDetails({ orderId, ur, access }: { orderId: string; ur: boo
         <ManagementStatus value={order.order_status} ur={ur}/>
         <ManagementStatus value={order.payment_status} ur={ur}/>
         {access.payment && order.order_status !== 'draft' &&
-          <Link className={management.link} href={'/admin/payments?orderId=' + orderId} prefetch={false}>{t('Payment records', 'ادائیگی کا ریکارڈ')}</Link>}
+          <Link className={management.link} href={'/admin/payments/review?orderId=' + orderId} prefetch={false}>{t('Payment records', 'ادائیگی کا ریکارڈ')}</Link>}
         {access.print && order.payment_status === 'verified' &&
           <Link className={management.link} href={'/admin/print-jobs?orderId=' + orderId} prefetch={false}>{t('Print jobs and physical QA', 'پرنٹ اور عملی جانچ')}</Link>
         }

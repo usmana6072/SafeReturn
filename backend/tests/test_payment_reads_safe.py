@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID
@@ -69,6 +70,8 @@ class Database:
             "state": "under_review",
             "amount": Decimal("19.25"),
             "currency_code": "USD",
+            "provider_key": "manual_bank",
+            "verified_at": None,
             "sender_account_ciphertext": account,
             "sender_holder_ciphertext": holder,
             "sender_key_version": version,
@@ -79,6 +82,10 @@ class Database:
             "bytes_size": len(PNG),
             "object_key": "synthetic-evidence",
             "sha256_hex": hashlib.sha256(PNG).hexdigest(),
+            "created_at": datetime(2026, 12, 13, 9, 15, tzinfo=UTC),
+            "deleted_at": None,
+            "order_id": OID,
+            "attempt_id": AID,
         }
 
     @contextmanager
@@ -112,13 +119,36 @@ class Database:
         if "FROM public.staff_roles" in sql:
             return Result(1 if self.roles.intersection(p["roles"]) else None)
         if "FROM public.payment_attempts" in sql:
-            return Result([] if self.empty else [self.attempt])
-        if "SELECT id,content_type,bytes_size FROM public.payment_evidence" in sql:
             return Result(
-                [{k: self.evidence[k] for k in ["id", "content_type", "bytes_size"]}]
+                []
+                if self.empty or p["id"] != OID or p["attempt"] not in {None, AID}
+                else [self.attempt]
             )
-        if "SELECT * FROM public.payment_evidence" in sql:
-            return Result(None if self.missing else self.evidence)
+        if "SELECT id,content_type,bytes_size,created_at" in sql:
+            return Result(
+                [
+                    {
+                        k: self.evidence[k]
+                        for k in [
+                            "id",
+                            "content_type",
+                            "bytes_size",
+                            "created_at",
+                            "deleted_at",
+                        ]
+                    }
+                ]
+            )
+        if "FROM public.payment_evidence e" in sql:
+            assert "JOIN public.payment_attempts" in sql
+            return Result(
+                None
+                if self.missing
+                or p["id"] != EID
+                or p["attempt"] is not None
+                and (p["attempt"], p["order_id"]) != (AID, OID)
+                else self.evidence
+            )
         if "INSERT INTO public.audit_events" in sql:
             self.audits.append(p)
             return Result(None)
@@ -127,7 +157,7 @@ class Database:
 
 class GuardedClient(ASGIClient):
     def request(self, method, path, **kw):
-        assert method == "GET" and path in [ATTEMPTS, EVIDENCE], path
+        assert method == "GET" and path.split("?")[0] in [ATTEMPTS, EVIDENCE], path
         return super().request(method, path, **kw)
 
 
@@ -207,14 +237,20 @@ def test_session_and_mfa(env, path):
 
 def test_attempt_crypto_projection_and_audit(env):
     c, db, h, storage, _ = env
-    r = c.get(ATTEMPTS, headers=h())
+    r = c.get(ATTEMPTS + "?view=evidence", headers=h())
     assert r.status_code == 200
     a = r.json()["items"][0]
     assert a["currency_code"] == "USD" and a["amount"] == "19.25"
-    assert a["sender_account"] == "SYNTHETIC_ACCOUNT"
+    assert "sender_account" not in a and "sender_holder" not in a
     assert a["evidence"][0]["id"] == str(EID)
+    assert a["evidence"][0]["created_at"].startswith("2026-12-13T09:15:00")
+    assert a["provider_key"] == "manual_bank"
     assert len(db.audits) == 1
     assert storage["calls"] == []
+    legacy = c.get(ATTEMPTS, headers=h()).json()["items"][0]
+    assert legacy["sender_account"] == "SYNTHETIC_ACCOUNT"
+    assert set(legacy) == {"attempt_id", "state", "amount", "currency_code", "sender_account", "sender_holder", "evidence"}
+    assert set(legacy["evidence"][0]) == {"id", "content_type", "bytes_size"}
     db.empty = True
     assert c.get(ATTEMPTS, headers=h()).json() == {"items": []}
 
@@ -223,6 +259,16 @@ def test_crypto_unavailable(env):
     c, _db, h, _, settings = env
     settings.profile_data_keys = None
     assert c.get(ATTEMPTS, headers=h()).status_code == 503
+    assert c.get(ATTEMPTS + "?view=evidence", headers=h()).status_code == 200
+
+
+def test_deleted_evidence_has_a_status_without_exposing_its_identifier(env):
+    c, db, h, storage, _ = env
+    db.evidence["deleted_at"] = datetime(2026, 12, 13, tzinfo=UTC)
+    attempt = c.get(ATTEMPTS + "?view=evidence", headers=h()).json()["items"][0]
+    assert attempt["evidence_unavailable"] is True
+    assert attempt["evidence"] == []
+    assert storage["calls"] == []
 
 
 def test_private_binary_and_audit(env):
@@ -236,6 +282,25 @@ def test_private_binary_and_audit(env):
     assert len(db.audits) == 1 and len(storage["calls"]) == 1
     db.missing = True
     assert c.get(EVIDENCE, headers=h()).status_code == 404
+
+
+def test_attempt_and_order_binding_precedes_private_storage(env):
+    c, db, h, storage, _ = env
+    mismatched = [
+        f"?order_id={OID}&attempt_id={UUID(int=99)}",
+        f"?order_id={UUID(int=98)}&attempt_id={AID}",
+    ]
+    for query in mismatched:
+        assert c.get(EVIDENCE + query, headers=h()).status_code == 404
+    assert c.get(EVIDENCE + f"?attempt_id={AID}", headers=h()).status_code == 422
+    assert storage["calls"] == [] and db.audits == []
+    assert c.get(ATTEMPTS + f"?attempt_id={UUID(int=99)}", headers=h()).json() == {
+        "items": []
+    }
+    response = c.get(EVIDENCE + f"?order_id={OID}&attempt_id={AID}", headers=h())
+    assert response.content == PNG
+    assert response.headers["x-payment-attempt-id"] == str(AID)
+    assert response.headers["x-payment-order-id"] == str(OID)
 
 
 @pytest.mark.parametrize(

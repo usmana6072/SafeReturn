@@ -1,18 +1,18 @@
 'use client';
 
 import { SafeReturnLoader } from "./safereturn-loader";
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AdminButton, AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
 import { AdminConfirmDialog } from './admin-confirm-dialog';
-import { trapAdminDialogTab } from './admin-dialog-focus';
+import { PaymentEvidence } from './admin-payment-evidence';
 import { ManagementMetrics, ManagementPager, ManagementStatus, ManagementTable, managementDate } from './admin-management';
 import { useAdminRole } from './admin-shell';
 import { IndependentFinance } from './independent-finance';
 import { fetchMetadata, historicalAmount, type MetadataPage } from '../lib/admin-order-metadata';
-import { PaymentReadError, readAttempts, readEvidence, paymentReadError, reviewPayment } from '../lib/admin-payments-client';
-import type { Attempt, Evidence } from '../lib/admin-payments-contract';
+import { PaymentReadError, readAttempts, paymentReadError, reviewPayment } from '../lib/admin-payments-client';
+import type { Attempt } from '../lib/admin-payments-contract';
 import { dashboardPeriods, parseSingleQrDashboard, type DashboardPeriod, type SingleQrDashboardData } from '../lib/admin-single-qr-dashboard';
 import { workflowRequest, type OrderSummary } from '../lib/fulfillment-workflow';
 import styles from './admin-management.module.css';
@@ -145,9 +145,9 @@ function PaymentQueue({ ur, t }: { ur: boolean; t: Translate }) {
                     <td role="cell" data-label={columns[1]}><bdi>{managementDate(order.created_at, ur)}</bdi></td>
                     <td role="cell" data-label={columns[2]}><ManagementStatus value={order.payment_status} ur={ur}/></td>
                     <td role="cell" data-label={columns[3]} className={styles.money}><bdi>{historicalAmount(order)}</bdi></td>
-                    <td role="cell" data-label={columns[4]}><Link className={styles.link} href={'/admin/payments?' + next} prefetch={false}
-                        aria-label={t('View payment attempts for ', 'ادائیگی کی کوششیں دیکھیں ') + order.order_number}>
-                        {t('View payment attempts', 'ادائیگی کی کوششیں دیکھیں')}</Link></td>
+                    <td role="cell" data-label={columns[4]}><Link className={styles.link} href={'/admin/payments/review?' + next} prefetch={false}
+                        aria-label={t('Review payment for ', 'ادائیگی کا جائزہ لیں ') + order.order_number}>
+                        {t('Review payment', 'ادائیگی کا جائزہ لیں')}</Link></td>
                 </tr>;
             })}
         </ManagementTable> : <AdminEmptyState title={t('No matching payments', 'کوئی مماثل ادائیگی نہیں')}
@@ -166,6 +166,7 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
 }) {
     const params = new URLSearchParams(useSearchParams());
     params.delete('orderId');
+    params.delete('attemptId');
     const [items, setItems] = useState<Attempt[]>();
     const [order, setOrder] = useState<OrderSummary>();
     const [reload, setReload] = useState(0);
@@ -177,44 +178,38 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
     const [notice, setNotice] = useState('');
     const transaction = useRef<{ signature: string; key: string } | null>(null);
     const submitting = useRef(false);
+    const detailsRequest = useRef<AbortController | null>(null);
     const [ambiguous, setAmbiguous] = useState(false);
-    const [evidence, setEvidence] = useState<Evidence>();
-    const [preview, setPreview] = useState<{ url?: string; failed?: boolean }>();
-    const dialog = useRef<HTMLDialogElement>(null);
+    const denyEvidence = useCallback((error: PaymentReadError) => {
+        detailsRequest.current?.abort();
+        setItems(undefined);
+        setOrder(undefined);
+        setReview(undefined);
+        setConfirm(false);
+        setReadError(paymentError(error, ur));
+    }, [ur]);
 
     useEffect(() => {
         const controller = new AbortController();
+        detailsRequest.current = controller;
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
-        readAttempts(orderId, signal).then(({ items }) => {
+        readAttempts(orderId, signal, attemptId).then(({ items }) => {
             if (!controller.signal.aborted) setItems(attemptId ? items.filter(item => item.attempt_id === attemptId) : items);
-        }).catch(error => { if (!controller.signal.aborted) setReadError(paymentError(error, ur)); });
+        }).catch(error => {
+            if (controller.signal.aborted) return;
+            if (error instanceof PaymentReadError && [401, 403].includes(error.status)) {
+                controller.abort();
+                denyEvidence(error);
+            } else setReadError(paymentError(error, ur));
+        });
         workflowRequest<OrderSummary>('order', orderId, { signal }).then(value => {
-            if (!controller.signal.aborted) setOrder(value);
+            if (!controller.signal.aborted && value.id === orderId) setOrder(value);
         }).catch(() => {});
         return () => controller.abort();
-    }, [orderId, attemptId, reload, ur]);
-
-    useEffect(() => {
-        if (!evidence || !dialog.current) return;
-        const controller = new AbortController();
-        const panel = dialog.current;
-        const trigger = document.activeElement;
-        let url: string | undefined;
-        panel.showModal();
-        readEvidence(evidence, AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])).then(blob => {
-            if (controller.signal.aborted) return;
-            url = URL.createObjectURL(blob);
-            setPreview({ url });
-        }).catch(() => { if (!controller.signal.aborted) setPreview({ failed: true }); });
-        return () => {
-            controller.abort();
-            if (url) URL.revokeObjectURL(url);
-            panel.close();
-            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-        };
-    }, [evidence]);
+    }, [orderId, attemptId, reload, ur, denyEvidence]);
 
     function refresh() {
+        detailsRequest.current?.abort();
         setItems(undefined);
         setReadError('');
         setReload(value => value + 1);
@@ -267,6 +262,7 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
     const action = verify ? t('Verify payment', 'ادائیگی کی تصدیق') : t('Reject payment', 'ادائیگی مسترد کریں');
     const columns = [t('Attempt ID', 'کوشش کی شناخت'), t('Status', 'حالت'), t('Recorded amount', 'درج شدہ رقم'),
         t('Evidence', 'ثبوت'), t('Review', 'جائزہ')];
+    const evidenceAttempts = (items ?? []).filter(attempt => !review || attempt.attempt_id === review.attempt.attempt_id);
 
     return <>
         <AdminPageHeader title={t('Payment records', 'ادائیگی کا ریکارڈ')} description={order?.order_number}
@@ -277,25 +273,32 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
                 {order && <ManagementStatus value={order.payment_status} ur={ur}/>}
                 {order && <Link className={styles.link} href={'/admin/orders/' + orderId} prefetch={false}>{t('Order details', 'آرڈر کی تفصیل')}</Link>}
             </div>
+            {order?.total_pkr && <p>{t('Expected payment', 'متوقع ادائیگی')} <bdi>{order.currency_code} {order.total_pkr}</bdi></p>}
             <div><AdminButton variant="outline" disabled={sending || ambiguous} onClick={refresh}>{t('Refresh records', 'ریکارڈ تازہ کریں')}</AdminButton></div>
             {readError ? <p role="alert" className={styles.notice}>{readError}</p>
                 : !items ? <SafeReturnLoader variant="section" ur={ur} message={t('Loading protected payment records…', 'محفوظ ادائیگی ریکارڈ لوڈ ہو رہے ہیں…')}/> : null}
             {notice && <p role="status" className={styles.notice}>{notice}</p>}
             {items && (items.length ? <ManagementTable label={t('Payment attempts', 'ادائیگی کی کوششیں')} columns={columns}>
                 {items.map(attempt => <tr role="row" key={attempt.attempt_id}>
-                    <td role="cell" data-label={columns[0]}><bdi>{attempt.attempt_id}</bdi></td>
+                    <td role="cell" data-label={columns[0]}>{attemptId ? <bdi>{attempt.attempt_id}</bdi>
+                        : <Link className={styles.link} href={'/admin/payments/review?' + new URLSearchParams({
+                            ...Object.fromEntries(params), orderId, attemptId: attempt.attempt_id,
+                        })} prefetch={false} aria-label={t('Open payment attempt ', 'ادائیگی کی کوشش کھولیں ') + attempt.attempt_id}>
+                            <bdi>{attempt.attempt_id}</bdi></Link>}</td>
                     <td role="cell" data-label={columns[1]}>{['verified','rejected','under_review','refunded'].includes(attempt.state)
                         ? <ManagementStatus value={attempt.state} ur={ur}/>
                         : <AdminStatusBadge label={({
                             initiated: t('Initiated', 'شروع ہوئی'), submitted: t('Submitted', 'جمع ہوئی'),
                             expired: t('Expired', 'میعاد ختم'), disputed: t('Disputed', 'متنازع'),
-                        } as Record<string,string>)[attempt.state] ?? unavailable}/>}</td>
-                    <td role="cell" data-label={columns[2]} className={styles.money}><bdi>{attempt.currency_code} {attempt.amount}</bdi></td>
-                    <td role="cell" data-label={columns[3]}><div className={styles.stack}>{attempt.evidence.length ? attempt.evidence.map(file =>
-                        <div key={file.id}><bdi>{file.content_type} · {Math.ceil(file.bytes_size / 1024)} KB</bdi>{' '}
-                            {file.content_type === 'application/pdf' ? <span>{t('Preview unavailable', 'پیش منظر دستیاب نہیں')}</span>
-                                : <AdminButton variant="outline" onClick={() => { setPreview(undefined); setEvidence(file); }}>{t('View evidence', 'ثبوت دیکھیں')}</AdminButton>}</div>)
-                        : t('No evidence', 'کوئی ثبوت نہیں')}</div></td>
+                        } as Record<string,string>)[attempt.state] ?? unavailable}/>}
+                        {attempt.verified_at && <div><time dateTime={attempt.verified_at}>{managementDate(attempt.verified_at, ur)}</time></div>}
+                    </td>
+                    <td role="cell" data-label={columns[2]} className={styles.money}><bdi>{attempt.currency_code} {attempt.amount}</bdi>
+                        {attempt.provider_key === 'manual_bank' && <div>{t('Bank transfer', 'بینک ٹرانسفر')}</div>}
+                    </td>
+                    <td role="cell" data-label={columns[3]}>{attempt.evidence.length
+                        ? <><bdi>{attempt.evidence.length}</bdi> {t('submitted', 'جمع شدہ')}</>
+                        : attempt.evidence_unavailable ? unavailable : t('No evidence', 'کوئی ثبوت نہیں')}</td>
                     <td role="cell" data-label={columns[4]}>{reviewable(attempt) && <div className={styles.actions}>
                         <AdminButton disabled={ambiguous || sending} onClick={() => openReview(attempt, 'verify')}>{t('Verify', 'تصدیق')}</AdminButton>
                         <AdminButton variant="outline" disabled={ambiguous || sending} onClick={() => openReview(attempt, 'reject')}>{t('Reject', 'مسترد کریں')}</AdminButton>
@@ -304,6 +307,8 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
             </ManagementTable> : <AdminEmptyState ur={ur} title={t('No payment attempts returned', 'ادائیگی کی کوئی کوشش دستیاب نہیں')}
                 description={t('The service returns up to 100 attempts for the selected order.', 'منتخب آرڈر کی زیادہ سے زیادہ ۱۰۰ کوششیں دکھائی جاتی ہیں۔')}/>)}
         </AdminCard>
+        {evidenceAttempts.length > 0 && <PaymentEvidence key={review?.attempt.attempt_id ?? 'all'}
+            orderId={orderId} attempts={evidenceAttempts} ur={ur} onDenied={denyEvidence}/>}
         {review && <AdminCard className={styles.section}>
             <h2>{action}</h2>
             <p><bdi>{review.attempt.attempt_id}</bdi> · <bdi>{amount}</bdi></p>
@@ -349,16 +354,6 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
         <IndependentFinance orderId={orderId} ur={ur} refreshVersion={reload}/>
         {canPrint && order?.payment_status === 'verified' && <Link className={styles.link}
             href={'/admin/print-jobs?orderId=' + orderId} prefetch={false}>{t('View print jobs for this order', 'اس آرڈر کے پرنٹ کے کام دیکھیں')}</Link>}
-        <dialog ref={dialog} className={styles.evidence} aria-labelledby="payment-evidence-heading" onKeyDown={trapAdminDialogTab}
-            onCancel={event => { event.preventDefault(); setEvidence(undefined); }}>
-            <div className={styles.section}>
-                <h2 id="payment-evidence-heading">{t('Private payment evidence', 'ادائیگی کا نجی ثبوت')}</h2>
-                <AdminButton variant="outline" onClick={() => setEvidence(undefined)}>{t('Close evidence', 'ثبوت بند کریں')}</AdminButton>
-                {preview?.url && <img src={preview.url} alt={t('Payment receipt submitted by the customer', 'گاہک کی جمع کردہ ادائیگی کی رسید')} referrerPolicy="no-referrer"/>}
-                {preview?.failed ? <p role="alert">{t('Evidence is unavailable or has expired.', 'ثبوت دستیاب نہیں یا اس کی میعاد ختم ہو گئی ہے۔')}</p>
-                    : !preview && <SafeReturnLoader variant="section" ur={ur} message={t('Loading evidence…', 'ثبوت لوڈ ہو رہا ہے…')}/>}
-            </div>
-        </dialog>
     </>;
 }
 

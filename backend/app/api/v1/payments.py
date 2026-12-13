@@ -657,14 +657,25 @@ def retry_allocation(order_id: UUID, body: AllocationRetry, context: Authenticat
 @router.get(
     "/admin/payment-evidence/{evidence_id}", operation_id="payment-evidence-read"
 )
-def read_evidence(evidence_id: UUID, context: Authenticated, request: Request):
+def read_evidence(
+    evidence_id: UUID, context: Authenticated, request: Request,
+    order_id: UUID | None = None, attempt_id: UUID | None = None,
+):
     require_staff(context, "finance")
+    if (order_id is None) != (attempt_id is None):
+        fail(422, "VALIDATION_ERROR")
     row = (
         context.session.execute(
             text(
-                "SELECT * FROM public.payment_evidence WHERE id=:id AND deleted_at IS NULL"
+                """
+                SELECT e.object_key,e.bytes_size,e.content_type,e.sha256_hex,a.id AS attempt_id,a.order_id
+                FROM public.payment_evidence e
+                JOIN public.payment_attempts a ON a.id=e.attempt_id
+                WHERE e.id=:id AND e.deleted_at IS NULL
+                  AND (CAST(:attempt AS uuid) IS NULL OR a.id=:attempt AND a.order_id=:order_id)
+                """
             ),
-            {"id": evidence_id},
+            {"id": evidence_id, "order_id": order_id, "attempt": attempt_id},
         )
         .mappings()
         .one_or_none()
@@ -693,19 +704,30 @@ def read_evidence(evidence_id: UUID, context: Authenticated, request: Request):
             "Content-Disposition": 'attachment; filename="payment-evidence"',
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "sandbox",
+            **({
+                "X-Payment-Order-Id": str(row["order_id"]),
+                "X-Payment-Attempt-Id": str(row["attempt_id"]),
+            } if order_id is not None else {}),
         },
     )
 
 
 @router.get("/admin/orders/{order_id}/payment-attempts", operation_id="API-240")
-def finance_attempts(order_id: UUID, context: Authenticated, request: Request):
+def finance_attempts(
+    order_id: UUID, context: Authenticated, request: Request, attempt_id: UUID | None = None,
+    view: Literal["evidence"] | None = None,
+):
     require_staff(context, "finance")
     rows = (
         context.session.execute(
             text(
-                "SELECT * FROM public.payment_attempts WHERE order_id=:id ORDER BY created_at DESC,id DESC LIMIT 100"
+                """
+                SELECT * FROM public.payment_attempts WHERE order_id=:id
+                  AND (CAST(:attempt AS uuid) IS NULL OR id=:attempt)
+                ORDER BY created_at DESC,id DESC LIMIT 100
+                """
             ),
-            {"id": order_id},
+            {"id": order_id, "attempt": attempt_id},
         )
         .mappings()
         .all()
@@ -713,51 +735,54 @@ def finance_attempts(order_id: UUID, context: Authenticated, request: Request):
     items = []
     try:
         for a in rows:
-            holder = (
-                json.loads(
-                    decrypt(
-                        request.app.state.settings,
-                        a["id"],
-                        "sender_holder",
-                        a["sender_holder_ciphertext"],
-                        a["sender_key_version"],
-                    )
-                )
-                if a["sender_holder_ciphertext"]
-                else {}
-            )
-            account = (
-                decrypt(
-                    request.app.state.settings,
-                    a["id"],
-                    "sender_account",
-                    a["sender_account_ciphertext"],
-                    a["sender_key_version"],
-                )
-                if a["sender_account_ciphertext"]
-                else None
-            )
             evidence = (
                 context.session.execute(
                     text(
-                        "SELECT id,content_type,bytes_size FROM public.payment_evidence WHERE attempt_id=:id AND deleted_at IS NULL ORDER BY created_at DESC"
+                        """
+                        SELECT id,content_type,bytes_size,created_at,deleted_at
+                        FROM public.payment_evidence
+                        WHERE attempt_id=:id ORDER BY created_at DESC,id DESC
+                        """
                     ),
                     {"id": a["id"]},
                 )
                 .mappings()
                 .all()
             )
-            items.append(
-                {
-                    "attempt_id": a["id"],
-                    "state": a["state"],
-                    "amount": f"{a['amount']:.2f}",
-                    "currency_code": a["currency_code"],
-                    "sender_account": account,
-                    "sender_holder": holder,
-                    "evidence": [dict(e) for e in evidence],
-                }
-            )
+            item = {
+                "attempt_id": a["id"],
+                "state": a["state"],
+                "amount": f"{a['amount']:.2f}",
+                "currency_code": a["currency_code"],
+                "evidence": [
+                    {
+                        "id": e["id"],
+                        "content_type": e["content_type"],
+                        "bytes_size": e["bytes_size"],
+                        **({"created_at": e["created_at"]} if view == "evidence" else {}),
+                    }
+                    for e in evidence
+                    if e["deleted_at"] is None
+                ],
+            }
+            if view == "evidence":
+                item.update(
+                    provider_key=a["provider_key"],
+                    verified_at=a["verified_at"],
+                    evidence_unavailable=any(e["deleted_at"] is not None for e in evidence),
+                )
+            else:
+                settings = request.app.state.settings
+                key_version = a["sender_key_version"]
+                item["sender_holder"] = (
+                    json.loads(decrypt(settings, a["id"], "sender_holder", a["sender_holder_ciphertext"], key_version))
+                    if a["sender_holder_ciphertext"] else {}
+                )
+                item["sender_account"] = (
+                    decrypt(settings, a["id"], "sender_account", a["sender_account_ciphertext"], key_version)
+                    if a["sender_account_ciphertext"] else None
+                )
+            items.append(item)
     except ProfileCryptoUnavailable:
         raise AccessError(503) from None
     context.session.execute(

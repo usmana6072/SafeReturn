@@ -3,6 +3,7 @@ const { chromium, expect } = require("@playwright/test");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
+const { readFile } = require("node:fs/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 
 const web = "http://127.0.0.1:3492";
@@ -12,6 +13,7 @@ const recordId = "00000000-0000-4000-8000-000000000098";
 const factorId = "00000000-0000-4000-8000-000000000099";
 const attemptId = "00000000-0000-4000-8000-000000000101";
 const evidenceId = "00000000-0000-4000-8000-000000000102";
+const otherAttemptId = "00000000-0000-4000-8000-000000000104";
 const transferId = "00000000-0000-4000-8000-000000000103";
 const printId = "00000000-0000-4000-8000-000000000111";
 const retryId = "00000000-0000-4000-8000-000000000112";
@@ -48,6 +50,8 @@ let tracking = null;
 const retryKeys = [];
 const shipmentKeys = [];
 const proof = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcdkAAAAASUVORK5CYII=", "base64");
+let paymentProof = proof;
+let evidenceMode = "ready";
 let phase3Available = true;
 let useCommercialFixtures = false;
 let attemptState = "under_review";
@@ -443,14 +447,22 @@ const fixture = http.createServer(async (request, response) => {
   }
   if (path === "/api/v1/admin/orders/" + recordId + "/payment-attempts") {
     if (!finance) return reply({}, 403);
+    if (query.get("attempt_id") === otherAttemptId) return reply({ items: [{ attempt_id: otherAttemptId,
+      state: "submitted", amount: "625.50", currency_code: "PKR", provider_key: "manual_bank",
+      sender_account: null, sender_holder: {}, evidence: [] }] });
+    if (query.has("attempt_id") && query.get("attempt_id") !== attemptId) return reply({ items: [] });
     return reply({ items: [{ attempt_id: attemptId, state: attemptState, amount: "625.50", currency_code: "PKR",
-      sender_account: "SYNTHETIC_PRIVATE_ACCOUNT", sender_holder: { holder: "SYNTHETIC_PRIVATE_HOLDER" },
-      evidence: [{ id: evidenceId, bytes_size: proof.length, content_type: "image/png" }] }] });
+      ...(query.get("view") === "evidence"
+        ? { provider_key: "manual_bank", verified_at: attemptState === "verified" ? stamp : null }
+        : { sender_account: "SYNTHETIC_PRIVATE_ACCOUNT", sender_holder: { holder: "SYNTHETIC_PRIVATE_HOLDER" } }),
+      evidence: [{ id: evidenceId, bytes_size: paymentProof.length, content_type: "image/png", created_at: stamp }] }] });
   }
   if (path === "/api/v1/admin/payment-evidence/" + evidenceId) {
     if (!finance) return reply({}, 403);
-    response.writeHead(200, { "content-type": "image/png" });
-    return response.end(proof);
+    if (query.get("order_id") !== recordId || query.get("attempt_id") !== attemptId) return reply({}, 404);
+    if (evidenceMode === "unavailable") return reply({}, 503);
+    response.writeHead(200, { "content-type": "image/png", "x-payment-order-id": recordId, "x-payment-attempt-id": attemptId });
+    return response.end(paymentProof);
   }
   const allocation = () => ({ state: attemptState === "verified" ? "allocated" : "awaiting_verified_payment",
     reason_code: null, allocated_count: attemptState === "verified" ? 1 : 0, requested_count: 1 });
@@ -528,6 +540,134 @@ async function run() {
       await page.locator('input[name="password"]').fill("fixture-password");
       await page.getByRole("button", { name: "Log in", exact: true }).click();
       await expect(page).toHaveURL(expected);
+    }
+
+    if (process.argv.includes("--payment-evidence")) {
+      useCommercialFixtures = true;
+      await login("finance", /\/admin$/);
+      paymentProof = Buffer.from(await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1100;
+        canvas.height = 1450;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fffdf7";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#163d3a";
+        ctx.fillRect(0, 0, canvas.width, 205);
+        ctx.fillStyle = "white";
+        ctx.font = "bold 56px sans-serif";
+        ctx.fillText("Synthetic test receipt", 70, 120);
+        ctx.fillStyle = "#163d3a";
+        ctx.font = "42px sans-serif";
+        const fields = ["SafeReturn payment review", "Order SR-FIXTURE-01", "PKR 625.50", "Bank transfer",
+          "Reference TEST-9421", "01 January 2026", "Sample data for UI verification"];
+        fields.forEach((line, index) => ctx.fillText(line, 70, 310 + index * 139));
+        return canvas.toDataURL("image/png").split(",")[1];
+      }), "base64");
+      const evidencePath = "/admin/payments/read-api?" + new URLSearchParams({
+        kind: "evidence", id: evidenceId, order_id: recordId, attempt_id: attemptId,
+      });
+      const reviewPath = "/admin/payments/review?orderId=" + recordId + "&attemptId=";
+      const saveEvidence = (name, locator = page) => locator.screenshot({ path: "../test-results/admin-payment-evidence/" + name + ".png" });
+      const viewer = page.getByRole("dialog", { name: "Private payment evidence" });
+      const image = viewer.getByRole("img");
+      const button = page.getByRole("button", { name: "View evidence", exact: true });
+      await page.setViewportSize({ width: 1440, height: 1120 });
+      await go("/admin/orders/" + recordId);
+      await page.getByRole("link", { name: "Payment records", exact: true }).click();
+      await expect(page).toHaveURL(web + "/admin/payments/review?orderId=" + recordId);
+      await expect(button).toBeVisible();
+      await page.getByRole("link", { name: "Back to payment queue" }).click();
+      await page.getByRole("link", { name: "Review payment for SR-FIXTURE-01" }).click();
+      await page.getByRole("link", { name: "Open payment attempt " + attemptId }).click();
+      await expect(page).toHaveURL(web + reviewPath + attemptId);
+      await expect(button).toBeVisible();
+      await expect(page.getByText("Expected payment")).toContainText("PKR 625.50");
+      await expect(page.getByText(/SYNTHETIC_PRIVATE/)).toHaveCount(0);
+      await saveEvidence("payment-review");
+      await saveEvidence("evidence-section-and-view-button", page.getByRole("heading", { name: "Payment Evidence" }).locator(".."));
+      await button.click();
+      await expect(image).toHaveJSProperty("naturalWidth", 1100);
+      assert.equal(reviewKeys.length, 0);
+      await viewer.getByRole("button", { name: "View full size" }).click();
+      await expect(image).toHaveCSS("width", "1100px");
+      await saveEvidence("full-size-viewer");
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await expect(image).toHaveCSS("width", "1375px");
+      await saveEvidence("zoom-controls");
+      await viewer.getByRole("button", { name: "Reset zoom" }).click();
+      const downloaded = page.waitForEvent("download");
+      await viewer.getByRole("link", { name: "Download evidence" }).click();
+      const file = await downloaded;
+      assert.equal(file.suggestedFilename(), "payment-evidence.png");
+      assert.deepEqual(await readFile(await file.path()), paymentProof);
+      await viewer.getByRole("button", { name: "Close evidence" }).click();
+      await expect(button).toBeFocused();
+      const direct = await context.request.get(web + evidencePath);
+      assert.equal(direct.status(), 200);
+      assert.equal(direct.headers()["cache-control"], "private, no-store");
+      assert.match(direct.headers()["content-disposition"], /^attachment/);
+      assert.deepEqual(await direct.body(), paymentProof);
+      assert.equal((await context.request.get(web + evidencePath.replace(attemptId, otherAttemptId))).status(), 404);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await button.click();
+      await expect(image).toBeVisible();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await saveEvidence("mobile-viewer");
+      await viewer.getByRole("button", { name: "Close evidence" }).click();
+      await page.getByRole("button", { name: "اردو", exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await page.getByRole("button", { name: "ثبوت دیکھیں", exact: true }).click();
+      await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+      await saveEvidence("mobile-urdu");
+      await page.getByRole("button", { name: "ثبوت بند کریں", exact: true }).click();
+      await page.getByRole("button", { name: "English", exact: true }).click();
+      await page.setViewportSize({ width: 1440, height: 1120 });
+      await go(reviewPath + otherAttemptId);
+      await expect(page.getByText("No evidence submitted for this payment attempt.")).toBeVisible();
+      await expect(button).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await saveEvidence("missing-evidence");
+      evidenceMode = "unavailable";
+      await go(reviewPath + attemptId);
+      await button.click();
+      await expect(viewer.getByRole("alert")).toContainText("Payment evidence could not be retrieved");
+      await saveEvidence("retrieval-error");
+      evidenceMode = "ready";
+      await viewer.getByRole("button", { name: "Retry evidence" }).click();
+      await expect(image).toBeVisible();
+      await viewer.getByRole("button", { name: "Close evidence" }).click();
+
+      await page.getByRole("button", { name: "Verify", exact: true }).click();
+      await saveEvidence("review-with-bank-checks");
+      await page.getByLabel("Bank match reference").fill("SYNTHETIC-REFERENCE");
+      await page.getByLabel("Settled amount").fill("625.50");
+      await page.getByLabel("Review reason").fill("Synthetic bank verification");
+      await page.getByRole("button", { name: "Review decision", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", { name: "Review decision", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Verify payment" }).click();
+      await page.getByRole("button", { name: "Retry same submission" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Verify payment" }).click();
+      await expect(page.getByText("Bank payment verified.", { exact: true })).toBeVisible();
+      assert.equal(reviewKeys.length, 2);
+      assert.equal(reviewKeys[0], reviewKeys[1]);
+      attemptState = "under_review";
+      await go(reviewPath + attemptId);
+      await page.getByRole("button", { name: "Reject", exact: true }).click();
+      await page.getByLabel("Review reason").fill("Synthetic payment rejection");
+      await page.getByRole("button", { name: "Review decision", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Reject payment" }).click();
+      await expect(page.getByText("Payment rejected.", { exact: true })).toBeVisible();
+      await login("operations", /\/admin$/);
+      assert.equal((await context.request.get(web + evidencePath)).status(), 403);
+      await go(reviewPath + attemptId);
+      await expect(heading()).toHaveText("Access denied");
+      assert.deepEqual(browserErrors, []);
+      console.log("PASS production Next payment evidence workspace, private receipt, zoom, download, English/Urdu, missing/error states, Finance guard and independent decisions against loopback fixtures");
+      return;
     }
 
     async function verifyPhase7() {
@@ -1035,7 +1175,7 @@ async function run() {
     await expect(queue.getByText("SR-FIXTURE-02")).toBeVisible();
     await expect(queue.getByText("SR-FIXTURE-01")).toHaveCount(0);
     await page.getByRole("button", { name: "Requires review", exact: true }).click();
-    await queue.getByRole("link", { name: "View payment attempts for SR-FIXTURE-01" }).click();
+    await queue.getByRole("link", { name: "Review payment for SR-FIXTURE-01" }).click();
     await expect(page.getByRole("heading", { name: "Payment attempts" })).toBeVisible();
     const attempts = await context.request.get(web + "/admin/payments/read-api?kind=attempts&id=" + recordId);
     assert.equal(attempts.headers()["cache-control"], "private, no-store");

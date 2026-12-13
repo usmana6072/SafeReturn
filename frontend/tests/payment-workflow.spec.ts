@@ -28,7 +28,7 @@ test('finance verifies a selected payment with an explicit confirmation and stab
     let verified = false;
     const keys: string[] = [];
     const allocation = () => ({ state: verified ? 'allocated' : 'awaiting_verified_payment', reason_code: null, allocated_count: verified ? 1 : 0, requested_count: 1 });
-    await page.route('**/admin/orders/workflow-api?*', route => route.fulfill({ json: { order_number: 'SR-PAYMENT', payment_status: verified ? 'verified' : 'under_review' } }));
+    await page.route('**/admin/orders/workflow-api?*', route => route.fulfill({ json: { id: order, order_number: 'SR-PAYMENT', payment_status: verified ? 'verified' : 'under_review' } }));
     await page.route('**/admin/payments/read-api?*', route => route.fulfill({ json: { items: [
         { attempt_id: attempt, state: verified ? 'verified' : 'under_review', currency_code: 'PKR', amount: '15.00', evidence: [] },
     ] } }));
