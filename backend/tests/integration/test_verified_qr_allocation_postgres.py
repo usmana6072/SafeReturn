@@ -222,7 +222,7 @@ def make_order(case, kinds=("lost",), copies=3):
             ),
             {
                 "id": oid,
-                "ref": "SYNTHETIC-" + uuid4().hex,
+                "ref": "SYNTHETIC-" + uuid4().hex[:30],
                 "uid": customer,
                 "total": len(kinds) * copies,
             },

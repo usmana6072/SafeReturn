@@ -85,6 +85,8 @@ class Production(Closed):
     eligible_for_dispatch: Count | None
     dispatched: Count
     delivered: Count
+    awaiting_generation: Count | None = None
+    generation_blocked: Count | None = None
 
 
 class Dashboard(Closed):
@@ -231,6 +233,16 @@ SELECT jsonb_build_object(
 )
 """
 
+GROUP_INTAKE = """
+WITH candidates AS MATERIALIZED (SELECT blocker FROM public.sr_print_group_candidates(NULL))
+SELECT jsonb_build_object(
+  'awaiting_generation', jsonb_build_object('value',least(count(*) FILTER (WHERE blocker IS NULL),1000),
+    'is_exact',count(*) FILTER (WHERE blocker IS NULL)<1000),
+  'generation_blocked', jsonb_build_object('value',least(count(*) FILTER (WHERE blocker IS NOT NULL),1000),
+    'is_exact',count(*) FILTER (WHERE blocker IS NOT NULL)<1000)
+) FROM candidates
+"""
+
 GROUPS = {
     "sales": ({"operations", "finance"}, SALES, Sales),
     "recent": ({"operations", "finance"}, RECENT, Recent),
@@ -270,7 +282,16 @@ def single_qr_dashboard(request: Request, context: Authenticated):
         if not permitted.intersection(authorized):
             continue
         try:
-            values[name] = model.model_validate(query(context, deadline, sql, params))
+            data = query(context, deadline, sql, params)
+            if name == "production":
+                from app.db.print_groups import installed
+
+                if installed(context.session):
+                    try:
+                        data.update(query(context, deadline, GROUP_INTAKE, params))
+                    except (BudgetExpired, SQLAlchemyError):
+                        pass  # Keep the existing production counters when intake is unavailable.
+            values[name] = model.model_validate(data)
         except (BudgetExpired, SQLAlchemyError, ValidationError):
             unavailable.append(name)
 

@@ -66,7 +66,7 @@ class OutlinePen(BasePen):
         pass
 
 
-def urdu_run(c, text, font_data, font_source, x, y, size, max_width):
+def urdu_run(c, text, font_data, font_source, x, y, size, max_width, *, left_aligned=False):
     # Captions are separate Urdu runs. Mixed Latin/Urdu lines need approved bidi layouts.
     if re.search("[A-Za-z0-9]", text):
         raise PrintUnavailable("mixed_direction_caption")
@@ -83,7 +83,7 @@ def urdu_run(c, text, font_data, font_source, x, y, size, max_width):
         raise PrintUnavailable("caption_overflow")
     glyphset = font_source.getGlyphSet()
     names = font_source.getGlyphOrder()
-    cursor = x - width / 2
+    cursor = x if left_aligned else x - width / 2
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
         if info.codepoint == 0:
             raise PrintUnavailable("missing_urdu_glyph")
@@ -295,6 +295,15 @@ def build_manifest(bundle, rows):
                 "copies": int(r["copies"]),
                 "template": matches[0],
                 "url": bundle["origin"] + "/q/" + r["public_token"],
+                **(
+                    {
+                        "product_id": str(r["product_id"]),
+                        "product_title": str(r["product_title"]),
+                    }
+                    if r.get("product_id") is not None
+                    and r.get("product_title") is not None
+                    else {}
+                ),
             }
         )
     return result
@@ -441,6 +450,130 @@ def checked_logo(data):
     return svg2rlg(io.BytesIO(data))
 
 
+def draw_sticker_form(c, form, t, matrix, pitch, font_name, font, font_data, source, logo):
+    width, height, n = t["width_mm"], t["height_mm"], len(matrix)
+    c.beginForm(form, 0, 0, width * mm, height * mm)
+    c.setStrokeColorRGB(0.1, 0.15, 0.17)
+    c.setLineWidth(0.3)
+    c.rect(0, 0, width * mm, height * mm)
+    preset = t.get("preset", "fixed-footer-v1")
+    qr_only = preset in {"qr-only-v3", "qr-only-v4"}
+    branded_header = t["header"] == COMPACT_BANNER_TEXT
+    if branded_header:
+        draw_compact_banner(
+            c,
+            font_name,
+            width,
+            height,
+            height - t["qr_y_mm"] - t["symbol_mm"],
+        )
+    elif not qr_only:
+        compact_header = t.get("top_clearance_mm", 12) == 8
+        c.setFillColorRGB(0.03, 0.22, 0.23) if t[
+            "tag_type"
+        ] == "lost" else c.setFillColorRGB(0.5, 0.1, 0.12)
+        c.rect(
+            2 * mm,
+            (height - (7 if compact_header else 9)) * mm,
+            (width - 4) * mm,
+            (5 if compact_header else 7) * mm,
+            stroke=0,
+            fill=1,
+        )
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont(font_name, t["font_pt"])
+        if (
+            pdfmetrics.stringWidth(t["header"], font_name, t["font_pt"])
+            > (width - 8) * mm
+        ):
+            raise PrintUnavailable("header_overflow")
+        c.drawCentredString(
+            width * mm / 2,
+            (height - (4.5 if compact_header else 6.5)) * mm,
+            t["header"],
+        )
+    elif t["header"]:
+        c.setFillColorRGB(0.05, 0.08, 0.1)
+        c.setFont(font_name, t["font_pt"])
+        if (
+            pdfmetrics.stringWidth(t["header"], font_name, t["font_pt"])
+            > (width - 1) * mm
+        ):
+            raise PrintUnavailable("header_overflow")
+        header_y = height - 0.3 - t["font_pt"] / mm * 0.85
+        c.drawCentredString(width * mm / 2, header_y * mm, t["header"])
+    qx = t["qr_x_mm"]
+    qy = t["qr_y_mm"]
+    size = t["symbol_mm"]
+    c.setFillColorRGB(1, 1, 1)
+    c.rect(qx * mm, qy * mm, size * mm, size * mm, stroke=0, fill=1)
+    c.setFillColorRGB(0, 0, 0)
+    path = c.beginPath()
+    for j, row in enumerate(matrix):
+        for i, dark in enumerate(row):
+            if dark:
+                path.rect(
+                    (qx + (i + 4) * pitch) * mm,
+                    (qy + (n - j + 3) * pitch) * mm,
+                    pitch * mm,
+                    pitch * mm,
+                )
+    c.drawPath(path, stroke=0, fill=1)
+    ls = t["logo_mm"]
+    cx = (qx + size / 2 - ls / 2) * mm
+    cy = (qy + size / 2 - ls / 2) * mm
+    c.setFillColorRGB(1, 1, 1)
+    c.rect(cx, cy, ls * mm, ls * mm, stroke=0, fill=1)
+    c.saveState()
+    c.translate(cx, cy)
+    c.scale(ls * mm / logo.width, ls * mm / logo.height)
+    renderPDF.draw(logo, c, 0, 0)
+    c.restoreState()
+    leading = t["font_pt"] / mm * (1 if qr_only else 1.5)
+    yy = qy - (0.2 + t["font_pt"] / mm * 0.85 if qr_only else 4)
+    c.setFillColorRGB(0.05, 0.08, 0.1)
+    # QR-only layouts skip the header block above, so set the
+    # configured caption font here for every preset.
+    c.setFont(font_name, t["font_pt"])
+    captions = [(s, False) for s in t["english_lines"]] + [
+        (s, True) for s in t["urdu_lines"]
+    ]
+    for index, (text, rtl) in enumerate(captions):
+        if (
+            qr_only
+            and t["english_lines"]
+            and t["urdu_lines"]
+            and index == len(t["english_lines"])
+        ):
+            yy -= 0.6
+        if yy < (0.3 if qr_only else 4) or any(
+            ord(ch) not in font.face.charToGlyph
+            for ch in text
+            if not ch.isspace()
+        ):
+            raise PrintUnavailable("caption_unrenderable")
+        if rtl:
+            urdu_run(
+                c,
+                text,
+                font_data,
+                source,
+                width * mm / 2,
+                yy * mm,
+                t["font_pt"],
+                (width - 1 if qr_only else width - 8) * mm,
+            )
+        else:
+            if (
+                pdfmetrics.stringWidth(text, font_name, t["font_pt"])
+                > (width - 1 if qr_only else width - 8) * mm
+            ):
+                raise PrintUnavailable("caption_overflow")
+            c.drawCentredString(width * mm / 2, yy * mm, text)
+        yy -= leading
+    c.endForm()
+
+
 def render_pdf(manifest, *, asset_root=None):
     if manifest.get("renderer") != RENDERER:
         raise PrintUnavailable("unsupported_renderer")
@@ -482,126 +615,7 @@ def render_pdf(manifest, *, asset_root=None):
                 raise PrintUnavailable("invalid_tag_type")
             form = digest({"url": url, "template": t})
             if form not in forms:
-                c.beginForm(form, 0, 0, width * mm, height * mm)
-                c.setStrokeColorRGB(0.1, 0.15, 0.17)
-                c.setLineWidth(0.3)
-                c.rect(0, 0, width * mm, height * mm)
-                preset = t.get("preset", "fixed-footer-v1")
-                qr_only = preset in {"qr-only-v3", "qr-only-v4"}
-                branded_header = t["header"] == COMPACT_BANNER_TEXT
-                if branded_header:
-                    draw_compact_banner(
-                        c,
-                        font_name,
-                        width,
-                        height,
-                        height - t["qr_y_mm"] - t["symbol_mm"],
-                    )
-                elif not qr_only:
-                    compact_header = t.get("top_clearance_mm", 12) == 8
-                    c.setFillColorRGB(0.03, 0.22, 0.23) if t[
-                        "tag_type"
-                    ] == "lost" else c.setFillColorRGB(0.5, 0.1, 0.12)
-                    c.rect(
-                        2 * mm,
-                        (height - (7 if compact_header else 9)) * mm,
-                        (width - 4) * mm,
-                        (5 if compact_header else 7) * mm,
-                        stroke=0,
-                        fill=1,
-                    )
-                    c.setFillColorRGB(1, 1, 1)
-                    c.setFont(font_name, t["font_pt"])
-                    if (
-                        pdfmetrics.stringWidth(t["header"], font_name, t["font_pt"])
-                        > (width - 8) * mm
-                    ):
-                        raise PrintUnavailable("header_overflow")
-                    c.drawCentredString(
-                        width * mm / 2,
-                        (height - (4.5 if compact_header else 6.5)) * mm,
-                        t["header"],
-                    )
-                elif t["header"]:
-                    c.setFillColorRGB(0.05, 0.08, 0.1)
-                    c.setFont(font_name, t["font_pt"])
-                    if (
-                        pdfmetrics.stringWidth(t["header"], font_name, t["font_pt"])
-                        > (width - 1) * mm
-                    ):
-                        raise PrintUnavailable("header_overflow")
-                    header_y = height - 0.3 - t["font_pt"] / mm * 0.85
-                    c.drawCentredString(width * mm / 2, header_y * mm, t["header"])
-                qx = t["qr_x_mm"]
-                qy = t["qr_y_mm"]
-                size = t["symbol_mm"]
-                c.setFillColorRGB(1, 1, 1)
-                c.rect(qx * mm, qy * mm, size * mm, size * mm, stroke=0, fill=1)
-                c.setFillColorRGB(0, 0, 0)
-                path = c.beginPath()
-                for j, row in enumerate(matrix):
-                    for i, dark in enumerate(row):
-                        if dark:
-                            path.rect(
-                                (qx + (i + 4) * pitch) * mm,
-                                (qy + (n - j + 3) * pitch) * mm,
-                                pitch * mm,
-                                pitch * mm,
-                            )
-                c.drawPath(path, stroke=0, fill=1)
-                ls = t["logo_mm"]
-                cx = (qx + size / 2 - ls / 2) * mm
-                cy = (qy + size / 2 - ls / 2) * mm
-                c.setFillColorRGB(1, 1, 1)
-                c.rect(cx, cy, ls * mm, ls * mm, stroke=0, fill=1)
-                c.saveState()
-                c.translate(cx, cy)
-                c.scale(ls * mm / logo.width, ls * mm / logo.height)
-                renderPDF.draw(logo, c, 0, 0)
-                c.restoreState()
-                leading = t["font_pt"] / mm * (1 if qr_only else 1.5)
-                yy = qy - (0.2 + t["font_pt"] / mm * 0.85 if qr_only else 4)
-                c.setFillColorRGB(0.05, 0.08, 0.1)
-                # QR-only layouts skip the header block above, so set the
-                # configured caption font here for every preset.
-                c.setFont(font_name, t["font_pt"])
-                captions = [(s, False) for s in t["english_lines"]] + [
-                    (s, True) for s in t["urdu_lines"]
-                ]
-                for index, (text, rtl) in enumerate(captions):
-                    if (
-                        qr_only
-                        and t["english_lines"]
-                        and t["urdu_lines"]
-                        and index == len(t["english_lines"])
-                    ):
-                        yy -= 0.6
-                    if yy < (0.3 if qr_only else 4) or any(
-                        ord(ch) not in font.face.charToGlyph
-                        for ch in text
-                        if not ch.isspace()
-                    ):
-                        raise PrintUnavailable("caption_unrenderable")
-                    if rtl:
-                        urdu_run(
-                            c,
-                            text,
-                            font_data,
-                            source,
-                            width * mm / 2,
-                            yy * mm,
-                            t["font_pt"],
-                            (width - 1 if qr_only else width - 8) * mm,
-                        )
-                    else:
-                        if (
-                            pdfmetrics.stringWidth(text, font_name, t["font_pt"])
-                            > (width - 1 if qr_only else width - 8) * mm
-                        ):
-                            raise PrintUnavailable("caption_overflow")
-                        c.drawCentredString(width * mm / 2, yy * mm, text)
-                    yy -= leading
-                c.endForm()
+                draw_sticker_form(c, form, t, matrix, pitch, font_name, font, font_data, source, logo)
                 forms[form] = True
             for _ in range(occurrence["copies"]):
                 if x + width > 200:

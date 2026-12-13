@@ -13,6 +13,7 @@ from app.db.runtime import worker_transaction
 from app.db.session import Database
 from app.integrations.print_storage import PrintStore
 from app.workers.printing import run_one
+from app.workers.print_groups import run_group, schedule_cleanup
 
 logger = logging.getLogger(__name__)
 
@@ -135,14 +136,15 @@ async def print_service(settings):
             processed = True
             while processed and not stop.is_set():
                 try:
-                    processed = await asyncio.to_thread(
-                        run_one, database, configuration, storage
-                    )
+                    group_processed = await asyncio.to_thread(run_group, database, configuration)
+                    legacy_processed = await asyncio.to_thread(run_one, database, configuration, storage)
+                    processed = group_processed or legacy_processed
                 except (SQLAlchemyError, RuntimeError, OSError) as exc:
                     logger.error("Print processing error: %s", exc)
                     processed = False
             if not stop.is_set():
                 try:
+                    await asyncio.to_thread(schedule_cleanup, database, configuration)
                     await asyncio.to_thread(
                         cleanup_delivered_print_artifacts, database, configuration, storage
                     )

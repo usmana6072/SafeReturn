@@ -226,6 +226,10 @@ export function SingleQrDashboard({ ur, scopes, canReadDirectory }: { ur: boolea
     queues.push({ label: copy.failedPrints, count: production?.failed_prints, href: "/admin/print-jobs", failed: true },
       { label: copy.pendingQA, count: production?.awaiting_qa, href: "/admin/print-jobs" },
       { label: copy.dispatch, count: production?.eligible_for_dispatch });
+    if (production?.awaiting_generation) queues.push({ label: ur ? "پی ڈی ایف تیاری کا انتظار" : "Awaiting PDF generation",
+      count: production.awaiting_generation, href: "/admin/print-jobs" });
+    if (production?.generation_blocked) queues.push({ label: ur ? "پی ڈی ایف تیاری میں رکاوٹ" : "PDF generation blocked",
+      count: production.generation_blocked, href: "/admin/print-jobs" });
   }
   if (data?.sales) {
     secondary.push({ label: copy.identities, value: format.number(data.sales.breakdown.reduce((total, row) => total + row.identities, 0)), icon: "qr-code", note: copy.paidCohort });

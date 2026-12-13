@@ -472,8 +472,18 @@ CURRENT_PHYSICAL_QA = """
 
 
 def require_current_physical_qa(session, order_id):
+    from app.db.print_groups import installed
+
+    consolidated = """
+    OR EXISTS(SELECT 1 FROM public.print_jobs j CROSS JOIN LATERAL public.sr_print_group_sticker(j.id) a
+        WHERE j.order_id=o.id AND j.status='qa_passed'
+          AND j.job_revision=(SELECT max(n.job_revision) FROM public.print_jobs n WHERE n.order_id=o.id)
+          AND coalesce((SELECT q.approved AND q.artifact_sha256=a.sha256_hex
+            FROM public.print_job_qa q WHERE q.print_job_id=j.id
+            ORDER BY q.created_at DESC,q.id DESC LIMIT 1),false))
+    """ if installed(session) else ""
     if not session.execute(text(
-        "SELECT " + CURRENT_PHYSICAL_QA + " FROM public.orders o WHERE o.id=:id"
+        "SELECT " + CURRENT_PHYSICAL_QA + consolidated + " FROM public.orders o WHERE o.id=:id"
     ), {"id": order_id}).scalar_one():
         fail(409, "PHYSICAL_QA_REQUIRED")
 
@@ -589,9 +599,10 @@ def order_shipment(order_id: UUID, context: Authenticated):
     require_staff(context, "operations")
     orders = rows(context.session, """SELECT o.id,o.order_number,o.payment_status,o.fulfillment_status,
        (o.fulfillment_status='allocated' AND public.sr_fulfillment_eligible(o.id)) AS eligible,
-       p.id AS print_job_id,p.status AS print_status
+       p.id AS print_job_id,p.status AS print_status,p.group_id AS print_group_id
     FROM public.orders o LEFT JOIN LATERAL (
-        SELECT id,status FROM public.print_jobs WHERE order_id=o.id ORDER BY job_revision DESC LIMIT 1
+        SELECT id,status,to_jsonb(j)->>'print_group_id' AS group_id
+        FROM public.print_jobs j WHERE order_id=o.id ORDER BY job_revision DESC LIMIT 1
     ) p ON true WHERE o.id=:id""", id=order_id)
     if not orders:
         raise AccessError(404)
@@ -640,7 +651,13 @@ def update_shipment(shipment_id: UUID, body: ShipmentUpdate, context: Authentica
             if body.require_physical_qa:
                 require_current_physical_qa(s, oid)
             dispatch_shipment(s, shipment_id, oid, context.principal.user_id, row["status"])
-        eligible(s, oid, template_clear=False)
+        from app.db.print_groups import installed
+
+        group_dispatched = installed(s) and s.execute(text(
+            "SELECT public.sr_print_group_dispatched(:id)"
+        ), {"id": oid}).scalar_one()
+        if not group_dispatched:
+            eligible(s, oid, template_clear=False)
         tracking = body.tracking_reference or row["tracking_reference"]
         s.execute(text("UPDATE public.shipments SET status='delivered',tracking_reference=:tracking,delivered_at=clock_timestamp() WHERE id=:id"), {"tracking": tracking, "id": shipment_id})
         s.execute(text("UPDATE public.orders SET fulfillment_status='delivered' WHERE id=:id"), {"id": oid})

@@ -42,6 +42,8 @@ export type SingleQrDashboardData = {
     eligible_for_dispatch: BoundedCount | null;
     dispatched: BoundedCount;
     delivered: BoundedCount;
+    awaiting_generation?: BoundedCount;
+    generation_blocked?: BoundedCount;
   };
 };
 
@@ -170,11 +172,14 @@ export function parseSingleQrDashboard(value: unknown, expected: DashboardPeriod
     result.finance = { verified_amount, awaiting_review: bounded(group.awaiting_review), collections };
   }
   if (data.production !== undefined) {
-    const group = object(data.production, ["active_prints", "failed_prints", "awaiting_qa", "eligible_for_dispatch", "dispatched", "delivered"]);
+    const group = object(data.production, ["active_prints", "failed_prints", "awaiting_qa", "eligible_for_dispatch", "dispatched", "delivered"],
+      ["awaiting_generation", "generation_blocked"]);
     result.production = {
       active_prints: bounded(group.active_prints), failed_prints: bounded(group.failed_prints),
       awaiting_qa: bounded(group.awaiting_qa), eligible_for_dispatch: group.eligible_for_dispatch === null ? null : bounded(group.eligible_for_dispatch),
       dispatched: bounded(group.dispatched), delivered: bounded(group.delivered),
+      ...(group.awaiting_generation == null ? {} : { awaiting_generation: bounded(group.awaiting_generation) }),
+      ...(group.generation_blocked == null ? {} : { generation_blocked: bounded(group.generation_blocked) }),
     };
   }
   return result;

@@ -280,6 +280,8 @@ def run_one(database, s, storage=None, job_id=None):
 
 
 def main():
+    from app.workers.print_groups import run_group, schedule_cleanup
+
     p = argparse.ArgumentParser(
         description="Private print worker; one lease per iteration"
     )
@@ -304,6 +306,8 @@ def main():
         except PrintUnavailable as error:
             raise SystemExit(f"Private print worker configuration: {error}") from None
         if args.once:
+            schedule_cleanup(database, s)
+            run_group(database, s)
             run_one(database, s, storage)
         else:
             stopped = Event()
@@ -313,6 +317,8 @@ def main():
             while not stopped.is_set():
                 started = monotonic()
                 try:
+                    schedule_cleanup(database, s)
+                    run_group(database, s)
                     run_one(database, s, storage)
                 except SQLAlchemyError:
                     logger.warning("Private print queue temporarily unavailable")

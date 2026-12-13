@@ -48,7 +48,7 @@ class Store(MemoryDatabase):
         CREATE TABLE public.orders(id TEXT,order_number TEXT,order_status TEXT,
          payment_status TEXT,fulfillment_status TEXT);
         CREATE TABLE public.print_jobs(id TEXT,order_id TEXT,job_revision INTEGER,
-         status TEXT,created_at TEXT,attempt_count INTEGER,failure_code TEXT);
+         status TEXT,created_at TEXT,attempt_count INTEGER,failure_code TEXT,print_group_id TEXT);
         """)
         self.sql.create_function("sr_is_staff", 0, lambda: "operations" in self.roles)
         self.fail_query = False
@@ -64,6 +64,7 @@ class Store(MemoryDatabase):
         fulfillment="allocated",
         stamp=STAMP,
         failure=None,
+        group=None,
     ):
         oid, jid = order or uuid4(), uuid4()
         if order is None:
@@ -77,8 +78,8 @@ class Store(MemoryDatabase):
                 ("SYN-" + str(oid), str(oid)),
             )
         self.sql.execute(
-            "INSERT INTO public.print_jobs VALUES(?,?,?,?,?,?,?)",
-            (str(jid), str(oid), 1, state, stamp.isoformat(), 1, failure),
+            "INSERT INTO public.print_jobs VALUES(?,?,?,?,?,?,?,?)",
+            (str(jid), str(oid), 1, state, stamp.isoformat(), 1, failure, group),
         )
         return oid, jid
 
@@ -93,7 +94,7 @@ class Store(MemoryDatabase):
                 raise OperationalError("SELECT", {}, Exception(CANARY))
             adapted = sql.replace(
                 "public.sr_is_staff(ARRAY['operations'])", "sr_is_staff()"
-            )
+            ).replace("(to_jsonb(j)->>'print_group_id') IS NULL", "j.print_group_id IS NULL")
             for kind in ["uuid", "timestamptz"]:
                 adapted = adapted.replace(" AS " + kind, " AS TEXT")
             values = {
@@ -189,6 +190,7 @@ def test_closed_exact_filters(env, query):
 def test_production_sql_ties_live_pages_ceiling_and_cursor_bindings(env, sort):
     c, db, h, _ = env
     rows = [db.add() for _ in range(5)]
+    db.add(group=str(uuid4()))
     db.add(stamp=datetime.now(UTC) + timedelta(days=1))
     first = c.get(URL + "?limit=2&sort=" + sort, headers=h()).json()
     assert first["next_cursor"]

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -14,10 +14,12 @@ import production from './admin-production.module.css';
 
 type Command = { action: 'dispatch' | 'tracking' | 'delivery'; body: string; carrier: string; tracking: string };
 
+type AdminShipment = OrderShipment & { print_group_id?: string | null };
+
 export function OrderShipmentForm({ orderId, ur, capabilities = [] }: {
     orderId: string; ur: boolean; capabilities?: readonly string[];
 }) {
-    const [order, setOrder] = useState<OrderShipment>();
+    const [order, setOrder] = useState<AdminShipment>();
     const [version, setVersion] = useState(0);
     const [readError, setReadError] = useState<unknown>();
     const [notice, setNotice] = useState('');
@@ -32,7 +34,7 @@ export function OrderShipmentForm({ orderId, ur, capabilities = [] }: {
 
     useEffect(() => {
         const abort = new AbortController();
-        workflowRequest<OrderShipment>('shipment', orderId, { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(20000)]) })
+        workflowRequest<AdminShipment>('shipment', orderId, { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(20000)]) })
             .then(value => { if (!abort.signal.aborted) setOrder(value); })
             .catch(error => {
                 if (abort.signal.aborted) return;
@@ -139,8 +141,8 @@ export function OrderShipmentForm({ orderId, ur, capabilities = [] }: {
                     {!mayDispatch && <p>{order.eligible ? t('Record physical QA on the current print revision before dispatch.', 'روانگی سے پہلے موجودہ پرنٹ ورژن کی عملی جانچ درج کریں۔')
                         : t('Check the current print and physical inspection record for this order.', 'اس آرڈر کے موجودہ پرنٹ اور عملی جانچ کا ریکارڈ دیکھیں۔')}</p>}
                 </>}
-                {capabilities.includes('printing.manage') && order.print_job_id && <Link className={styles.link} prefetch={false}
-                    href={'/admin/print-jobs/' + order.print_job_id}>{t('Current print job and physical QA', 'موجودہ پرنٹ اور عملی جانچ')}</Link>}
+                {capabilities.includes('printing.manage') && (order.print_group_id || order.print_job_id) && <Link className={styles.link} prefetch={false}
+                    href={order.print_group_id ? '/admin/print-jobs?groupId=' + order.print_group_id : '/admin/print-jobs/' + order.print_job_id}>{t('Current print job and physical QA', 'موجودہ پرنٹ اور عملی جانچ')}</Link>}
             </AdminCard>
             <div className={styles.stack} key={version}>
                 {!shipment && mayDispatch && <AdminCard className={styles.section}>
