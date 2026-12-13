@@ -2,7 +2,25 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');const {NextRequest}=require('next/server');
 const oid='00000000-0000-0000-0000-000000000701',aid='00000000-0000-0000-0000-000000000702',eid='00000000-0000-0000-0000-000000000703',pdfId='00000000-0000-0000-0000-000000000704';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcdkAAAAASUVORK5CYII=','base64');
-const pdf=Buffer.from('%PDF-1.4\nsynthetic download fixture\n%%EOF');
+const pageStream = color => {
+  const drawing = `${color} rg 0 0 200 200 re f\n`;
+  return `<< /Length ${drawing.length} >>\nstream\n${drawing}endstream`;
+};
+const pdfObjects = [
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 5 0 R >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 6 0 R >>',
+  pageStream('0 0 1'),
+  pageStream('0 1 0'),
+];
+let document = '%PDF-1.4\n';
+let crossReference = '0000000000 65535 f \n';
+for (const [index, body] of pdfObjects.entries()) {
+  crossReference += String(document.length).padStart(10, '0') + ' 00000 n \n';
+  document += `${index + 1} 0 obj\n${body}\nendobj\n`;
+}
+const pdf = Buffer.from(document + `xref\n0 ${pdfObjects.length + 1}\n${crossReference}trailer\n<< /Root 1 0 R /Size ${pdfObjects.length + 1} >>\nstartxref\n${document.length}\n%%EOF`);
 function createHarness(){const state={authorized:true,mfa:true,roles:['finance'],status:0,malformed:false,calls:[],empty:false,missingOrder:false,revoke:false,type:'image/png',data:png,metadataSize:png.length,items:null},cache=new Map();
  function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;const module={exports:{}};cache.set(file,module);const sandbox={module,exports:module.exports,URL,URLSearchParams,AbortSignal,TextDecoder,TextEncoder,Request,Response,Uint8Array,Set,Map,Date,JSON,process:{env:{SAFERETURN_API_ORIGIN:'https://api.payments.invalid'}},require(name){if(name==='next/server')return require(name);if(name.endsWith('/auth/server'))return {verifiedSession:async()=>state.authorized?{token:'synthetic-token'}:null};if(name.endsWith('/auth/staff')){class StaffAccessError extends Error{}return {StaffAccessError,staffState:async()=>({mfa_verified:state.mfa,roles:state.roles,capabilities:['payments.review','orders.read']})};}if(name.endsWith('/auth/config'))return {authConfig:()=>({origin:'https://payments.test'})};if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');throw Error('Unapproved import '+name);},fetch:upstream};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,sandbox,{filename:file});return module.exports;}
  async function upstream(url,options){const u=new URL(url);if(u.origin!=='https://api.payments.invalid'||options.method!=='GET'||!['/api/v1/admin/order-metadata','/api/v1/admin/order-metadata/single-qr','/api/v1/admin/orders/'+oid+'/payment-attempts','/api/v1/admin/payment-evidence/'+eid,'/api/v1/admin/payment-evidence/'+pdfId].includes(u.pathname))throw Error('Excluded request');state.calls.push({url,options});if(state.revoke)state.roles=[];if(state.status)return Response.json({private:'NEVER_RENDER'},{status:state.status});if(state.malformed)return Response.json({private:'NEVER_RENDER'});

@@ -111,13 +111,12 @@ test('image is requested on demand and object URL is revoked on dismissal', asyn
     fixture.check();
 });
 
-test('PDF displays unavailable preview without loading private file', async ({ page }) => {
+test('PDF offers viewing and downloading without fetching the file until selected', async ({ page }) => {
     const harness = createHarness();
     harness.state.type = 'application/pdf';
     const fixture = await setup(page, harness);
-    await expect(page.getByText('PDF download only')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Download evidence', exact: true })).toBeVisible();
-    await expect(viewEvidence(page)).toHaveCount(0);
+    await expect(viewEvidence(page)).toBeVisible();
     await expect(page.locator('iframe,object,embed')).toHaveCount(0);
     expect(harness.state.calls).toHaveLength(1);
     fixture.check();
@@ -194,7 +193,7 @@ test('two attachments retain their formats, support zoom and download exact byte
     harness.state.metadataSize = harness.state.data.length;
     const fixture = await setup(page, harness);
     await expect(page.getByText('Customer attachment 2')).toBeVisible();
-    await viewEvidence(page).click();
+    await viewEvidence(page).first().click();
     const dialog = page.getByRole('dialog');
     const image = dialog.getByRole('img');
     await expect(image).toHaveJSProperty('naturalHeight', 1500);

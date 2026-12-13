@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AdminButton, AdminCard } from './admin-ui';
 import { trapAdminDialogTab } from './admin-dialog-focus';
 import { SafeReturnLoader } from './safereturn-loader';
@@ -9,7 +9,12 @@ import type { Attempt, Evidence } from '../lib/admin-payments-contract';
 import styles from './admin-management.module.css';
 
 type Selection = { attemptId: string; file: Evidence; download: boolean };
-type Result = { url: string } | { status: number };
+type Result = { url: string; blob: Blob } | { status: number };
+
+const PdfEvidencePreview = lazy(() => import('./admin-payment-pdf-preview').catch(() => ({
+    default: ({ ur }: { ur: boolean }) =>
+        <p role="alert">{ur ? 'اس پی ڈی ایف کا پیش منظر نہیں دکھایا جا سکا۔' : 'This PDF could not be previewed.'}</p>,
+})));
 
 const formats: Record<string, string> = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'application/pdf': 'PDF' };
 function filename(file: Evidence) {
@@ -40,14 +45,13 @@ export function PaymentEvidence({ orderId, attempts, ur, onDenied }: {
                         {file.created_at && <time dateTime={file.created_at}>{timestamp.format(new Date(file.created_at))}</time>}
                     </div>
                     <div className={styles.actions}>
-                        {file.content_type.startsWith('image/') && <AdminButton variant="outline"
+                        <AdminButton variant="outline"
                             onClick={() => setSelection({ attemptId: attempt.attempt_id, file, download: false })}>
                             {t('View evidence', 'ثبوت دیکھیں')}
-                        </AdminButton>}
+                        </AdminButton>
                         <AdminButton variant="outline" onClick={() => setSelection({ attemptId: attempt.attempt_id, file, download: true })}>
                             {t('Download evidence', 'ثبوت ڈاؤن لوڈ کریں')}
                         </AdminButton>
-                        {file.content_type === 'application/pdf' && <small>{t('PDF download only', 'پی ڈی ایف صرف ڈاؤن لوڈ کے لیے')}</small>}
                     </div>
                 </li>)}
             </ul> : !attempt.evidence_unavailable && <p>{t('No evidence submitted for this payment attempt.', 'اس ادائیگی کی کوشش کے لیے کوئی ثبوت جمع نہیں ہوا۔')}</p>}
@@ -74,7 +78,8 @@ function EvidenceViewer({ selection: { file, attemptId, download }, orderId, ur,
     const [naturalWidth, setNaturalWidth] = useState(0);
     const previewable = file.content_type === 'image/png' || file.content_type === 'image/jpeg';
     const status = result && 'status' in result ? result.status : undefined;
-    const url = result && 'url' in result ? result.url : undefined;
+    const attachment = result && 'url' in result ? result : undefined;
+    const url = attachment?.url;
 
     useEffect(() => {
         const panel = dialog.current;
@@ -103,7 +108,7 @@ function EvidenceViewer({ selection: { file, attemptId, download }, orderId, ur,
             .then(blob => {
                 if (controller.signal.aborted) return;
                 objectUrl = URL.createObjectURL(blob);
-                setResult({ url: objectUrl });
+                setResult({ url: objectUrl, blob });
             }).catch(error => {
                 if (controller.signal.aborted) return;
                 if (error instanceof PaymentReadError && (error.status === 401 || error.status === 403)) onDenied(error);
@@ -168,7 +173,10 @@ function EvidenceViewer({ selection: { file, attemptId, download }, orderId, ur,
                         referrerPolicy="no-referrer" onLoad={event => setNaturalWidth(event.currentTarget.naturalWidth)}
                         onError={() => setResult({ status: 422 })}
                         style={width ? { inlineSize: width, maxInlineSize: 'none', maxBlockSize: 'none' } : undefined}/>
-                </div> : <p role="status">{t('Inline preview is unavailable for PDF evidence. Download the file to review it.', 'پی ڈی ایف کا پیش منظر دستیاب نہیں۔ جائزہ لینے کے لیے فائل ڈاؤن لوڈ کریں۔')}</p>}
+                </div> : !download && attachment && <Suspense fallback={<SafeReturnLoader variant="section" ur={ur}
+                    message={t('Loading PDF preview…', 'پی ڈی ایف کا پیش منظر لوڈ ہو رہا ہے…')}/>}>
+                    <PdfEvidencePreview blob={attachment.blob} ur={ur}/>
+                </Suspense>}
             </>}
         </div>
     </dialog>;
