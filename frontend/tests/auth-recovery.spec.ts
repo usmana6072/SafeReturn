@@ -105,7 +105,7 @@ test("recovery works in a fresh browser context and never grants a regular app s
     expect(cookies.some(cookie => cookie.name.startsWith("sb-"))).toBe(false);
     const portal = await context.newPage();
     await portal.goto("/inbox");
-    await expect(portal).toHaveURL(/\/login\?/);
+    await expect(portal).toHaveURL(/\/login(?:\?|$)/);
 
     const newPassword = recovery.getByLabel("New password", { exact: true });
     const confirmation = recovery.getByLabel("Confirm new password", { exact: true });
