@@ -19,5 +19,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     <CheckoutReturnNote returnTo={returnTo} ur={ur} />
     {params.confirmation === "failed" && <AuthNotice tone="error">{ur ? "تصدیقی لنک مکمل نہیں ہو سکا۔ دوبارہ لاگ اِن کریں۔" : "That confirmation link could not be completed. Try logging in after confirming your email."}</AuthNotice>}
     {params.reset === "done" && <AuthNotice tone="success">{ur ? "پاس ورڈ بدل گیا۔ دوبارہ لاگ اِن کریں۔" : "Password updated. Log in again."}</AuthNotice>}
+    {params.reset === "done" && params.sessions === "unconfirmed" && <AuthNotice tone="error">{ur
+      ? "پرانے سیشن ختم ہونے کی تصدیق نہیں ہو سکی۔ لاگ اِن کے بعد تمام سیشنز سے سائن آؤٹ کریں۔"
+      : "We could not confirm that previous sessions were signed out. After signing in, use Sign out to end your sessions."}</AuthNotice>}
     <IdentityForm mode="login" ur={ur} returnTo={returnTo} /></AuthShell>;
 }

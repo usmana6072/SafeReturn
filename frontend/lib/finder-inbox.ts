@@ -4,7 +4,7 @@ export type FinderStatus = "new"|"viewed"|"archived"|"flagged";
 export type InboxContext = {status?:FinderStatus;cursor?:string;qr_id?:string};
 export type FinderSummary = {id:string;qr_id:string;qr_label:string|null;finder_name:string|null;tag_type:"lost"|"ice";status:FinderStatus;submitted_at:string;notification_status:string|null};
 export type FinderMessage = {id:string;finder_name:string|null;finder_email:string|null;finder_phone:string|null;tag_type:"lost"|"ice";status:FinderStatus;submitted_at:string;
-  preferred_contact:"email"|"phone"|null;message:string;location:{latitude:number;longitude:number;maps_url:string;accuracy_m:number|null}|null};
+  preferred_contact:"email"|"phone"|null;message:string;location:{latitude:number;longitude:number;maps_url:string;accuracy_m:number|string|null;captured_at?:string|null}|null};
 export const finderStatuses:FinderStatus[]=["new","viewed","archived","flagged"];
 const isDate=(value:unknown):value is string=>typeof value==="string"&&Number.isFinite(Date.parse(value));
 const optionalString=(value:unknown)=>value===null||typeof value==="string";

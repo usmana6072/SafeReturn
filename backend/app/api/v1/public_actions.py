@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 from pydantic import (
     AliasChoices,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -34,8 +35,20 @@ class FinderLocation(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     accuracy_m: float | None = Field(default=None, ge=0, le=100000)
+    captured_at: AwareDatetime | None = Field(default=None, strict=False)
     consent_accepted: bool | None = None
     consent_version: Literal["location-v1", "finder-location-v1"] | None = None
+
+    @field_validator("captured_at", mode="before")
+    @classmethod
+    def capture_timestamp(cls, value):
+        if (
+            value is not None
+            and not isinstance(value, datetime)
+            and (not isinstance(value, str) or "T" not in value)
+        ):
+            raise ValueError("Capture time must be an ISO 8601 timestamp with a timezone")
+        return value
 
 
 class FinderMessageRequest(BaseModel):
@@ -153,9 +166,13 @@ def submit_finder_message(
             "Invalid retry key.",
             "درخواست درست نہیں ہے۔",
         )
+    request_payload = body.model_dump(mode="json", exclude={"turnstile_token"})
+    if body.location is not None and body.location.captured_at is None:
+        # Preserve idempotency for retries of requests sent before capture times were supported.
+        request_payload["location"].pop("captured_at")
     request_hash = hashlib.sha256(
         json.dumps(
-            body.model_dump(mode="json", exclude={"turnstile_token"}),
+            request_payload,
             sort_keys=True,
             separators=(",", ":"),
         ).encode()
@@ -227,7 +244,7 @@ def submit_finder_message(
                         :message,:message_version,:consent,:consent_at,
                         :latitude,:longitude,CAST(:accuracy AS numeric),:source,
                         :location_consent_at,:location_consent_version,:location_key_version,
-                        :idempotency_key,:request_hash
+                        :idempotency_key,:request_hash,CAST(:captured_at AS timestamptz)
                     )
                     """
                 ),
@@ -251,6 +268,7 @@ def submit_finder_message(
                     "location_key_version": location_values[6],
                     "idempotency_key": idempotency_key,
                     "request_hash": request_hash,
+                    "captured_at": body.location.captured_at if body.location else None,
                 },
             ).scalar_one_or_none()
             if message_id is None:

@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { verifiedSession } from "../../../lib/auth/server";
-import { recoveryAllowed } from "../../../lib/auth/recovery";
+import { verifiedRecoverySession } from "../../../lib/auth/server";
 import { getLanguage } from "../../../lib/i18n";
 import { AuthShell } from "../shell";
 import { EmailForm } from "../email-form";
@@ -11,8 +9,7 @@ export default async function ResetPassword() {
   const ur = await getLanguage() === "ur";
   let allowed = false;
   try {
-    const session = await verifiedSession();
-    allowed = !!session && recoveryAllowed((await cookies()).get("sr-recovery")?.value ?? "", session.token);
+    allowed = !!(await verifiedRecoverySession());
   } catch { /* Fail closed. */ }
   return <AuthShell ur={ur}>
     <header className="auth-heading"><h1>{ur ? "نیا پاس ورڈ" : "Set a new password"}</h1></header>

@@ -10,8 +10,7 @@ const nextConfig = {
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },
   // Baseline hardening headers (CP.06.26). No CSP yet: the app relies on inline framework scripts and the Cloudflare bot-check, so a policy
-  // needs nonces and report-only trials first. HSTS is left to the hosting edge. Geolocation stays available to this origin because the
-  // finder form can offer an optional, owner-enabled location share.
+  // needs nonces and report-only trials first. HSTS is left to the hosting edge.
   async headers() {
     return [{
       source: '/:path*',
@@ -19,11 +18,20 @@ const nextConfig = {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(), geolocation=(self)' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(), geolocation=()' },
       ],
     }, {
       source: '/q/:token*',
       headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+    }, {
+      source: '/q/:token',
+      headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(), geolocation=(self)' }],
+    }, {
+      source: '/:path(auth/recovery|auth/reset-password|auth/forgot-password|reset-password)',
+      headers: [
+        { key: 'Cache-Control', value: 'private, no-store' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+      ],
     }];
   },
   async redirects() {

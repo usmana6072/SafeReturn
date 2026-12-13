@@ -200,7 +200,7 @@ def get_finder_message(message_id: UUID, context: Authenticated):
             text(
                 """
             SELECT latitude_ciphertext,longitude_ciphertext,accuracy_m,
-                   consent_at,key_version
+                   consent_at,key_version,captured_at
             FROM public.finder_message_locations
             WHERE finder_message_id=:id
             """
@@ -253,6 +253,7 @@ def get_finder_message(message_id: UUID, context: Authenticated):
                 "accuracy_m": location["accuracy_m"],
                 "maps_url": f"https://www.google.com/maps?q={lat},{lon}",
                 "consent_at": location["consent_at"],
+                "captured_at": location["captured_at"],
             }
     return {
         "id": row["id"],

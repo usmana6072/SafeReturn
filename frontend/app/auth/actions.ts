@@ -3,9 +3,10 @@
 import { createHash } from "node:crypto";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { authClient, verifiedSession, accountRequest } from "../../lib/auth/server";
+import { authClient, verifiedSession, accountRequest, verifiedRecoverySession, clearRecoveryCookies } from "../../lib/auth/server";
 import { authConfig } from "../../lib/auth/config";
-import { recoveryAllowed } from "../../lib/auth/recovery";
+import { createAuthClient } from "../../lib/auth/client";
+import { recoveryCookie, recoveryScope, recoverySeconds, recoveryTicket } from "../../lib/auth/recovery";
 import { readTicket, ScanTicket, ActivationTicket } from "../../lib/scan-ticket";
 import { safeReturnPath } from "../../lib/safe-return";
 
@@ -51,7 +52,13 @@ export async function submitIdentity(mode: "login" | "signup", _previous: FormSt
   try {
     if (!(await sameOrigin())) return { status: "error", reason: "denied" };
     const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
+    const submittedPassword = form.get("password");
+    const password = typeof submittedPassword === "string" ? submittedPassword : "";
+    if (mode === "signup") {
+      const matches = form.get("confirm_password") === password;
+      form.delete("confirm_password");
+      if (!matches) return { status: "error", reason: "mismatch" };
+    }
     const name = String(form.get("display_name") ?? "").trim();
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
       || password.length < (mode === "signup" ? 12 : 1) || password.length > 128
@@ -159,8 +166,12 @@ export async function requestEmail(mode: "resend" | "recovery", _previous: FormS
     const email = String(form.get("email") ?? "").trim();
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", reason: "invalid" };
     if (limited(email)) return { status: "error", reason: "limited" };
-    const client = await authClient();
-    const callback = `${authConfig().origin}/auth/callback${mode === "recovery" ? "?flow=recovery" : ""}`;
+    const config = authConfig();
+    // Token-hash recovery needs no verifier cookie from the requesting browser.
+    const client = mode === "recovery"
+      ? createAuthClient(config, { getAll: () => [], setAll: () => {} })
+      : await authClient();
+    const callback = `${config.origin}${mode === "recovery" ? "/auth/recovery" : "/auth/callback"}`;
     const result = mode === "recovery"
       ? await client.auth.resetPasswordForEmail(email, { redirectTo: callback })
       : await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback } });
@@ -170,23 +181,50 @@ export async function requestEmail(mode: "resend" | "recovery", _previous: FormS
   } catch { return { status: "error", reason: "unavailable" }; }
 }
 
-export async function resetPassword(_previous: FormState, form: FormData): Promise<FormState> {
+export async function confirmRecovery(_previous: FormState, form: FormData): Promise<FormState> {
   try {
     if (!(await sameOrigin())) return { status: "error", reason: "denied" };
-    const session = await verifiedSession();
-    const jar = await cookies();
-    if (!session || !recoveryAllowed(jar.get("sr-recovery")?.value ?? "", session.token)) {
-      return { status: "error", reason: "denied" };
+    const token = form.get("token_hash");
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) {
+      return { status: "error", reason: "invalid" };
     }
-    const password = String(form.get("password") ?? "");
-    const confirmation = String(form.get("confirm_password") ?? "");
-    if (password.length < 12 || password.length > 128) return { status: "error", reason: "invalid" };
-    if (password !== confirmation) return { status: "error", reason: "mismatch" };
-    const result = await session.client.auth.updateUser({ password });
-    if (result.error) return { status: "error", reason: result.error.code === "weak_password" ? "invalid" : "denied" };
-    jar.delete("sr-recovery");
-    const signedOut = await session.client.auth.signOut({ scope: "global" });
-    if (signedOut.error) return { status: "error", reason: "unavailable" };
+    // Check signing configuration before consuming a single-use token.
+    recoveryTicket("");
+    const client = await authClient(true);
+    const { data, error } = await client.auth.verifyOtp({ type: "recovery", token_hash: token });
+    if (error || !data.session) {
+      return { status: "error", reason: error?.status === 429 ? "limited"
+        : error?.code === "otp_expired" || error?.status === 400 || error?.status === 403 || error?.status === 422
+          ? "invalid" : "unavailable" };
+    }
+    (await cookies()).set(recoveryCookie, recoveryTicket(data.session.access_token), {
+      path: recoveryScope.path, maxAge: recoverySeconds, httpOnly: true, sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
   } catch { return { status: "error", reason: "unavailable" }; }
-  redirect("/auth/sign-in?reset=done");
+  redirect(recoveryScope.path);
+}
+
+export async function resetPassword(_previous: FormState, form: FormData): Promise<FormState> {
+  let client;
+  try {
+    if (!(await sameOrigin())) return { status: "error", reason: "denied" };
+    client = await verifiedRecoverySession();
+    if (!client) return { status: "error", reason: "denied" };
+    const password = form.get("password");
+    if (typeof password !== "string" || password.length < 12 || password.length > 128) {
+      return { status: "error", reason: "invalid" };
+    }
+    if (password !== form.get("confirm_password")) return { status: "error", reason: "mismatch" };
+    const result = await client.auth.updateUser({ password });
+    if (result.error) return { status: "error", reason: result.error.code === "weak_password" ? "invalid" : "denied" };
+  } catch { return { status: "error", reason: "unavailable" }; }
+
+  let revoked = false;
+  try {
+    const { error } = await client.auth.signOut({ scope: "global" });
+    revoked = !error;
+  } catch { /* The password update has already succeeded. */ }
+  await clearRecoveryCookies();
+  redirect(revoked ? "/auth/sign-in?reset=done" : "/auth/sign-in?reset=done&sessions=unconfirmed");
 }

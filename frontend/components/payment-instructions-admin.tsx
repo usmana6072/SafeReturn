@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminButton, AdminCard, AdminPageHeader } from './admin-ui';
 import { AdminConfirmDialog } from './admin-confirm-dialog';
 import { managementDate } from './admin-management';
+import { PhoneOrIdentifierInput } from './phone-or-identifier-input';
 import styles from './admin-management.module.css';
 
 const fields = [
@@ -28,6 +29,7 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
     const [notice, setNotice] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [resetVersion, setResetVersion] = useState(0);
     const submitted = useRef(false);
     const t = (en: string, u: string) => ur ? u : en;
 
@@ -91,10 +93,18 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
                 {notice && <p className={styles.notice} role="status">{t('New instructions published.', 'نئی ہدایات شائع ہو گئیں۔')}</p>}
                 <form className={styles.stack} onSubmit={event => { event.preventDefault(); setConfirm(true); }}>
                     <div className={styles.toolbar}>
-                        {fields.slice(0, 4).map(([key, en, u, min, max]) => <label className={styles.field} key={key}>{t(en, u)}
-                            <input required minLength={min} maxLength={max} dir={key === 'account_number' || key === 'raast_id' ? 'ltr' : 'auto'} autoComplete="off"
-                                value={values[key]} onChange={event => setValues({ ...values, [key]: event.target.value })}/>
-                        </label>)}
+                        {fields.slice(0, 4).map(([key, en, u, min, max]) => key === 'raast_id'
+                            ? <div className={styles.field} key={key}>
+                                <label htmlFor="payment-raast-id">{t(en, u)} <span aria-hidden="true">*</span></label>
+                                <PhoneOrIdentifierInput key={`${active?.version}-${resetVersion}`}
+                                    id="payment-raast-id" ur={ur} value={values[key]} disabled={saving}
+                                    onChange={raast_id => setValues({ ...values, raast_id })}
+                                    identifierLabel={t('Use a Raast identifier', 'راست آئی ڈی استعمال کریں')} />
+                            </div>
+                            : <label className={styles.field} key={key}>{t(en, u)}
+                                <input required minLength={min} maxLength={max} dir={key === 'account_number' ? 'ltr' : 'auto'} autoComplete="off"
+                                    value={values[key]} onChange={event => setValues({ ...values, [key]: event.target.value })}/>
+                            </label>)}
                     </div>
                     {fields.slice(4).map(([key, en, u, min, max]) => <label className={styles.field} key={key}>{t(en, u)}
                         <textarea required minLength={min} maxLength={max} rows={3} dir={key === 'instructions_ur' ? 'rtl' : 'ltr'}
@@ -102,7 +112,7 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
                     </label>)}
                     <div className={styles.actions}>
                         <AdminButton type="submit" loading={saving}>{t('Review and publish', 'جائزہ لے کر شائع کریں')}</AdminButton>
-                        <AdminButton variant="outline" disabled={saving} onClick={() => { setValues(formValues(active)); setError(undefined); setNotice(false); }}>
+                        <AdminButton variant="outline" disabled={saving} onClick={() => { setValues(formValues(active)); setResetVersion(version => version + 1); setError(undefined); setNotice(false); }}>
                             {t('Reset changes', 'تبدیلیاں واپس کریں')}
                         </AdminButton>
                     </div>

@@ -83,6 +83,9 @@ const finderMsgs = { [B.id]: [
 ] };
 
 const pubCalls = [], pubFlags = { mode: "ok" }; const writes = []; let calls = []; const flags = { stale: false, down: false, inboxDown: false };
+const signupChecks = [];
+const signupPassword = "Fixture password 42 ";
+const phoneEvidence = "../output/international-phone";
 const ownerOf = qr => Object.entries(store).find(([, s]) => s.codes.some(c => c.qr_id === qr))?.[0];
 const tag = (c, own) => ({ qr_id: c.qr_id, pair_id: null, tag_type: c.tag_type, pair_reference: null, profile_label: labels[c.qr_id] ?? null, public_status: c.public_status, published: true, editable: true, profile_version: profiles[c.qr_id]?.version ?? 1, preference_version: prefs[c.qr_id]?.version ?? 1 });
 
@@ -91,6 +94,14 @@ const server = http.createServer(async (req, res) => {
   const reply = (data, status = 200, extra = {}) => { res.writeHead(status, { "content-type": "application/json", ...extra }); res.end(status === 204 ? "" : JSON.stringify(data)); };
   let raw = ""; for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
+  if (p === "/auth/v1/signup") {
+    signupChecks.push({
+      passwordUnchanged: body.password === signupPassword,
+      containsConfirmation: Object.hasOwn(body, "confirm_password") || Object.hasOwn(body.data ?? {}, "confirm_password"),
+      displayName: body.data?.display_name,
+    });
+    return reply(mkUser(999, "signup@example.invalid", "Synthetic Signup"));
+  }
   if (p === "/auth/v1/token") { const user = users[String(body.email).toLowerCase()]; if (!user) return reply({ error: "invalid_grant" }, 400);
     const access = Object.keys(tokens).find(t => tokens[t] === user); return reply({ user, access_token: access, refresh_token: "fixture-refresh-" + user.id, token_type: "bearer", expires_in: 3600 }); }
   if (p === "/api/v1/public/products") return reply(products); // public: no session needed
@@ -228,6 +239,78 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
     const pageErrors = []; page.on("pageerror", e => { pageErrors.push(String(e)); browserLog.push("pageerror: " + String(e).slice(0, 200)); }); page.on("console", m => { if (m.type() === "error") browserLog.push("console: " + m.text().slice(0, 200)); }); page.on("crash", () => browserLog.push("PAGE CRASHED"));
     const orderA = id(1301), qrBackpack = id(1201), qrEmerg = id(1202), qrGym = id(1205), qrB = id(2201);
 
+    await journey("Phone and password: signup requires exact confirmation in the browser and server action", async () => {
+      await page.goto(WEB + "/signup");
+      const password = page.getByLabel("Password", { exact: true });
+      const confirm = page.getByLabel("Confirm Password", { exact: true });
+      const confirmationError = page.locator("#auth-confirm-password-error");
+      const submit = page.getByRole("button", { name: "Create account", exact: true });
+      await expect(confirm).toHaveAttribute("autocomplete", "new-password");
+      await page.screenshot({ path: phoneEvidence + "/01-signup.png", fullPage: true });
+      await page.getByLabel("Full name").fill("Synthetic Signup");
+      await page.getByLabel("Email address").fill("signup@example.invalid");
+      await password.fill(signupPassword);
+      await submit.click();
+      await expect(confirmationError).toHaveText("Please confirm your password.");
+      await confirm.fill(signupPassword.trim());
+      await confirm.press("Enter");
+      await expect(confirmationError).toHaveText("Passwords do not match.");
+      await page.screenshot({ path: phoneEvidence + "/02-signup-mismatch.png", fullPage: true });
+      await page.getByRole("button", { name: "Show password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "text");
+      await expect(confirm).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Show confirmation password", exact: true }).click();
+      await page.getByRole("button", { name: "Hide password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(confirm).toHaveAttribute("type", "text");
+      await password.fill(signupPassword.trim());
+      await expect(confirmationError).toHaveCount(0);
+      await password.fill(signupPassword);
+      await expect(confirmationError).toHaveText("Passwords do not match.");
+      assert.equal(signupChecks.length, 0);
+
+      for (const [entered, repeated, error] of [
+        [signupPassword, null, "Passwords do not match."],
+        [signupPassword, signupPassword.toUpperCase(), "Passwords do not match."],
+        ["short", "short", "Check your details and try again."],
+      ]) {
+        // Rewrite the actual Next.js action request after client validation to exercise its independent checks.
+        const modify = async route => {
+          const request = route.request();
+          if (request.method() !== "POST") return route.continue();
+          const headers = request.headers();
+          const form = await new Response(request.postDataBuffer(), { headers }).formData();
+          const passwordKey = [...form.keys()].find(key => /(?:^|_)password$/.test(key) && !key.endsWith("confirm_password"));
+          const confirmKey = [...form.keys()].find(key => key.endsWith("confirm_password"));
+          assert(passwordKey && confirmKey);
+          form.set(passwordKey, entered);
+          if (repeated === null) form.delete(confirmKey);
+          else form.set(confirmKey, repeated);
+          const requestBody = new Response(form);
+          delete headers["content-length"];
+          headers["content-type"] = requestBody.headers.get("content-type");
+          return route.continue({ headers, postData: Buffer.from(await requestBody.arrayBuffer()) });
+        };
+        await page.route("**/signup", modify);
+        try {
+          await password.fill(signupPassword);
+          await confirm.fill(signupPassword);
+          const rejection = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/signup"));
+          await submit.click();
+          await rejection;
+          await expect(page.locator("form.auth-form").getByRole("status")).toHaveText(error);
+        } finally { await page.unroute("**/signup", modify); }
+      }
+      assert.equal(signupChecks.length, 0);
+
+      await password.fill(signupPassword);
+      await confirm.fill(signupPassword);
+      await page.locator("form.auth-form").evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
+      await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+      assert.deepEqual(signupChecks, [{ passwordUnchanged: true, containsConfirmation: false, displayName: "Synthetic Signup" }]);
+      assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+    });
+
     await journey("guest: protected links redirect to login and keep the destination (orders, my-qr, account pages)", async () => {
       for (const path of ["/orders", `/orders/${orderA}`, `/orders/${orderA}?cursor=abc`, "/my-qr?show=ready", `/my-qr/${qrBackpack}`, "/independent-qr", "/account", "/account/privacy/exports", "/account/shipping-addresses", "/portal/help", "/inbox", "/settings"]) {
         const r = await ctx.request.get(WEB + path, { maxRedirects: 0 }), want = "/login?returnTo=" + encodeURIComponent(path);
@@ -260,6 +343,161 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
     });
     await journey("bookmarked /dashboard returns to /dashboard after login (not the default landing)", async () => {
       await page.goto(WEB + "/dashboard"); await expect(page).toHaveURL(WEB + "/login?returnTo=%2Fdashboard"); await login(A.email); await expect(page).toHaveURL(WEB + "/dashboard");
+    });
+
+    await journey("Phone and password: checkout country search, keyboard, paste and English/Urdu touch layout", async () => {
+      const quotes = [];
+      const cart = [{ product_id: product.product_id, identity_group: null, sizes: [{ variant_id: product.variants[0].variant_id, copies: 1 }] }];
+      await page.evaluate(items => localStorage.setItem("safereturn-item-cart-v2", JSON.stringify(items)), cart);
+      const mockQuote = route => {
+        quotes.push(route.request().postDataJSON());
+        return route.fulfill({ status: 503, json: { error: { code: "PROVIDER_UNAVAILABLE" } } });
+      };
+      await page.route("**/checkout/api", mockQuote);
+      try {
+        await page.goto(WEB + "/portal/checkout");
+        const phone = page.locator("#chk-phone");
+        const trigger = page.getByRole("button", { name: "Select country, Pakistan +92" });
+        await expect(trigger).toBeVisible();
+        await phone.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: phoneEvidence + "/03-checkout-pakistan.png" });
+        await trigger.click();
+        const dialog = page.getByRole("dialog", { name: "Select country" });
+        const search = dialog.getByRole("combobox", { name: "Search country" });
+        await expect(search).toBeFocused();
+        await expect(dialog.getByRole("option", { name: /Pakistan/ })).toHaveAttribute("aria-selected", "true");
+        await page.screenshot({ path: phoneEvidence + "/04-picker-expanded.png" });
+        await search.fill("no such country");
+        await expect(dialog.getByRole("status")).toHaveText("No countries found.");
+        await search.fill("ca");
+        await expect(dialog.getByRole("option", { name: "Canada +1", exact: true })).toBeVisible();
+        await search.fill("+44");
+        await expect(dialog.getByRole("option", { name: "United Kingdom +44", exact: true })).toBeVisible();
+        await expect(dialog.getByRole("option", { name: /Pakistan/ })).toHaveCount(0);
+        await page.screenshot({ path: phoneEvidence + "/05-country-search.png" });
+        await search.fill("united kingdom");
+        await search.press("ArrowDown");
+        await search.press("Enter");
+        const ukTrigger = page.getByRole("button", { name: "Select country, United Kingdom +44" });
+        await expect(ukTrigger).toBeFocused();
+        await phone.fill("020 7946 0018");
+        await phone.blur();
+        await page.screenshot({ path: phoneEvidence + "/06-checkout-uk.png" });
+        await ukTrigger.click();
+        await search.press("Escape");
+        await expect(ukTrigger).toBeFocused();
+        await page.locator("#chk-name").fill("Synthetic Recipient");
+        await page.locator("#chk-addr").fill("Synthetic Street");
+        await page.locator("#chk-city").fill("Lahore");
+        const shippingConfirmation = page.getByLabel("I confirm that the shipping phone number and address are complete and correct.");
+        await shippingConfirmation.check();
+        await page.getByRole("button", { name: "Get Final Quote", exact: true }).click();
+        await expect.poll(() => quotes[0]?.body.address.phone).toBe("+442079460018");
+        if (isChromium) {
+          await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: WEB });
+          await page.evaluate(() => navigator.clipboard.writeText("+1 (416) 555-0100"));
+          await phone.selectText();
+          await phone.press("Control+V");
+        } else await phone.fill("+1 (416) 555-0100");
+        await expect(page.getByRole("button", { name: "Select country, Canada +1" })).toBeVisible();
+        await shippingConfirmation.check();
+        await page.getByRole("button", { name: "Get Final Quote", exact: true }).click();
+        await expect.poll(() => quotes[1]?.body.address.phone).toBe("+14165550100");
+
+        const touch = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 },
+          storageState: await ctx.storageState({ indexedDB: false }) });
+        try {
+          const mobile = await touch.newPage();
+          await mobile.addInitScript(items => localStorage.setItem("safereturn-item-cart-v2", JSON.stringify(items)), cart);
+          for (const language of ["en", "ur"]) {
+            await touch.addCookies([{ name: "safereturn-language", value: language, url: WEB }]);
+            await mobile.goto(WEB + "/portal/checkout");
+            const pick = mobile.getByRole("button", { name: language === "ur" ? /ملک منتخب کریں.*\+92/ : /Select country.*Pakistan/ });
+            await pick.tap();
+            const options = mobile.getByRole("dialog");
+            const input = options.getByRole("combobox");
+            await input.fill(language === "ur" ? "۹۷۱" : "+971");
+            await expect(options.getByRole("option")).toHaveCount(1);
+            for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+              await mobile.setViewportSize({ width, height: 844 });
+              assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, language + " " + width);
+              const box = await options.boundingBox();
+              assert(box && box.x >= 0 && box.x + box.width <= width + 1 && box.y >= 0 && box.y + box.height <= 845);
+              if (language === "ur" && width === 390) await mobile.screenshot({ path: phoneEvidence + "/08-picker-urdu-mobile.png" });
+            }
+            await mobile.setViewportSize({ width: 390, height: 844 });
+            await options.getByRole("option").tap();
+            await expect(pick).toHaveCount(0);
+            const mobilePhone = mobile.locator("#chk-phone");
+            await expect(mobilePhone).toHaveCSS("direction", "ltr");
+            await mobilePhone.fill(language === "ur" ? "۰۵۰۱۲۳۴۵۶۷" : "0501234567");
+            await mobilePhone.blur();
+            await expect(mobilePhone).toHaveValue("050 123 4567");
+            if (language === "ur") await mobile.screenshot({ path: phoneEvidence + "/09-checkout-urdu-mobile.png" });
+          }
+        } finally { await touch.close(); }
+      } finally {
+        await page.unroute("**/checkout/api", mockQuote);
+        await page.evaluate(() => localStorage.removeItem("safereturn-item-cart-v2"));
+      }
+    });
+
+    await journey("Phone and password: saved delivery numbers keep their country inside the address dialog", async () => {
+      let address = { id: id(8801), version: 1, is_default: true, recipient_name: "Synthetic Recipient", address: "Synthetic Street",
+        city: "Lahore", province: null, postal_code: null, phone: "+14165550100" };
+      const post = [];
+      const relay = route => {
+        if (route.request().method() === "GET") return route.fulfill({ json: { book_version: address.version, items: [address] } });
+        const body = route.request().postDataJSON();
+        post.push(body);
+        address = { ...address, ...body.body.address, version: 2 };
+        return route.fulfill({ json: address });
+      };
+      await page.route("**/account/shipping-addresses/api", relay);
+      try {
+        await page.goto(WEB + "/account/shipping-addresses");
+        await page.getByRole("button", { name: /Edit Address/i }).click();
+        const editor = page.getByRole("dialog", { name: /edit/i });
+        const phone = editor.getByLabel("Phone Number");
+        await expect(phone).toHaveValue("(416) 555-0100");
+        await editor.getByRole("button", { name: "Select country, Canada +1" }).click();
+        const countryPicker = page.getByRole("dialog", { name: "Select country", exact: true });
+        await expect(countryPicker).toBeVisible();
+        await countryPicker.getByRole("combobox").press("Escape");
+        await expect(editor).toBeVisible();
+        await editor.getByRole("button", { name: "Select country, Canada +1" }).click();
+        await countryPicker.getByRole("combobox").fill("PK");
+        await countryPicker.getByRole("option", { name: /Pakistan/ }).click();
+        await phone.fill("0300-1234567");
+        await editor.getByRole("button", { name: "Save Changes", exact: true }).click();
+        await expect.poll(() => post[0]?.body.address.phone).toBe("+923001234567");
+      } finally { await page.unroute("**/account/shipping-addresses/api", relay); }
+    });
+
+    await journey("Phone and password: legacy paired checkout submits the same international format", async () => {
+      const quotes = [];
+      const intercept = route => {
+        quotes.push(route.request().postDataJSON());
+        return route.fulfill({ status: 503, json: { error: { code: "PROVIDER_UNAVAILABLE" } } });
+      };
+      await page.route("**/checkout/api", intercept);
+      try {
+        await page.evaluate(variant_id => localStorage.setItem("safereturn-cart-v1", JSON.stringify([{ variant_id, lost: 1, ice: 1 }])), product.variants[0].variant_id);
+        await page.goto(WEB + "/portal/checkout");
+        const field = page.getByRole("textbox", { name: "Phone", exact: true });
+        await expect(page.getByRole("button", { name: "Select country, Pakistan +92" })).toBeVisible();
+        await page.getByLabel("Recipient name", { exact: true }).fill("Synthetic Recipient");
+        await page.getByLabel("Street address", { exact: true }).fill("Synthetic Street");
+        await page.getByLabel("City", { exact: true }).fill("Lahore");
+        await field.fill("0300 1234567");
+        await page.getByLabel("I confirm the shipping phone and address.", { exact: true }).check();
+        await page.getByRole("button", { name: "Get final quote", exact: true }).click();
+        await expect.poll(() => quotes[0]?.body.address.phone).toBe("+923001234567");
+        assert.equal(quotes[0].path, "/me/checkout/quotes");
+      } finally {
+        await page.unroute("**/checkout/api", intercept);
+        await page.evaluate(() => localStorage.removeItem("safereturn-cart-v1"));
+      }
     });
 
     await journey("dashboard (real session): greeting, actionable alerts, portal-context links", async () => {
@@ -309,16 +547,25 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
     await journey("emergency contacts: add (validated), edit summary, confirmed removal, failed removal stays listed", async () => {
       await page.goto(WEB + `/my-qr/${qrEmerg}`); await expect(page.locator(".qp-contact")).toHaveCount(2); // Sister + "add"
       await page.getByText("Add emergency contact").click();
-      const add = page.locator(".qp-contact--new"); await add.getByLabel("Relationship").fill("Brother"); await add.getByLabel("Phone number").fill("+923001234567");
+      const add = page.locator(".qp-contact--new"); await add.getByLabel("Relationship").fill("Brother"); await add.getByLabel("Phone number").fill("03001234567");
+      await expect(add.getByRole("button", { name: "Select country, Pakistan +92" })).toBeVisible();
+      await add.screenshot({ path: phoneEvidence + "/07-ice-contact.png" });
       writes.length = 0; await add.getByRole("button", { name: "Save Changes", exact: true }).click(); // no consent -> 422
-      await expect(add.getByRole("alert")).toBeVisible(); await expect(add.getByLabel("Relationship")).toHaveValue("Brother"); await expect(add.getByLabel("Phone number")).toHaveValue("+923001234567");
+      await expect(add.getByRole("alert")).toBeVisible(); await expect(add.getByLabel("Relationship")).toHaveValue("Brother"); await expect(add.getByLabel("Phone number")).toHaveValue("0300 1234567");
       await add.getByLabel("I have permission to store this number and consent to its protected public reveal.").check();
       await add.getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByRole("status").filter({ hasText: "Contact saved." })).toBeVisible(); await expect(page.getByText("Brother").first()).toBeVisible();
       const post = writes.filter(w => w.method === "POST").pop(); assert.equal(post.body.publication_consent_version, "ice-contact-v1"); assert.equal(post.body.phone, "+923001234567");
       assert.equal(await page.locator(".qp-count").innerText(), "2 / 3");
-      // removal goes through a confirmation dialog and the original DELETE contract (no remove flags in the body)
       await page.locator(".qp-contact", { hasText: "Brother" }).locator("summary").click();
+      const edit = page.locator(".qp-contact", { hasText: "Brother" });
+      await expect(edit.getByLabel("Phone number")).toHaveValue("");
+      await edit.getByLabel("Relationship").fill("Brother");
+      await edit.getByRole("button", { name: "Save Changes" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Contact saved." })).toBeVisible();
+      await expect.poll(() => writes.some(w => w.method === "PATCH" && !Object.hasOwn(w.body, "phone"))).toBe(true);
+      // removal goes through a confirmation dialog and the original DELETE contract (no remove flags in the body)
+      if (!(await edit.getByRole("button", { name: "Remove contact" }).isVisible())) await edit.locator("summary").click();
       flags.down = true; writes.length = 0;
       await page.locator(".qp-contact", { hasText: "Brother" }).getByRole("button", { name: "Remove contact" }).click();
       await expect(page.getByRole("dialog")).toContainText("no longer appear"); await page.getByRole("dialog").getByRole("button", { name: "Remove contact" }).click();
@@ -334,12 +581,14 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
       await page.getByLabel("Item Name").fill("Canvas backpack (navy)"); writes.length = 0;
       await page.locator(".qr-editor").first().getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByText("Profile saved.")).toBeVisible(); assert.equal(writes[0].body.item_label, "Canvas backpack (navy)");
-      await page.getByLabel("Enable WhatsApp preference").check(); await page.getByLabel("WhatsApp number").fill("+923009998877");
+      await page.getByLabel("Enable WhatsApp preference").check(); await page.getByLabel("WhatsApp number").fill("+1 (416) 555-0100");
+      await expect(page.getByRole("button", { name: "Select country, Canada +1" })).toBeVisible();
       await page.locator(".qr-editor").nth(1).getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByRole("alert").filter({ hasText: "Check the fields" })).toBeVisible();
       await page.getByLabel("I consent to public disclosure of the selected number.").check();
       await page.locator(".qr-editor").nth(1).getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByText("WhatsApp preference saved.")).toBeVisible();
+      assert.equal(writes.at(-1).body.whatsapp_phone, "+14165550100");
       await shot("lost-profile-en-1280");
     });
     await journey("unsaved changes: leaving through a link asks first and can be cancelled", async () => {
@@ -751,6 +1000,16 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
         pubFlags.mode = "429"; await expect(send).toBeEnabled({ timeout: 10000 }); await send.click(); await expect(g.getByRole("alert").filter({ hasText: /Too many attempts/ })).toBeVisible();
         pubFlags.mode = "ok"; await expect(send).toBeEnabled({ timeout: 10000 }); await send.click(); await expect(g.getByRole("status").filter({ hasText: /saved in the owner/ })).toBeVisible({ timeout: 15000 });
         const posts = pubCalls.filter(c => c.kind === "finder-messages"); assert.equal(posts.length, 3); assert.equal(new Set(posts.map(x => x.idem)).size, 1, "a retry of the same message reuses one idempotency key (no duplicates)");
+        assert.equal(posts.every(post => post.body.finder_phone === null), true);
+        await g.goto(WEB + "/q/" + scan.lostForm);
+        await g.locator("[name=finder_phone]").fill("+1 (416) 555-0100");
+        await expect(g.getByRole("button", { name: "Select country, Canada +1" })).toBeVisible();
+        await g.locator("textarea[name=message]").fill("I found a synthetic item.");
+        await g.locator("[name=contact_consent_accepted]").check();
+        await expect(send).toBeEnabled();
+        await send.click();
+        await expect(g.getByRole("status").filter({ hasText: /saved in the owner/ })).toBeVisible();
+        assert.equal(pubCalls.filter(call => call.kind === "finder-messages").at(-1).body.finder_phone, "+14165550100");
         assert.equal(posts.at(-1).body.consent_version, "finder-public-v1"); assert.equal(posts.at(-1).body.location, null, "no location unless the finder opts in"); assert.equal(posts.at(-1).body.turnstile_token, "synthetic-proof");
         await shot("scan-finder-sent-en-1280", "cp-phase-6");
       } finally { pubFlags.mode = "ok"; await gc.close(); await ctx.unroute("https://challenges.cloudflare.com/**"); }

@@ -1,0 +1,217 @@
+@font-face {
+  font-family: "Twemoji Country Flags";
+  src: url("../node_modules/country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+
+.flag {
+  font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+.field {
+  min-inline-size: 0;
+  width: 100%;
+}
+
+.control {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+  position: relative;
+}
+
+.field .control > input.number {
+  min-inline-size: 0;
+  width: 100%;
+  margin: 0;
+  padding-inline-start: 6.75rem;
+  text-align: left;
+}
+
+.field .control > button.trigger {
+  z-index: 1;
+  position: absolute;
+  inset: 1px auto 1px 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  width: 6.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 .28rem;
+  border: 0;
+  border-inline-end: 1px solid var(--sr-border, #ded7cb);
+  border-radius: var(--sr-radius-control, .65rem) 0 0 var(--sr-radius-control, .65rem);
+  color: var(--sr-ink, #261f1b);
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+.trigger > * {
+  flex: none;
+}
+
+.field .control > button.trigger:hover:not(:disabled) {
+  background-color: #124f470d;
+}
+
+.trigger:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+.chevron {
+  width: .38rem;
+  height: .38rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(25rem, calc(100vw - 1.5rem));
+  max-height: min(31rem, calc(100dvh - 1.5rem));
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--sr-border, #ded7cb);
+  border-radius: 1rem;
+  background: var(--sr-surface, #fffcf5);
+  color: var(--sr-ink, #261f1b);
+  box-shadow: 0 16px 48px #261f1b32;
+  font-family: inherit;
+  text-align: start;
+}
+
+.dialog::backdrop {
+  background: #261f1b50;
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  margin-block-end: .6rem;
+}
+
+.heading h2 {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.field .heading > button.close {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  color: var(--sr-ink, #261f1b);
+  background: transparent;
+  border: 0;
+  border-radius: .5rem;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+.field .heading > button.close:hover {
+  background-color: #124f4714;
+}
+
+.field .dialog > input.search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .55rem .7rem;
+  border: 1px solid var(--sr-border, #ded7cb);
+  border-radius: .65rem;
+  background: var(--sr-surface, #fffcf5);
+  color: inherit;
+  font: inherit;
+}
+
+.trigger:focus-visible, .close:focus-visible, .search:focus-visible {
+  outline: 2px solid var(--sr-teal, #124f47);
+  outline-offset: -2px;
+}
+
+.list {
+  overflow: auto;
+  max-height: min(19rem, 52dvh);
+  overscroll-behavior: contain;
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  display: grid;
+  grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: .5rem;
+  padding: .45rem .55rem;
+  cursor: pointer;
+}
+
+.list > li[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--sr-teal, #124f47);
+}
+
+.list > li[data-active="true"], .list > li:hover {
+  background: #124f4714;
+}
+
+.error {
+  color: var(--sr-danger, #a12e2e);
+  margin: .35rem 0 0;
+  font-size: .8125rem;
+}
+
+.alternatives {
+  min-inline-size: 0;
+}
+
+.alternatives > button.mode {
+  background: transparent;
+  border: 0;
+  color: var(--sr-primary, #124f47);
+  margin: 0;
+  padding: .35rem 0;
+  font: inherit;
+  font-size: .8125rem;
+  box-shadow: none;
+  transform: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.alternatives > button.mode:hover {
+  background: transparent;
+  color: var(--sr-primary, #124f47);
+}
+
+.mode:disabled {
+  opacity: .65;
+  cursor: default;
+}

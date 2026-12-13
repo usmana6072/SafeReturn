@@ -38,11 +38,18 @@ stops new claims and drains its admitted iteration before closing the worker poo
 No other job is started by this change.
 
 Email contains finder name, email, phone, preferred contact, submission time,
-message, QR reference, consented location (when present), and an inbox link.
+message, QR reference, and an inbox link. The authenticated owner inbox shows
+any consented browser location, its approximate accuracy, and its capture time
+when provided. The map link opens only on the owner's request.
 Finder input is HTML-escaped. Email status `sent` means Resend accepted the
 request, not proof of inbox placement. Failed messages remain in the customer
 portal; terminal email failures remain available to the existing operations
 retry workflow.
+
+For capture-time support, apply Alembic revision `0077_finder_location_capture`
+before deploying the API and notification worker. It adds a nullable capture
+time to existing location rows and keeps the previous submission function
+available during rollout. Deploy the frontend after the backend.
 
 Local verification (no hosted database or actual provider email):
 

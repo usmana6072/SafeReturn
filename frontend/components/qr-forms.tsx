@@ -8,6 +8,7 @@ import { translate } from "../lib/qr-presentation";
 import { CustomerDialog } from "./customer-dialog";
 import { Notice, noticeText } from "./qr-notice";
 import { CustomerIcon } from "./customer-icon";
+import { InternationalPhoneInput } from "./international-phone-input";
 import { VisibilityTag, type Visibility } from "./qr-profile-parts";
 import "./qr-profile.css";
 
@@ -41,8 +42,10 @@ function Field({ name, label, value, max = 1000, multiline = false, required = f
   return <div className="qp-field">
     <div className="qp-label"><label htmlFor={id}>{label}{required && <span className="qp-req" aria-hidden="true"> *</span>}</label>{vis && <VisibilityTag kind={vis} ur={ur} />}</div>
     {multiline ? <textarea id={id} name={name} defaultValue={value ?? ""} maxLength={max} rows={rows} aria-describedby={hint ? hintId : undefined} />
-      : <input id={id} name={name} defaultValue={value ?? ""} maxLength={max} required={required} type={phone ? "tel" : "text"} autoComplete="off" dir={phone ? "ltr" : undefined}
-        inputMode={phone ? "tel" : undefined} aria-describedby={hint ? hintId : undefined} />}
+      : phone ? <InternationalPhoneInput id={id} name={name} defaultValue={value ?? undefined} ur={ur}
+        required={required} autoComplete="off" describedBy={hint ? hintId : undefined} />
+      : <input id={id} name={name} defaultValue={value ?? ""} maxLength={max} required={required}
+        type="text" autoComplete="off" aria-describedby={hint ? hintId : undefined} />}
     {hint && <p id={hintId} className="qp-hint">{hint}</p>}
   </div>;
 }
@@ -147,8 +150,8 @@ export function ContactEditor({ qrId, version, contact: c, ur }: { qrId: string;
         <Field ur={ur} vis="public" name="relationship_label" label={t("Relationship", "رشتہ")} value={c?.relationship_label} max={60} required />
         <Field ur={ur} vis="public" name="display_name" label={t("Name (optional)", "نام (اختیاری)")} value={c?.display_name} max={120} />
       </div>
-      <Field ur={ur} vis="reveal" name="phone" label={t("Phone number", "فون نمبر")} max={16} phone
-        hint={<>{t("International format, for example +92…", "بین الاقوامی نمبر (+92…)")}{c && <>{" "}{t("Leave blank to keep the saved number.", "خالی چھوڑنے سے محفوظ نمبر برقرار رہے گا۔")}{c.phone_masked && <> <bdi dir="ltr">{c.phone_masked}</bdi></>}</>}</>} />
+      <Field ur={ur} vis="reveal" name="phone" label={t("Phone number", "فون نمبر")} required={!c} phone
+        hint={c && <>{t("Leave blank to keep the saved number.", "خالی چھوڑنے سے محفوظ نمبر برقرار رہے گا۔")}{c.phone_masked && <> <bdi dir="ltr">{c.phone_masked}</bdi></>}</>} />
       <div className="qp-field qp-field--short">
         <div className="qp-label"><label htmlFor={`order-${c?.contact_id ?? "new"}`}>{t("Display order", "ترتیب")}</label></div>
         <input id={`order-${c?.contact_id ?? "new"}`} type="number" min={0} max={100} name="display_order" defaultValue={c?.display_order ?? 0} aria-describedby={`order-${c?.contact_id ?? "new"}-hint`} />
@@ -204,8 +207,8 @@ export function PreferenceEditor({ qrId, preferences: p, ur }: { qrId: string; p
     <div className="qp-section-head"><h2 id="qp-pref-h">{t("WhatsApp contact", "واٹس ایپ رابطہ")}</h2></div>
     <p className="qp-section-desc">{t("Enabling this allows QR scanners to obtain your selected number. WhatsApp conversations are external and are not saved by SafeReturn.", "آن کرنے سے آپ کا نمبر QR اسکین کرنے والوں کو مل سکتا ہے۔ واٹس ایپ کی گفتگو SafeReturn میں محفوظ نہیں ہوتی۔")}</p>
     <Editor qrId={qrId} kind="preferences" version={p.version} ur={ur}>
-      <Field ur={ur} vis="reveal" name="whatsapp_phone" label={t("WhatsApp number", "واٹس ایپ نمبر")} max={16} phone
-        hint={<>{t("International format, for example +92…. Leave blank to keep the existing number.", "نیا بین الاقوامی نمبر؛ خالی چھوڑنے سے موجودہ نمبر برقرار رہے گا۔")}{p.whatsapp_phone_masked && <> <bdi dir="ltr">{p.whatsapp_phone_masked}</bdi></>}</>} />
+      <Field ur={ur} vis="reveal" name="whatsapp_phone" label={t("WhatsApp number", "واٹس ایپ نمبر")} phone
+        hint={p.whatsapp_phone_masked && <>{t("Leave blank to keep the saved number.", "خالی چھوڑنے سے محفوظ نمبر برقرار رہے گا۔")} <bdi dir="ltr">{p.whatsapp_phone_masked}</bdi></>} />
       <Check name="consent" note={consentNote(ur, "wa-public-v1")}>{t("I consent to public disclosure of the selected number.", "میں منتخب نمبر عام کرنے پر رضامند ہوں۔")}</Check>
       <Check name="whatsapp_enabled" checked={p.whatsapp_enabled}>{t("Enable WhatsApp preference", "واٹس ایپ فعال کریں")}</Check>
     </Editor>

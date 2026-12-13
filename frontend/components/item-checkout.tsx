@@ -1,4 +1,5 @@
 "use client";
+import { InternationalPhoneInput } from "./international-phone-input";
 import { SafeReturnLoader } from "./safereturn-loader";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -200,9 +201,11 @@ export function ItemCheckoutCart({products,language,checkout=false,context="publ
           <input id="chk-name" value={address.recipient_name} required maxLength={160} onChange={e=>{setAddress({...address,recipient_name:e.target.value});setConfirmed(false);invalidate();}} placeholder={ur?"مثلاً محمد عثمان":"e.g. Muhammad Usman"}/>
          </div>
          <div className="checkout-field">
-          <label htmlFor="chk-phone">{ur?"رابطہ فون نمبر":"Contact Phone Number"}</label>
-          <input id="chk-phone" value={address.phone} type="tel" required pattern="\+[1-9][0-9]{7,14}" maxLength={16} aria-describedby="checkout-phone-help" onChange={e=>{setAddress({...address,phone:e.target.value});setConfirmed(false);invalidate();}} placeholder="+923001234567"/>
-          <small id="checkout-phone-help" className="checkout-phone-help">{ur?"ملک کا کوڈ ضروری ہے (+92)، پھر ابتدائی 0 کے بغیر 10 ہندسے۔ مثال: +923001234567۔":"Include country code (+92) followed by 10 digits without leading 0. Example: +923001234567."}</small>
+          <label htmlFor="chk-phone">{ur?"رابطہ فون نمبر":"Contact Phone Number"} <span aria-hidden="true">*</span></label>
+          <InternationalPhoneInput id="chk-phone" value={address.phone} ur={ur} required disabled={busy}
+            autoComplete="shipping tel" describedBy="checkout-phone-help"
+            onChange={phone=>{setAddress({...address,phone});setConfirmed(false);invalidate();}}/>
+          <small id="checkout-phone-help" className="checkout-phone-help">{ur?"ملک منتخب کریں اور فون نمبر درج کریں، یا مکمل بین الاقوامی نمبر پیسٹ کریں۔":"Select the country and enter the phone number, or paste a full international number."}</small>
          </div>
          <div className="checkout-field">
           <label htmlFor="chk-addr">{ur?"مکمل گلی / گھر کا پتہ":"Street Address & House / Flat No."}</label>

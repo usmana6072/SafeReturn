@@ -17,6 +17,9 @@ async function RelatedQr({summary,message,ur}:{summary:Summary;message:FinderMes
 }
 export function FinderMessageDetails({message,summary,context,action,ur,result}:{message:FinderMessage;summary:Summary;context:InboxContext;action:(form:FormData)=>Promise<void>;ur:boolean;result?:string}){
  const t=(en:string,u:string)=>ur?u:en,email=finderEmailHref(message.finder_email),phone=finderPhoneHref(message.finder_phone),map=finderMapHref(message.location);
+ const capturedAt=message.location?.captured_at;
+ const rawAccuracy=message.location?.accuracy_m;
+ const accuracy=rawAccuracy==null?NaN:Number(rawAccuracy);
  return <section className="finder-screen"><Link className="finder-back" href={inboxHref(context)}><CustomerIcon name="arrow"/>{t("Back to Messages","پیغامات پر واپس")}</Link>
  <header className="finder-intro"><div><h1>{t("Message Details","پیغام کی تفصیلات")}</h1><p className="finder-detail-qr"><CustomerIcon name={message.tag_type==="ice"?"medical":"tag"}/><Suspense fallback={<bdi>{qrMessageName(message,ur)}</bdi>}><FinderQrName summary={summary} message={message} ur={ur}/></Suspense></p></div></header>
  {result&&<p className="finder-feedback" role="status">{result==="saved"?t("Changes saved.","تبدیلیاں محفوظ ہو گئیں۔"):t("Changes could not be saved. Please try again.","تبدیلیاں محفوظ نہیں ہو سکیں۔ دوبارہ کوشش کریں۔")}</p>}
@@ -29,8 +32,12 @@ export function FinderMessageDetails({message,summary,context,action,ur,result}:
  {message.finder_email&&<div><span>{t("Email","ای میل")}</span><bdi>{message.finder_email}</bdi>{email&&<a className="finder-secondary" href={email}>{t("Email Finder","ای میل کریں")}</a>}</div>}
  {message.finder_phone&&<div><span>{t("Phone","فون")}</span><bdi>{message.finder_phone}</bdi>{phone&&<a className="finder-secondary" href={phone}>{t("Call Finder","کال کریں")}</a>}</div>}</div>}
  {message.preferred_contact&&<p className="finder-note">{t("Preferred contact: ","رابطے کی ترجیح: ")}{message.preferred_contact==="email"?t("Email","ای میل"):t("Phone","فون")}</p>}
- {map&&<a className="finder-secondary" href={map} target="_blank" rel="noopener noreferrer"><CustomerIcon name="pin"/>{t("View Shared Location","فراہم کردہ مقام دیکھیں")}</a>}
- </section></div><aside><Suspense fallback={<section className="finder-panel finder-related" aria-busy="true"><h2>{t("Related QR Code","متعلقہ QR کوڈ")}</h2><p className="finder-note" role="status">{t("Loading QR details…","QR کی تفصیلات لوڈ ہو رہی ہیں…")}</p></section>}><RelatedQr summary={summary} message={message} ur={ur}/></Suspense>
+ </section>{map&&<section className="finder-panel">
+   <h2>{t("Finder-shared location","بھیجنے والے کا فراہم کردہ مقام")}</h2>
+   {capturedAt&&Number.isFinite(Date.parse(capturedAt))&&<p className="finder-note">{t("Captured","حاصل کرنے کا وقت")} <time dateTime={capturedAt}>{finderDate(capturedAt,ur)}</time></p>}
+   {Number.isFinite(accuracy)&&accuracy>=0&&<p className="finder-note">{t("Approximate accuracy","تخمینی درستگی")} <bdi>{Math.round(accuracy)} m</bdi></p>}
+   <a className="finder-secondary" href={map} target="_blank" rel="noopener noreferrer"><CustomerIcon name="pin"/>{t("View on map","نقشے پر دیکھیں")}</a>
+ </section>}</div><aside><Suspense fallback={<section className="finder-panel finder-related" aria-busy="true"><h2>{t("Related QR Code","متعلقہ QR کوڈ")}</h2><p className="finder-note" role="status">{t("Loading QR details…","QR کی تفصیلات لوڈ ہو رہی ہیں…")}</p></section>}><RelatedQr summary={summary} message={message} ur={ur}/></Suspense>
  <FinderActions key={message.status} action={action} context={context} status={message.status} ur={ur}/></aside></div>
  </section>;
 }

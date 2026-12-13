@@ -11,8 +11,21 @@ for (const width of [390, 1440]) {
         await expect(page.locator("input[name=email]")).toHaveAttribute("type", "email");
         const password = page.locator("input[name=password]");
         await expect(password).toHaveAttribute("type", "password");
-        await page.getByRole("button", { name: language === "ur" ? "دکھائیں" : "Show", exact: true }).click();
+        const signup = path === "/signup";
+        await page.getByRole("button", {
+          name: language === "ur" ? (signup ? "پاس ورڈ دکھائیں" : "دکھائیں") : (signup ? "Show password" : "Show"),
+          exact: true,
+        }).click();
         await expect(password).toHaveAttribute("type", "text");
+        if (signup) {
+          const confirm = page.locator("input[name=confirm_password]");
+          await expect(confirm).toHaveAttribute("required", "");
+          await expect(confirm).toHaveAttribute("autocomplete", "new-password");
+          await expect(confirm).toHaveAttribute("type", "password");
+          await page.getByRole("button", { name: language === "ur" ? "تصدیقی پاس ورڈ دکھائیں" : "Show confirmation password", exact: true }).click();
+          await expect(confirm).toHaveAttribute("type", "text");
+          await expect(password).toHaveAttribute("type", "text");
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.screenshot({ path: `test-results/auth-${path.slice(1)}-${language}-${width}.png`, fullPage: true });
       }

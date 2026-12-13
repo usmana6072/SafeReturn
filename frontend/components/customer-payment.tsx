@@ -7,6 +7,7 @@ import type { PaymentInstructions } from "../lib/item-cart";
 import { uuid } from "../lib/qr-contract";
 import { OfficialPaymentInstructions } from "./item-checkout";
 import { CustomerIcon } from "./customer-icon";
+import { PhoneOrIdentifierInput } from "./phone-or-identifier-input";
 
 type Attempt = { id: string; state: string; evidence_received: boolean };
 type Payment = {
@@ -371,8 +372,10 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                                         </div>
                                         <div className="checkout-form-grid two-col">
                                             <div className="checkout-field">
-                                                <label htmlFor="payment-account">{t('Sender Account / IBAN / Phone', 'اکاؤنٹ نمبر یا موبائل فون')}</label>
-                                                <input id="payment-account" name="account" required minLength={4} maxLength={80} autoComplete="off" disabled={busy} placeholder={t('Account or Raast number', 'اکاؤنٹ یا راست نمبر')} />
+                                                <label htmlFor="payment-account">{t('Sender Account / IBAN / Phone', 'اکاؤنٹ نمبر یا موبائل فون')} <span aria-hidden="true">*</span></label>
+                                                <PhoneOrIdentifierInput id="payment-account" name="account" ur={ur} disabled={busy}
+                                                    identifierPlaceholder={t('Account or Raast number', 'اکاؤنٹ یا راست نمبر')}
+                                                    identifierLabel={t('Use an account or IBAN', 'اکاؤنٹ یا آئی بین استعمال کریں')} />
                                             </div>
                                             <div className="checkout-field">
                                                 <label htmlFor="payment-ref">{t('Transfer Reference / TID (optional)', 'ٹرانسفر ریفرنس / TID (اختیاری)')}</label>

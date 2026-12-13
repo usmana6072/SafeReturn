@@ -89,6 +89,7 @@ class FinderMessageLocation(Created, Base):
     latitude_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     longitude_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     accuracy_m: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     location_source: Mapped[str] = mapped_column(
         String(30), server_default="browser_geolocation"
     )

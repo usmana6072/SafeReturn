@@ -342,6 +342,8 @@ main:focus{outline:0}.customer-nav a,.customer-nav button,.mobile-menu summary{m
 .auth-switch{margin-block:24px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-weight:550}
 .auth-switch .text-link{margin-inline-start:4px}
 .finder-form .finder-send{min-width:min(100%,220px);min-height:50px;padding:12px 22px;border-radius:10px;justify-self:start;font-size:15px;box-shadow:0 4px 12px rgba(134,68,49,.16)}
+.finder-location-actions{display:flex;flex-wrap:wrap;gap:8px}
+.finder-location-actions button{max-width:100%;white-space:normal}
 .finder-form .finder-send:disabled{background:#eee8e4;border-color:#ddd1c9;color:#74635d;opacity:1;box-shadow:none;cursor:not-allowed}
 .finder-form .finder-send:focus-visible{outline:3px solid var(--teal);outline-offset:3px;box-shadow:0 0 0 6px rgba(134,68,49,.14)}
 @media(hover:hover) and (pointer:fine){

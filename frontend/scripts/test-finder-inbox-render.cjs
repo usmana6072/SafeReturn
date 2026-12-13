@@ -36,7 +36,7 @@ const server=http.createServer(async(req,res)=>{
    if(req.method==='DELETE'){m.status='deleted';return reply({});}
    let data='';for await(const c of req)data+=c;m.status=JSON.parse(data).status;return reply({id:m.id,status:m.status});
   }
-  return reply({...m,message:body,finder_email:m.finder_name?'ali@example.test':null,finder_phone:m.finder_name?'+923001234567':null,preferred_contact:m.finder_name?'email':null,location:m.finder_name?{latitude:31.5,longitude:74.3,accuracy_m:20,maps_url:'https://www.google.com/maps?q=31.5,74.3',consent_at:'2026-11-22T10:42:00Z'}:null});
+  return reply({...m,message:body,finder_email:m.finder_name?'ali@example.test':null,finder_phone:m.finder_name?'+923001234567':null,preferred_contact:m.finder_name?'email':null,location:m.finder_name?{latitude:31.5,longitude:74.3,accuracy_m:20,maps_url:'https://www.google.com/maps?q=31.5,74.3',captured_at:'2026-11-22T10:40:00Z',consent_at:'2026-11-22T10:42:00Z'}:null});
  }
  return reply({},404);
 });
@@ -45,7 +45,7 @@ const server=http.createServer(async(req,res)=>{
  await new Promise((r,j)=>server.once('error',j).listen(8115,'127.0.0.1',r));
  child=spawn(process.execPath,['--require','./tests/qr-fixture-fetch.cjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3487'],{windowsHide:true,stdio:['ignore','inherit','inherit'],env:{...process.env,SAFERETURN_API_ORIGIN:'http://127.0.0.1:8115',SAFERETURN_WEB_ORIGIN:base,SAFERETURN_SUPABASE_URL:'https://fixture.test',SAFERETURN_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',NEXT_TELEMETRY_DISABLED:'1'}});
  for(let i=0;i<60;i++){try{if((await fetch(base+'/login')).ok)break}catch{}await delay(200);}
- browser=await chromium.launch();
+ browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || undefined});
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
  page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(base+'/inbox');await expect(page).toHaveURL(/login/);
@@ -74,7 +74,9 @@ const server=http.createServer(async(req,res)=>{
  await page.locator('.finder-row').click();await expect(page).toHaveURL(/status=new&qr_id=/);
  assert.equal(mutations,0,'opening details must not mutate read state');
  await expect(page.locator('a[href="mailto:ali@example.test"]')).toBeVisible();await expect(page.locator('a[href="tel:+923001234567"]')).toBeVisible();
- await expect(page.getByRole('link',{name:'View Shared Location'})).toHaveAttribute('href','https://www.google.com/maps?q=31.5,74.3');
+ await expect(page.getByRole('link',{name:'View on map'})).toHaveAttribute('href','https://www.google.com/maps?q=31.5,74.3');
+ await expect(page.getByText('Approximate accuracy 20 m')).toBeVisible();
+ await expect(page.locator('time[datetime="2026-11-22T10:40:00Z"]')).toBeVisible();
  await expect(page.getByRole('link',{name:'View QR Details'})).toHaveAttribute('href','/my-qr/'+id(11));
  await expect(page.locator('.finder-detail-qr')).toContainText(messages[0].qr_label);assert.equal(await page.evaluate(()=>window.finderInjected),undefined);assert.equal(await page.locator('.finder-message-body script').count(),0);
  await page.getByRole('button',{name:'Mark as Read',exact:true}).click();await expect(page.getByRole('status')).toContainText('Changes saved');assert.equal(messages[0].status,'viewed');assert.equal(mutations,1);

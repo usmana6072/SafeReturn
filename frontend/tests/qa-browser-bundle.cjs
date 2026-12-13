@@ -40,7 +40,11 @@ module.exports = function bundleQA(options = {}) {
       if (options.wrapperPath && (request.endsWith('/app/admin/actions') || request.endsWith('/app/auth/actions'))) return '({adminLanguage:async()=>{},logout:async()=>{}})';
       if (options.wrapperPath && request.endsWith('/app/customer-actions')) return '({customerLanguage:async()=>{}})';
       if (request === 'next/link') return '({__esModule:true,default:({children,href,prefetch,onNavigate,...props})=>requireReact.createElement("a",{href,...props},children)})';
-      const resolved = require.resolve(request, { paths: [path.dirname(file)] });
+      const directory = path.dirname(file);
+      const local = request.startsWith(".")
+        ? [".tsx", ".ts"].map(ext => path.resolve(directory, request + ext)).find(candidate => fs.existsSync(candidate))
+        : undefined;
+      const resolved = local || require.resolve(request, { paths: [directory] });
       return '__require(' + add(resolved) + ')';
     });
     modules[id] = 'function(module,exports,__require){' + source + '\n}';

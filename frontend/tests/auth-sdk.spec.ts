@@ -131,19 +131,16 @@ test("SDK confirmation exchanges code using stored PKCE verifier", async () => {
   expect(String(exchange?.body.code_verifier).length).toBeGreaterThan(20);
 });
 
-test("SDK recovery exchange emits PASSWORD_RECOVERY; signup does not", async () => {
+test("legacy PKCE recovery cannot exchange a code after changing browsers", async () => {
   const fixture = provider();
   await fixture.client().auth.resetPasswordForEmail("fixture@example.invalid", { redirectTo: "https://web.test/auth/callback?flow=recovery" });
-  expect(fixture.requests.find(item => item.path.startsWith("/auth/v1/recover"))?.body.redirect_to)
-    .toBe("https://web.test/auth/callback?flow=recovery");
-  const next = fixture.client();
-  let recovery = false;
-  const { data: { subscription } } = next.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") recovery = true; });
-  const result = await next.auth.exchangeCodeForSession("fixture-code");
-  subscription.unsubscribe();
-  expect(result.error).toBeNull();
-  expect(recovery).toBe(true);
-  expect(fixture.requests.find(item => item.path.startsWith("/auth/v1/recover"))?.body.code_challenge_method).toBe("s256");
+  expect(fixture.requests[0].body.code_challenge_method).toBe("s256");
+  expect(fixture.jar.size).toBeGreaterThan(0);
+  const otherBrowser = provider();
+  const result = await otherBrowser.client().auth.exchangeCodeForSession("fixture-code");
+  expect(result.error?.name).toBe("AuthPKCECodeVerifierMissingError");
+  expect(result.data.session).toBeNull();
+  expect(otherBrowser.requests).toHaveLength(0);
 });
 
 test("recovery authorization is signed, token-bound and expires", () => {
