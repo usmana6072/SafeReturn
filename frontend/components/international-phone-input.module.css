@@ -15,37 +15,34 @@
 }
 
 .control {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .5rem;
   align-items: stretch;
   min-inline-size: 0;
-  position: relative;
 }
 
 .field .control > input.number {
+  box-sizing: border-box;
   min-inline-size: 0;
   width: 100%;
   margin: 0;
-  padding-inline-start: 6.75rem;
   text-align: left;
 }
 
 .field .control > button.trigger {
-  z-index: 1;
-  position: absolute;
-  inset: 1px auto 1px 1px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .35rem;
-  width: 6.15rem;
-  min-height: 0;
+  min-height: 44px;
   margin: 0;
-  padding: 0 .28rem;
-  border: 0;
-  border-inline-end: 1px solid var(--sr-border, #ded7cb);
-  border-radius: var(--sr-radius-control, .65rem) 0 0 var(--sr-radius-control, .65rem);
+  padding: 0 .65rem;
+  border: 1px solid var(--sr-border-input, var(--admin-control-border, var(--line, #ded7cb)));
+  border-radius: var(--sr-radius-control, .65rem);
   color: var(--sr-ink, #261f1b);
-  background: transparent;
+  background: var(--sr-surface, var(--admin-surface, #fff));
   font: inherit;
   font-size: .875rem;
   line-height: 1;
