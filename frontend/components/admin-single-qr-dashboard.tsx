@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -248,7 +249,7 @@ export function SingleQrDashboard({ ur, scopes, canReadDirectory }: { ur: boolea
         loading={loading && Boolean(data)}><AdminIcon name="refresh-cw"/>{loading && data ? copy.refreshing : copy.refresh}</AdminButton>}
     </>}/>
     {Boolean(scopes.length) && <div className={styles.reporting} role="status">
-      <span>{copy.zone}</span>{loading && <span>{copy.loading}</span>}
+      <span>{copy.zone}</span>{loading && !data && <SafeReturnLoader variant="inline" ur={ur} message={copy.loading}/>}
       {data && <span>{copy.asOf} <time dateTime={data.as_of}>{format.full(data.as_of)}</time></span>}
     </div>}
     {error && <div className={styles.notice} role="alert"><AdminIcon name="alert-circle"/><span>{copy[error]} {data && copy.stale}</span></div>}

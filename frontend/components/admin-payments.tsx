@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -133,7 +134,7 @@ function PaymentQueue({ ur, t }: { ur: boolean; t: Translate }) {
                 {t('Refresh payment queue', 'قطار تازہ کریں')}
             </AdminButton>
         </form>
-        {pending && <p role="status">{t('Loading payment queue…', 'ادائیگی کی قطار لوڈ ہو رہی ہے…')}</p>}
+        {pending && <SafeReturnLoader variant="section" ur={ur} message={t('Loading payment queue…', 'ادائیگی کی قطار لوڈ ہو رہی ہے…')}/>}
         {!pending && !page && <p role="alert" className={styles.notice}>{t('The single QR payment queue is unavailable.', 'سنگل QR ادائیگی کی قطار دستیاب نہیں۔')}</p>}
         {page && (page.items.length ? <ManagementTable label={t('Payment queue', 'ادائیگی کی قطار')} columns={columns}>
             {page.items.map(order => {
@@ -278,7 +279,7 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
             </div>
             <div><AdminButton variant="outline" disabled={sending || ambiguous} onClick={refresh}>{t('Refresh records', 'ریکارڈ تازہ کریں')}</AdminButton></div>
             {readError ? <p role="alert" className={styles.notice}>{readError}</p>
-                : !items ? <p role="status">{t('Loading protected payment records…', 'محفوظ ادائیگی ریکارڈ لوڈ ہو رہے ہیں…')}</p> : null}
+                : !items ? <SafeReturnLoader variant="section" ur={ur} message={t('Loading protected payment records…', 'محفوظ ادائیگی ریکارڈ لوڈ ہو رہے ہیں…')}/> : null}
             {notice && <p role="status" className={styles.notice}>{notice}</p>}
             {items && (items.length ? <ManagementTable label={t('Payment attempts', 'ادائیگی کی کوششیں')} columns={columns}>
                 {items.map(attempt => <tr role="row" key={attempt.attempt_id}>
@@ -355,7 +356,7 @@ function PaymentDetail({ orderId, attemptId, ur, canPrint, t }: {
                 <AdminButton variant="outline" onClick={() => setEvidence(undefined)}>{t('Close evidence', 'ثبوت بند کریں')}</AdminButton>
                 {preview?.url && <img src={preview.url} alt={t('Payment receipt submitted by the customer', 'گاہک کی جمع کردہ ادائیگی کی رسید')} referrerPolicy="no-referrer"/>}
                 {preview?.failed ? <p role="alert">{t('Evidence is unavailable or has expired.', 'ثبوت دستیاب نہیں یا اس کی میعاد ختم ہو گئی ہے۔')}</p>
-                    : !preview && <p role="status">{t('Loading evidence…', 'ثبوت لوڈ ہو رہا ہے…')}</p>}
+                    : !preview && <SafeReturnLoader variant="section" ur={ur} message={t('Loading evidence…', 'ثبوت لوڈ ہو رہا ہے…')}/>}
             </div>
         </dialog>
     </>;

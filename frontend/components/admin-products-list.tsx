@@ -1,6 +1,7 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState } from 'react';
+import { SafeReturnLoader } from "./safereturn-loader";
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AdminButton, AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
 import { ManagementPager, ManagementTable } from './admin-management';
@@ -38,21 +39,24 @@ export function ProductsList({ ur = false }: { ur?: boolean }) {
     const [featured, setFeatured] = useState(false);
     const query = useDeferredValue(search.trim().toLocaleLowerCase());
     const cursor = cursors.at(-1);
+    const displayedCursor = useRef<string | undefined>(undefined);
 
     useEffect(() => {
         const controller = new AbortController();
         setBusy(true);
         setError('');
-        setNext(null);
-        setItems([]);
+        if (cursor !== displayedCursor.current) { setNext(null); setItems([]); }
         productRequest<{ items: Product[]; next_cursor: string | null }>('/admin/products', {
             cursor, singleQr: true, limit: 20, signal: controller.signal,
         }).then(page => {
             if (controller.signal.aborted) return;
+            displayedCursor.current = cursor;
             setItems(page.items.filter(product => product.commerce_model === 'single_qr'));
             setNext(page.next_cursor);
         }).catch(cause => {
-            if (!controller.signal.aborted) setError(productError(cause, ur));
+            if (!controller.signal.aborted) {
+                setItems([]); setNext(null); setError(productError(cause, ur));
+            }
         }).finally(() => {
             if (!controller.signal.aborted) setBusy(false);
         });
@@ -107,11 +111,11 @@ export function ProductsList({ ur = false }: { ur?: boolean }) {
             <div className={`${styles.scope} ${styles.actions}`}>
                 <AdminButton variant={view === 'grid' ? 'secondary' : 'outline'} aria-pressed={view === 'grid'} onClick={() => setView('grid')}>{ur ? 'گرڈ' : 'Grid'}</AdminButton>
                 <AdminButton variant={view === 'table' ? 'secondary' : 'outline'} aria-pressed={view === 'table'} onClick={() => setView('table')}>{ur ? 'جدول' : 'Table'}</AdminButton>
-                <AdminButton variant="ghost" disabled={busy} onClick={() => setReload(count => count + 1)}>{ur ? 'تازہ کریں' : 'Refresh products'}</AdminButton>
+                <AdminButton variant="ghost" disabled={busy} loading={busy && items.length > 0} onClick={() => setReload(count => count + 1)}>{ur ? 'تازہ کریں' : 'Refresh products'}</AdminButton>
                 <span>{ur ? 'تلاش اور فلٹر موجودہ صفحے پر لاگو ہوتے ہیں۔' : 'Search and filters apply to the current page.'}</span>
             </div>
         </AdminCard>
-        {busy ? <p role="status">{ur ? 'لوڈ ہو رہا ہے…' : 'Loading products…'}</p>
+        {busy && items.length === 0 ? <SafeReturnLoader variant="section" ur={ur} message={ur ? 'لوڈ ہو رہا ہے…' : 'Loading products…'}/>
             : error ? <p role="alert">{error}</p>
             : !filtered.length ? <AdminEmptyState ur={ur} title={ur ? 'اس صفحے پر کوئی نتیجہ نہیں' : 'No products on this page'}/>
             : view === 'grid' ? <div className={styles.grid}>{filtered.map(item => <AdminCard key={item.id} className={styles.product}>

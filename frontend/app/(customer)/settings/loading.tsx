@@ -1,3 +1,7 @@
 import "../../../components/account-settings.css";
-export {AccountSkeleton as default} from "../../../components/account-settings";
+import { AccountSkeleton } from "../../../components/account-settings";
+import { getLanguage } from "../../../lib/i18n";
 
+export default async function Loading() {
+  return <AccountSkeleton ur={await getLanguage() === "ur"}/>;
+}

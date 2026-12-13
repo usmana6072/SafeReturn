@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {CustomerDialog} from "./customer-dialog";
 import {CustomerIcon} from "./customer-icon";
@@ -11,8 +12,8 @@ type Editor={source:SavedAddress|null;bookVersion:number;original:string;ids:str
 type Notice={error:boolean;text:string}|null;
 class AddressMutationError extends Error{}
 const snapshot=(value:ShippingAddress,isDefault:boolean)=>JSON.stringify({address:addressOnly(value),is_default:isDefault});
-export function AddressSkeleton(){
- return <div className="address-screen address-loading" role="status" aria-busy="true"><span className="sr-only">Loading addresses / پتے لوڈ ہو رہے ہیں</span><i className="address-skeleton-title" aria-hidden="true"/><div className="address-grid" aria-hidden="true">{[0,1].map(i=><div className="address-card" key={i}><i/><i/><i/><i/></div>)}</div></div>;
+export function AddressSkeleton({ ur = false }: { ur?: boolean } = {}){
+ return <div className="address-screen address-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "پتے لوڈ ہو رہے ہیں" : "Loading addresses"}/><i className="address-skeleton-title" aria-hidden="true"/><div className="address-grid" aria-hidden="true">{[0,1].map(i=><div className="address-card" key={i}><i/><i/><i/><i/></div>)}</div></div>;
 }
 export function ShippingAddresses({ur}:{ur:boolean}){
  const t=(en:string,u:string)=>ur?u:en;
@@ -120,11 +121,11 @@ export function ShippingAddresses({ur}:{ur:boolean}){
   const address=addressOnly(form);
   void mutate(editor.source?"update":"create",editor.source?"PATCH":"POST",editor.source?{id:editor.source.id,body:{address,is_default:isDefault,expected_version:editor.source.version,expected_book_version:editor.bookVersion}}:{...address,is_default:isDefault,expected_book_version:editor.bookVersion});
  }
- const message=notice&&<div className={"address-feedback "+(notice.error?"error":"")} role={notice.error?"alert":"status"}><p>{notice.text}</p>{stale&&<button className="address-secondary" disabled={refreshing||!!pending} onClick={()=>void refresh()}>{refreshing?t("Refreshing…","تازہ ہو رہا ہے…"):t("Refresh Addresses","پتے تازہ کریں")}</button>}</div>;
+ const message=notice&&<div className={"address-feedback "+(notice.error?"error":"")} role={notice.error?"alert":"status"}><p>{notice.text}</p>{stale&&<button className="address-secondary" disabled={refreshing||!!pending} onClick={()=>void refresh()}>{refreshing?<SafeReturnLoader variant="inline" ur={ur} message={t("Refreshing…","تازہ ہو رہا ہے…")}/>:t("Refresh Addresses","پتے تازہ کریں")}</button>}</div>;
  return <section className="address-screen"><header className="address-intro"><div><h1>{t("Delivery Addresses","ترسیل کے پتے")}</h1><p>{t("Manage where your SafeReturn orders are delivered.","اپنے SafeReturn آرڈرز کی ترسیل کے پتوں کا انتظام کریں۔")}</p></div>
- <button className="address-refresh" aria-label={t("Refresh Addresses","پتے تازہ کریں")} disabled={refreshing||!!pending} onClick={()=>void refresh()}><CustomerIcon name="refresh"/></button></header>
+ <button className="address-refresh" aria-label={t("Refresh Addresses","پتے تازہ کریں")} disabled={refreshing||!!pending} onClick={()=>void refresh()} aria-busy={refreshing}>{refreshing ? <SafeReturnLoader variant="inline" decorative/> : <CustomerIcon name="refresh"/>}</button></header>
  {!editor&&!deleting&&message}
- {!book&&!loadError?<AddressSkeleton/>:loadError&&!book?<div className="address-empty" role="alert"><CustomerIcon name="pin"/><h2>{t("Couldn’t Load Addresses","پتے لوڈ نہیں ہو سکے")}</h2><p>{t("Please try again.","دوبارہ کوشش کریں۔")}</p><button className="address-secondary" disabled={refreshing} onClick={()=>void refresh()}>{refreshing?t("Retrying…","کوشش جاری ہے…"):t("Retry","دوبارہ کوشش کریں")}</button></div>:book&&<>
+ {!book&&!loadError?<AddressSkeleton ur={ur}/>:loadError&&!book?<div className="address-empty" role="alert"><CustomerIcon name="pin"/><h2>{t("Couldn’t Load Addresses","پتے لوڈ نہیں ہو سکے")}</h2><p>{t("Please try again.","دوبارہ کوشش کریں۔")}</p><button className="address-secondary" disabled={refreshing} onClick={()=>void refresh()}>{refreshing?t("Retrying…","کوشش جاری ہے…"):t("Retry","دوبارہ کوشش کریں")}</button></div>:book&&<>
  {!book.items.length?<div className="address-empty"><span className="address-empty-icon"><CustomerIcon name="pin"/></span><h2>{t("No Saved Addresses","کوئی محفوظ پتہ نہیں")}</h2><p>{t("Save a delivery address to make checkout faster.","چیک آؤٹ کو آسان بنانے کے لیے ترسیل کا پتہ محفوظ کریں۔")}</p></div>:
  <div className="address-grid">{[...book.items].sort((a,b)=>Number(b.is_default)-Number(a.is_default)).map(a=><article className={"address-card "+(a.is_default?"is-default":"")} key={a.id}>
  <div className="address-card-top"><span className="address-pin"><CustomerIcon name="pin"/></span><h2><bdi>{a.recipient_name}</bdi></h2>{a.is_default&&<span className="address-badge"><CustomerIcon name="check"/>{t("Default Address","ترجیحی پتہ")}</span>}</div>

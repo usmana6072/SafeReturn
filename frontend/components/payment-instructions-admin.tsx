@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import { AdminButton, AdminCard, AdminPageHeader } from './admin-ui';
 import { AdminConfirmDialog } from './admin-confirm-dialog';
@@ -78,7 +79,7 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
         <AdminPageHeader title={t('Payment instructions', 'ادائیگی کی ہدایات')}
             description={t('Manage the bank and Raast instructions used at checkout.', 'چیک آؤٹ پر دکھائی جانے والی بینک اور راست کی ہدایات کا انتظام کریں۔')}/>
         {loadFailed && <p role="alert" className={styles.notice}>{t('Could not load payment instructions.', 'ادائیگی کی ہدایات لوڈ نہیں ہو سکیں۔')}</p>}
-        {active === undefined && !loadFailed && <p role="status">{t('Loading instructions…', 'ہدایات لوڈ ہو رہی ہیں…')}</p>}
+        {active === undefined && !loadFailed && <SafeReturnLoader variant="section" ur={ur} message={t('Loading instructions…', 'ہدایات لوڈ ہو رہی ہیں…')}/>}
         {active !== undefined && <div className={styles.columns}>
             <AdminCard className={styles.section}>
                 <h2>{t('Edit instructions', 'ہدایات میں ترمیم')}</h2>

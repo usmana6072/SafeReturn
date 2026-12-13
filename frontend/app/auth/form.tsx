@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { submitIdentity, FormState, saveAccount } from "./actions";
@@ -83,7 +84,7 @@ export function IdentityForm({ mode, ur, returnTo }: { mode: "login" | "signup";
       <Notice state={state} ur={ur} signup={signup} />
       <button className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block auth-submit" type="submit" disabled={pending}>
         {pending && <span className="auth-spinner" aria-hidden="true" />}
-        {pending ? (ur ? "انتظار کریں…" : "Please wait…")
+        {pending ? <SafeReturnLoader variant="inline" ur={ur}/>
           : signup ? (ur ? "اکاؤنٹ بنائیں" : "Create account") : (ur ? "لاگ اِن" : "Log in")}
       </button>
     </form>
@@ -108,6 +109,6 @@ export function AccountForm({ account, initialName, ur }: {
     </select></label>
     <Notice state={state} ur={ur} />
     <button className="button" type="submit" disabled={pending}>
-      {pending ? (ur ? "انتظار کریں…" : "Saving…") : (ur ? "محفوظ کریں" : "Save changes")}</button>
+      {pending ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "محفوظ ہو رہا ہے" : "Saving…"}/> : (ur ? "محفوظ کریں" : "Save changes")}</button>
   </form>;
 }

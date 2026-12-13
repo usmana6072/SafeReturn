@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { choiceId, parseTemplateChoices, templatePath, type TemplateChoices } from '../lib/catalog-template-choices';
 
@@ -45,10 +46,10 @@ type ChoiceState = ReturnType<typeof useTemplateChoices>;
 export function CatalogTemplatePicker({state,templateKey,version,canClear,busy,onChange,ur}:{state:ChoiceState;templateKey:string|null;version:number;canClear:boolean;busy:boolean;onChange:(key:string|null,version:number)=>void;ur:boolean}) {
   const selected=templateKey?choiceId({template_key:templateKey,template_version:version}):'';
   const listed=state.fresh&&state.data?.items.some(i=>choiceId(i)===selected);
-  const message=state.mode==='loading' ? (ur?'ٹیمپلیٹس لوڈ ہو رہے ہیں۔':'Loading published templates…') : state.mode==='unavailable' ? (ur?'ٹیمپلیٹس کی فہرست دستیاب نہیں۔ دوبارہ کوشش کریں؛ اندراج برقرار ہے۔':'Template list unavailable. Retry; your entries remain.') : !state.fresh ? (ur?'فہرست پرانی ہے۔ انتخاب سے پہلے تازہ کریں۔':'Template list is stale. Refresh before choosing.') : !state.data?.items.length ? (ur?'کوئی کیٹلاگ ٹیمپلیٹ ترتیب نہیں دیا گیا۔':'No published or configured templates are available.') : (ur?'ترتیب شدہ ٹیمپلیٹس دستیاب ہیں۔':'Published templates and configured references available.');
+  const message=state.mode==='unavailable' ? (ur?'ٹیمپلیٹس کی فہرست دستیاب نہیں۔ دوبارہ کوشش کریں؛ اندراج برقرار ہے۔':'Template list unavailable. Retry; your entries remain.') : !state.fresh ? (ur?'فہرست پرانی ہے۔ انتخاب سے پہلے تازہ کریں۔':'Template list is stale. Refresh before choosing.') : !state.data?.items.length ? (ur?'کوئی کیٹلاگ ٹیمپلیٹ ترتیب نہیں دیا گیا۔':'No published or configured templates are available.') : (ur?'ترتیب شدہ ٹیمپلیٹس دستیاب ہیں۔':'Published templates and configured references available.');
   return <section aria-label={ur?'کیٹلاگ ٹیمپلیٹ کا انتخاب':'Catalog template selection'}>
     <p>{ur?'ترتیب شدہ کیٹلاگ ٹیمپلیٹس — رینڈرر اور اصل پرنٹ کی جانچ الگ ہیں۔':'Published templates and configured references — product assignment and rendering checks are separate.'}</p>
-    <p role="status" aria-live="polite">{message}</p>
+    {state.mode === "loading" ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "ٹیمپلیٹس لوڈ ہو رہے ہیں" : "Loading published templates…"}/> : <p role="status" aria-live="polite">{message}</p>}
     <label htmlFor="catalog-template-choice">{ur?'کیٹلاگ ٹیمپلیٹ':'Catalog template'}</label>
     <select id="catalog-template-choice" aria-describedby="catalog-template-help" disabled={busy||!state.fresh||!state.data?.items.length} value={listed?selected:''} onChange={e=>{const item=state.data?.items.find(i=>choiceId(i)===e.target.value);if(item&&state.fresh)onChange(item.template_key,item.template_version);}}>
       <option value="" disabled>{ur?'ٹیمپلیٹ منتخب کریں':'Choose a template'}</option>

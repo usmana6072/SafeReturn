@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminButton, AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
 import { parseLiveness, phase13Query } from '../lib/phase13-contract';
@@ -107,7 +108,7 @@ function Liveness({ ur }: { ur: boolean }) {
       <AdminButton variant="outline" disabled={busy} onClick={() => void check()}>{ur ? 'بیک اینڈ دوبارہ چیک کریں' : 'Refresh Backend Liveness'}</AdminButton>
     </div>
     <p className={styles.hint}>{ur ? 'یہ جانچ صرف عمل کے جواب کی پیمائش کرتی ہے۔' : 'This check measures process response only.'}</p>
-    {busy && <p role="status">{ur ? 'جواب چیک کیا جا رہا ہے…' : 'Checking process response…'}</p>}
+    {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'جواب چیک کیا جا رہا ہے…' : 'Checking process response…'}/>}
     {observation?.state === 'responded' && <div>
       <AdminStatusBadge variant={stale || busy ? 'neutral' : 'success'} label={stale || busy ? (ur ? 'پچھلا جواب' : 'Previous response') : (ur ? 'عمل نے جواب دیا' : 'Process responded')}/>
       <p>{ur ? 'بیک اینڈ کے جواب کی حالت' : 'Backend liveness status:'} <bdi>ok</bdi></p>

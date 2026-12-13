@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { collection, type IndependentQR } from "../lib/independent-qr";
@@ -270,15 +271,15 @@ export function IndependentQRs({ ur, finder = {}, initialFilter = "all" }: { ur:
             <p className="lib-note">{t("Confirmation expires", "تصدیق کی میعاد")} <time dateTime={intent.expires_at}>{dateLabel(intent.expires_at, ur)}</time></p>
             {expired && <p role="alert">{t("This confirmation has expired. Start activation again.", "تصدیق کی میعاد ختم ہو گئی۔ دوبارہ درخواست کریں۔")}</p>}
             <label className="lib-check"><input type="checkbox" disabled={busy || expired} checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>{t("I am the purchaser and want to activate this QR.", "میں خریدار ہوں اور یہ QR فعال کرنا چاہتا ہوں۔")}</label></>}
-          {busy && !intent && <p role="status">{t("Checking activation…", "فعال کرنے کی اہلیت چیک ہو رہی ہے…")}</p>}{message}
-          {intent && <button className="lib-primary" disabled={busy || !confirmed || expired} onClick={activate}>{t("Confirm Activation", "فعال کرنے کی تصدیق")}</button>}
+          {busy && !intent && <SafeReturnLoader variant="section" ur={ur} message={t("Checking activation…", "فعال کرنے کی اہلیت چیک ہو رہی ہے…")}/>}{message}
+          {intent && <button className="lib-primary" disabled={busy || !confirmed || expired} onClick={activate} aria-busy={busy}>{busy ? <SafeReturnLoader variant="inline" ur={ur}/> : t("Confirm Activation", "فعال کرنے کی تصدیق")}</button>}
           {(!intent && !busy || expired) && <button className="lib-secondary" disabled={busy} onClick={() => begin(selected)}>{t("Start Again", "دوبارہ شروع کریں")}</button>}</>}
         {sheet.kind === "access" && <><p>{enable ? t("People who scan this tag can access the information you’ve chosen to publish.", "ٹیگ اسکین کرنے والے آپ کی شائع کردہ معلومات دیکھ سکیں گے۔")
           : t("People who scan this tag may no longer be able to view its public page or contact you. Your profile and history stay saved.", "ٹیگ اسکین کرنے والے اس کا عوامی صفحہ دیکھنے یا آپ سے رابطہ کرنے سے محروم ہو سکتے ہیں۔ آپ کا پروفائل اور تاریخ محفوظ رہیں گے۔")}</p>{message}
           <div className="lib-sheet-actions"><button className="lib-secondary" disabled={busy} onClick={close}>{enable ? t("Cancel", "منسوخ") : t("Keep QR Active", "QR فعال رکھیں")}</button>
             <button className="lib-primary" disabled={busy} onClick={() => change(selected)}>{enable ? t("Enable Public Access", "عوامی رسائی بحال کریں") : t("Turn Off Access", "رسائی بند کریں")}</button></div></>}
         {sheet.kind === "history" && <>
-          {busy && <p role="status">{t("Loading activity…", "سرگرمیاں لوڈ ہو رہی ہیں…")}</p>}{message}
+          {busy && <SafeReturnLoader variant="section" ur={ur} message={t("Loading activity…", "سرگرمیاں لوڈ ہو رہی ہیں…")}/>}{message}
           {history && (history.items.length ? <ol className="lib-timeline">{history.items.map(e => <li key={e.event_id}><CustomerIcon name={e.event_type === "activated" ? "check" : "pending"}/>
             <div><strong>{e.event_type === "activated" ? t("QR activated", "QR فعال ہو گیا") : e.event_type === "owner_disabled" ? t("Public access turned off", "عوامی رسائی بند ہوئی") : t("Public access restored", "عوامی رسائی بحال ہوئی")}</strong>
               <time dateTime={e.created_at}>{dateLabel(e.created_at, ur)}</time></div></li>)}</ol> :

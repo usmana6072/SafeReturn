@@ -1,3 +1,4 @@
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import type { IndependentQR } from "../lib/independent-qr";
 import { customerOperationAvailable } from "../lib/customer-capabilities";
@@ -14,7 +15,7 @@ export const canEdit = (item: IndependentQR) => item.ownership_status === "activ
 
 /** Mirrors the real layout: toolbar chips, then a grid of horizontal cards (art + three text lines + action row). */
 export function QRLibrarySkeleton({ ur }: { ur: boolean }) {
-  return <div className="qr-library lib-skeleton" aria-busy="true" role="status"><span className="sr-only">{ur ? "QR کوڈز لوڈ ہو رہے ہیں" : "Loading your QR codes"}</span>
+  return <div className="qr-library lib-skeleton"><SafeReturnLoader variant="section" ur={ur} message={ur ? "QR کوڈز لوڈ ہو رہے ہیں" : "Loading your QR codes"}/>
     <div className="lib-skeleton-head" aria-hidden="true"><i className="lib-skeleton-line ui-skeleton"/></div>
     <div className="lib-skeleton-chips" aria-hidden="true"><i className="ui-skeleton"/><i className="ui-skeleton"/><i className="ui-skeleton"/></div>
     <div className="lib-grid" aria-hidden="true">{[0, 1, 2].map(n => <div className="lib-skeleton-card" key={n}>

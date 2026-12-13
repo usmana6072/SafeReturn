@@ -1,0 +1,131 @@
+.loader {
+  --orbital-accent: #337566;
+  --orbital-label: #64564d;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .5rem;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.fullscreen {
+  --orbital-accent: #83b1a1;
+  --orbital-label: #b9a99b;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  padding: 1rem;
+  gap: 10px;
+  background: #2a1d18;
+  color: #f8efe5;
+}
+
+.page {
+  min-block-size: 16rem;
+  min-block-size: clamp(12rem, 38svh, 22rem);
+  padding: 1.5rem 1rem;
+}
+
+.section {
+  min-block-size: 6rem;
+  padding: .75rem 1rem;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: .4em;
+  --orbital-accent: currentColor;
+  --orbital-label: currentColor;
+}
+
+.visual {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  max-inline-size: 100%;
+}
+
+.mark {
+  display: block;
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+  block-size: auto;
+  overflow: visible;
+  color: var(--orbital-accent);
+}
+
+.outline, .inner, .orbit {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.outline { opacity: .28; }
+.inner { opacity: .17; }
+.fullscreen .inner { stroke: #f8efe5; }
+
+.orbit {
+  direction: ltr;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation: orbit 1.9s linear infinite;
+}
+
+.symbol {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  transform-origin: center;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.inline .orbit { stroke-width: 6; }
+.inline .outline { stroke-width: 4; }
+.inline .symbol { stroke-width: 5; }
+
+.brand {
+  font-family: Inter, Arial, system-ui, sans-serif;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.message { color: var(--orbital-label); font-size: .8125rem; line-height: 1.5; }
+.fullscreen .message { font-size: 11px; }
+.fullscreen[lang="en"] .message { letter-spacing: .12em; text-transform: uppercase; }
+.loader[lang="ur"] .message { font-size: .9375rem; line-height: 2.1; letter-spacing: normal; }
+.inline .message, .inline[lang="ur"] .message { font-size: inherit; line-height: inherit; }
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.visual, .loader:not(.inline) .message { animation: appear 180ms ease-out both; }
+.inline .visual { animation-delay: 140ms; }
+.section .visual, .section .message { animation-delay: 140ms; }
+
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes orbit { to { transform: rotate(1turn); } }
+@keyframes pulse { 50% { transform: scale(.90); opacity: .72; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .visual, .message, .orbit, .symbol { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .loader { --orbital-accent: CanvasText; --orbital-label: CanvasText; }
+  .fullscreen { background: Canvas; color: CanvasText; }
+  .fullscreen .inner { stroke: CanvasText; }
+}

@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useRef, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export function ShopImageGallery({ product, ur }: { product: CatalogProduct; ur:
   return <div className="shop-image-gallery" role="group" aria-roledescription="carousel" aria-label={ur ? `${product.name} کی تصاویر` : `${product.name} images`}>
     <div className="shop-gallery-stage">
       {image && !failed ? <>
-        {hydrated && !loaded && <span className="shop-gallery-loading" role="status">{ur ? "تصویر لوڈ ہو رہی ہے…" : "Loading image…"}</span>}
+        {hydrated && !loaded && <span className="shop-gallery-loading" role="status">{<SafeReturnLoader variant="inline" ur={ur} message={ur ? "تصویر لوڈ ہو رہی ہے…" : "Loading image…"}/>}</span>}
         <img ref={mainImageRef} key={`${selectedIndex}-${image.url}`} className={`shop-gallery-main-image${loaded ? " is-loaded" : ""}`} {...motionProps("scale")} src={cloudinaryUrl(image.url, 900)} srcSet={cloudinarySrcSet(image.url, [600, 900, 1400])} sizes="(min-width: 54rem) 50vw, 100vw" alt={imageLabel(selectedIndex)} width="600" height="450" loading="eager" decoding="async" onLoad={() => markLoaded(image.url)} onError={() => markFailed(image.url)}/>
       </>
         : <div className="shop-image-fallback shop-gallery-fallback"><CustomerIcon name="tag"/><span>{product.name}</span>{images.length > 0 && <small>{ur ? "تصویر دستیاب نہیں" : "Image unavailable"}</small>}</div>}
@@ -96,7 +97,7 @@ export function ShopProductCard({ product, ur, context = "public" }: { product: 
 }
 export function ShopRetry({ ur }: { ur: boolean }) {
   const router = useRouter(), [pending, start] = useTransition();
-  return <button className="shop-secondary" disabled={pending} onClick={() => start(() => router.refresh())}>{pending ? (ur ? "کوشش جاری ہے…" : "Retrying…") : (ur ? "دوبارہ کوشش کریں" : "Retry")}</button>;
+  return <button className="shop-secondary" disabled={pending} onClick={() => start(() => router.refresh())}>{pending ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "کوشش جاری ہے…" : "Retrying…"}/> : (ur ? "دوبارہ کوشش کریں" : "Retry")}</button>;
 }
 export function ShopCatalog({ catalog, ur, initialQuery = "", initialCategory = "", context = "public" }: { catalog: Catalog; ur: boolean; initialQuery?: string; initialCategory?: string; context?: CommerceContext }) {
   const [query, setQuery] = useState(initialQuery), [category, setCategory] = useState(initialCategory);

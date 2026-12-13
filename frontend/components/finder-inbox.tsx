@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -10,8 +11,8 @@ export function FinderRetry({ur}:{ur:boolean}){
   const router=useRouter(),[pending,start]=useTransition();
   return <button className="finder-secondary" disabled={pending} onClick={()=>start(()=>router.refresh())}>{pending?(ur?"کوشش جاری ہے…":"Retrying…"):(ur?"دوبارہ کوشش کریں":"Retry")}</button>;
 }
-export function FinderSkeleton(){
-  return <div className="finder-screen finder-loading" role="status" aria-busy="true"><span className="sr-only">Loading messages / پیغامات لوڈ ہو رہے ہیں</span><i className="finder-skeleton-title" aria-hidden="true"/>
+export function FinderSkeleton({ ur = false }: { ur?: boolean } = {}){
+  return <div className="finder-screen finder-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "پیغامات لوڈ ہو رہے ہیں" : "Loading messages"}/><i className="finder-skeleton-title" aria-hidden="true"/>
     <div className="finder-rows" aria-hidden="true">{[0,1,2,3].map(i=><div key={i}><i/><div><i/><i/></div><i/></div>)}</div></div>;
 }
 export function FinderInbox({items,next,context,unread,failed,ur,result}:{items:FinderSummary[];next:string|null;context:InboxContext;unread:string|null;failed:boolean;ur:boolean;result?:string}){

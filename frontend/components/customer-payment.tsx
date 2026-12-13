@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PaymentInstructions } from "../lib/item-cart";
@@ -433,7 +434,7 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                                     style={{ width: '100%', minHeight: '50px', fontSize: '1rem', marginTop: '1rem' }}
                                     disabled={busy}
                                 >
-                                    {busy ? t('Submitting receipt…', 'رسید جمع ہو رہی ہے…') : t('Submit Payment for Verification', 'ادائیگی تصدیق کے لیے جمع کریں')}
+                                    {busy ? <SafeReturnLoader variant="inline" ur={ur} message={t('Submitting receipt…', 'رسید جمع ہو رہی ہے…')}/> : t('Submit Payment for Verification', 'ادائیگی تصدیق کے لیے جمع کریں')}
                                 </button>
                             </form>
                         </div>

@@ -2,8 +2,8 @@
 
 import { useContext } from "react";
 import { AdminLanguageContext } from "../../components/admin-language";
-import { AdminLoading } from "../../components/admin-ui";
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 
 export default function Loading() {
-  return <AdminLoading ur={useContext(AdminLanguageContext)}/>;
+  return <SafeReturnLoader variant="page" ur={useContext(AdminLanguageContext)}/>;
 }

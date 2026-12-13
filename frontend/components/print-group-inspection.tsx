@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdminButton } from './admin-ui';
 import { workflowRequest, type PhysicalQA } from '../lib/fulfillment-workflow';
@@ -13,7 +14,8 @@ const checks = [
   ['actual_scale_passed', 'Physical dimensions match actual scale', 'اصل سائز میں پیمائش درست ہے'],
 ] as const;
 
-export function PrintGroupInspection({ jobId, t, close, updated }: {
+export function PrintGroupInspection({ jobId, t, ur, close, updated }: {
+  ur: boolean;
   jobId: string; t: (en: string, ur: string) => string; close: () => void; updated: () => void;
 }) {
   const [qa, setQa] = useState<PhysicalQA>();
@@ -54,7 +56,7 @@ export function PrintGroupInspection({ jobId, t, close, updated }: {
 
   return <>
     {error && <p role="alert" className={styles.notice}>{error}</p>}
-    {!qa ? !error && <p role="status">{t('Loading inspection…', 'جانچ لوڈ ہو رہی ہے…')}</p> : <form onSubmit={submit} className={styles.groupForm}>
+    {!qa ? !error && <SafeReturnLoader variant="section" ur={ur} message={ur ? "جانچ لوڈ ہو رہی ہے" : "Loading inspection…"}/> : <form onSubmit={submit} className={styles.groupForm}>
       <p>{t('Sticker PDF checksum', 'اسٹیکر پی ڈی ایف چیک سم')} <bdi className={styles.mono}>{qa.artifact_sha256}</bdi></p>
       {qa.inspection_items.map(item => <label className={styles.check} key={item.id}>
         <input name="item" type="checkbox" value={item.id}/>{item.product_name_snapshot}

@@ -1,7 +1,8 @@
 export function ProductsSkeleton({ language }: { language: "en" | "ur" }) {
   const ur = language === "ur";
   return (
-    <div className="home-showcase products-skeleton-wrap" data-count="2" aria-busy="true" aria-live="polite" role="region" aria-label={ur ? "مصنوعات لوڈ ہو رہی ہیں" : "Loading products"}>
+    <div className="home-showcase products-skeleton-wrap" data-count="2">
+      <SafeReturnLoader variant="section" ur={ur} message={ur ? "مصنوعات لوڈ ہو رہی ہیں" : "Loading featured products…"}/>
       <ol className="pp-list" aria-hidden="true">
         {[1, 2].map(key => (
           <li className="pp skeleton-product" key={key}>
@@ -16,4 +17,4 @@ export function ProductsSkeleton({ language }: { language: "en" | "ur" }) {
       </ol>
     </div>
   );
-}
+}import { SafeReturnLoader } from "./safereturn-loader";

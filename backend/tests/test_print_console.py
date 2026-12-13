@@ -46,7 +46,7 @@ class Store(MemoryDatabase):
         self.sql.execute("ATTACH DATABASE ':memory:' AS public")
         self.sql.executescript("""
         CREATE TABLE public.orders(id TEXT,order_number TEXT,order_status TEXT,
-         payment_status TEXT,fulfillment_status TEXT);
+         payment_status TEXT,fulfillment_status TEXT,commerce_model TEXT NOT NULL DEFAULT 'single_qr');
         CREATE TABLE public.print_jobs(id TEXT,order_id TEXT,job_revision INTEGER,
          status TEXT,created_at TEXT,attempt_count INTEGER,failure_code TEXT,print_group_id TEXT);
         """)
@@ -69,7 +69,7 @@ class Store(MemoryDatabase):
         oid, jid = order or uuid4(), uuid4()
         if order is None:
             self.sql.execute(
-                "INSERT INTO public.orders VALUES(?,?,?,?,?)",
+                "INSERT INTO public.orders (id,order_number,order_status,payment_status,fulfillment_status) VALUES(?,?,?,?,?)",
                 (str(oid), "SYNTHETIC-" + str(oid), order_status, payment, fulfillment),
             )
             # Fit the existing40-char exact order_number contract.

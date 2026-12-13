@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -31,11 +32,12 @@ function OrdersDirectory({ ur, access }: { ur: boolean; access: OrderActionsAcce
     const [pagination, setPagination] = useState<{ search: string; cursors: string[] }>({ search, cursors: [] });
     const [reload, setReload] = useState(0);
     const [showFilters, setShowFilters] = useState(false);
-    const [result, setResult] = useState<{ key: string; page?: MetadataPage; error?: unknown }>();
+    const [result, setResult] = useState<{ key: string; viewKey: string; page?: MetadataPage; error?: unknown }>();
     const [counts, setCounts] = useState<MetadataPage['counts']>();
     const cursors = pagination.search === search ? pagination.cursors : [];
     const cursor = cursors.at(-1);
-    const key = JSON.stringify([search, cursor, reload]);
+    const viewKey = JSON.stringify([search, cursor]);
+    const key = JSON.stringify([viewKey, reload]);
     const current = result?.key === key ? result : undefined;
     const active = urlFilters(new URLSearchParams(search));
     const t = (en: string, u: string) => ur ? u : en;
@@ -52,13 +54,13 @@ function OrdersDirectory({ ur, access }: { ur: boolean; access: OrderActionsAcce
         const ctrl = new AbortController();
         fetchMetadata(query, ctrl.signal).then(page => {
             if (ctrl.signal.aborted) return;
-            setResult({ key, page });
+            setResult({ key, viewKey, page });
             if (page.counts) setCounts(page.counts);
         }).catch(error => {
-            if (!ctrl.signal.aborted) setResult({ key, error });
+            if (!ctrl.signal.aborted) setResult({ key, viewKey, error });
         });
         return () => ctrl.abort();
-    }, [search, cursor, key]);
+    }, [search, cursor, key, viewKey]);
 
     function apply(filters: Partial<Filters>) {
         const params = new URLSearchParams(search);
@@ -83,7 +85,7 @@ function OrdersDirectory({ ur, access }: { ur: boolean; access: OrderActionsAcce
         { label: labels[2], filter: { payment_status: 'verified' } },
         { label: labels[3], filter: { fulfillment_status: 'delivered' } },
     ];
-    const page = current?.page;
+    const page = result?.viewKey === viewKey ? result.page : undefined;
     return <AdminPageContainer>
         <AdminPageHeader title={t('Orders', 'آرڈرز')} description={t('Browse single QR orders and open their payment and fulfillment records.', 'سنگل QR آرڈرز اور ان کی ادائیگی اور تکمیل کے ریکارڈ دیکھیں۔')}/>
         <ManagementMetrics items={countKeys.map((field, index) => ({
@@ -137,11 +139,11 @@ function OrdersDirectory({ ur, access }: { ur: boolean; access: OrderActionsAcce
                 </div>
                 <AdminButton type="submit">{t('Apply filters', 'فلٹر لگائیں')}</AdminButton>
                 {activeCount > 0 && <AdminButton variant="outline" onClick={() => apply({})}>{t('Reset filters', 'فلٹر صاف کریں')} ({activeCount})</AdminButton>}
-                <AdminButton variant="outline" onClick={() => { setPagination({ search, cursors: [] }); setReload(reload + 1); }}>
+                <AdminButton variant="outline" loading={!current && Boolean(page)} onClick={() => { setPagination({ search, cursors: [] }); setReload(reload + 1); }}>
                     {t('Refresh orders', 'آرڈرز تازہ کریں')}
                 </AdminButton>
             </form>
-            {!current && <p role="status">{t('Loading orders…', 'آرڈرز لوڈ ہو رہے ہیں…')}</p>}
+            {!current && !page && <SafeReturnLoader variant="section" ur={ur} message={t('Loading orders…', 'آرڈرز لوڈ ہو رہے ہیں…')}/>}
             {current?.error !== undefined && <div className={styles.notice} role="alert">
                 <p>{current.error instanceof MetadataError && current.error.status === 422
                     ? t('Check the filters or restart from the first page.', 'فلٹر چیک کریں یا پہلے صفحے سے شروع کریں۔')

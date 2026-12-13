@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ManagementStatus, ManagementTable, managementDate, type OrderActionsAccess } from './admin-management';
@@ -45,7 +46,7 @@ export function OrderDetails({ orderId, ur, access }: { orderId: string; ur: boo
       description={order ? managementDate(order.placed_at ?? order.created_at, ur) : undefined}
       actions={<Link className={management.link} href={'/admin/orders' + (back.size ? '?' + back : '')} prefetch={false}>{t('Back to orders', 'آرڈرز پر واپس جائیں')}</Link>}/>
     {error ? <p role="alert" className={management.notice}>{t('Could not open this order. Check your access or try again.', 'آرڈر نہیں کھل سکا۔ اجازت چیک کریں یا دوبارہ کوشش کریں۔')}</p>
-      : !order ? <p role="status">{t('Loading order…', 'آرڈر لوڈ ہو رہا ہے…')}</p> : <>
+      : !order ? <SafeReturnLoader variant="section" ur={ur} message={t('Loading order…', 'آرڈر لوڈ ہو رہا ہے…')}/> : <>
       <div className={management.actions}>
         <ManagementStatus value={order.order_status} ur={ur}/>
         <ManagementStatus value={order.payment_status} ur={ur}/>

@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CatalogProduct } from "../lib/catalog";
@@ -33,7 +34,7 @@ export function CheckoutCart({products,language,checkout=false,context="public"}
  const [legacy,setLegacy]=useState<boolean|null>(null);
  const [typed,setTyped]=useState(false);
  useEffect(()=>{const hasTyped=readItemCart().length>0;setTyped(hasTyped);setLegacy(readCart().length>0||!hasTyped);},[]);
- if(legacy===null)return <p role="status">{language==="ur"?"کارٹ لوڈ ہو رہا ہے۔":"Loading cart…"}</p>;
+ if(legacy===null)return <SafeReturnLoader ur={language === "ur"} message={language === "ur" ? "کارٹ لوڈ ہو رہا ہے" : "Loading cart…"}/>;
  return <>{typed&&<ItemCheckoutCart products={products} language={language} checkout={checkout} context={context}/>} {typed&&legacy&&<p>{language==="ur"?"پرانے جوڑے اور نئے QR آئٹمز کے آرڈر الگ جمع کریں۔":"Submit legacy pair items and independent QR items as separate orders."}</p>}{legacy&&<LegacyCheckoutCart products={products} language={language} checkout={checkout} context={context}/>}</>;
 }
 function LegacyCheckoutCart({products,language,checkout=false,context}:{products:CatalogProduct[];language:Lang;checkout?:boolean;context:CommerceContext}) {
@@ -54,7 +55,7 @@ function LegacyCheckoutCart({products,language,checkout=false,context}:{products
  async function send(path:string,body:unknown){const signature=JSON.stringify({path,body});if(retry.current?.signature!==signature)retry.current={signature,key:crypto.randomUUID()};const response=await fetch("/checkout/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path,body,key:retry.current!.key})});const data=await response.json();if(!response.ok)throw new Error(data.error?.code??"unavailable");return data;}
  async function requestQuote(e:React.FormEvent){e.preventDefault();if(missing||lost<1||ice<1)return;setBusy(true);setStatus("");if(quote)retry.current=null;try{const q=await send("/me/checkout/quotes",{lines:cartLines(rows),...(selectedAddress?{shipping_address_id:selectedAddress.id,shipping_address_version:selectedAddress.version}:{address:{...address,province:address.province||null,postal_code:address.postal_code||null}}),contact_phone_confirmation:phoneConfirmed});setQuote(q);setAccepted(false);setNow(Date.now());}catch(e){setStatus(error(e instanceof Error?e.message:"unavailable"));}finally{setBusy(false);}}
  async function confirm(){if(!quote||expired||!accepted)return;setBusy(true);try{const result=await send(`/me/checkout/quotes/${quote.quote_id}/confirm`,{accept_total:quote.total_pkr,accept_currency:quote.currency_code});setOrder(result.order_id);localStorage.removeItem(cartKey);}catch(e){setStatus(error(e instanceof Error?e.message:"unavailable"));}finally{setBusy(false);}}
- if(!loaded)return <p role="status" style={{ padding: "1.5rem 0", color: "var(--checkout-muted)" }}>{ur?"کارٹ لوڈ ہو رہا ہے…":"Loading cart…"}</p>;
+ if(!loaded)return <SafeReturnLoader variant="section" ur={ur} message={ur?"کارٹ لوڈ ہو رہا ہے":"Loading cart…"}/>;
  if(order)return <div className="payment-status-card" role="status">
   <div className="payment-status-icon success">✓</div>
   <h2>{ur?"آرڈر محفوظ ہو گیا!":"Order Placed Successfully!"}</h2>

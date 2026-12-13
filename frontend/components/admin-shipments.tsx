@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -193,7 +194,7 @@ function ShipmentDetail({ id, ur, capabilities }: { id: string; ur: boolean; cap
         <AdminCard className={styles.section}>
             <h2>{t('Packed logical items', 'پیک کی گئی منطقی اشیاء')}</h2>
             {itemsFailed ? <p role="alert">{t('Packed item metadata is unavailable.', 'پیک کی گئی اشیاء کی معلومات دستیاب نہیں۔')}</p>
-                : !items ? <p role="status">{t('Loading packed items…', 'پیک کی گئی اشیاء لوڈ ہو رہی ہیں…')}</p> : null}
+                : !items ? <SafeReturnLoader variant="section" ur={ur} message={t('Loading packed items…', 'پیک کی گئی اشیاء لوڈ ہو رہی ہیں…')}/> : null}
             {items && (items.items.length ? <ManagementTable label={t('Shipment items', 'ترسیل کی اشیاء')} columns={columns}>
                 {items.items.map(item => <tr role="row" key={item.logical_item_id}>
                     <td role="cell" data-label={columns[0]} className={production.identifier}><bdi>{item.logical_item_id}</bdi></td>

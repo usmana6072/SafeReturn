@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
@@ -17,10 +18,10 @@ export function AdminPrivacyRequests({requestId,ur=false,admitted=false}:{reques
     <AdminPageHeader title={requestId?'Privacy Export Request':'Privacy Export Requests'} description="Review authorized export request metadata." actions={requestId&&<Link href={root} prefetch={false}>Back to Privacy Requests</Link>}/>
     {!canReviewPrivacy(role.authenticatedRoles)?<AdminEmptyState title="Access denied" description="Security Admin with verified MFA and case-bound authority is required. Role preview does not grant access."/>:
       !admitted?<AdminCard><section className={styles.body}><h2>Live Privacy integration disabled</h2><p>Metadata review is not yet available. No privacy records are loaded.</p><p>Export decisions and downloads are unavailable.</p></section></AdminCard>:
-      <ExportRequests key={requestId??'list'} requestId={requestId}/>}
+      <ExportRequests ur={ur} key={requestId??'list'} requestId={requestId}/>}
   </AdminPageContainer></div>;
 }
-function ExportRequests({requestId}:{requestId?:string}){
+function ExportRequests({requestId,ur}:{requestId?:string;ur:boolean}){
   const [data,setData]=useState<ExportPage|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [status,setStatus]=useState('all'),[reference,setReference]=useState(''),[limit,setLimit]=useState('20');
   const [cursors,setCursors]=useState<(string|null)[]>([null]),[index,setIndex]=useState(0);
@@ -59,7 +60,7 @@ function ExportRequests({requestId}:{requestId?:string}){
       <label>Page size<select aria-label="Page size" value={limit} disabled={busy} onChange={e=>setLimit(e.target.value)}>{[20,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button disabled={busy}>Refresh requests</button><p>Status and reference filters apply only to the loaded page. No complete-directory total is available.</p>
     </form></AdminCard>
-    {busy&&<p role="status">Loading privacy request metadata…</p>}{error&&<p role="alert">{error}</p>}
+    {busy&&<SafeReturnLoader variant="section" ur={ur} message={ur ? "رازداری کی درخواستیں لوڈ ہو رہی ہیں" : "Loading privacy request metadata…"}/>}{error&&<p role="alert">{error}</p>}
     {!busy&&!error&&data&&!items.length&&<AdminEmptyState title={requestId?'Request not present on this authorized page':'No export requests on this page'} description={requestId?'This does not prove the request is absent globally. Browse authorized pages or return to the request list.':'No records match this page and its local filters. Other pages may contain different statuses.'}/>}
     {!requestId&&data&&!!items.length&&<AdminCard><div className={styles.scroll} role="region" aria-label="Authorized privacy export requests" tabIndex={0}><table><thead><tr>{['Request ID','Case reference','Status','Revision','Scope','Created','Ready at','Expires at','Details'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{items.map(row=><tr key={row.request_id}><td className={styles.mono}>{row.request_id}</td><td className={styles.mono}>{row.case_id}</td><td><RequestStatus value={row.status}/></td><td>{row.revision}</td><td>{row.scope_version}</td><td>{row.created_at}</td><td>{row.ready_at??'—'}</td><td>{row.expires_at??'—'}</td><td><Link href={root+'/'+row.request_id+(query.current.size?'?'+query.current:'')} prefetch={false}>View details</Link></td></tr>)}</tbody></table></div><p className={styles.count}>{items.length} shown on this page; not a directory total.</p></AdminCard>}
     {requestId&&items.map(row=><AdminCard key={row.request_id}><section className={styles.body}><h2>Authorized request metadata</h2><dl className={styles.facts}><div><dt>Status</dt><dd><RequestStatus value={row.status}/></dd></div>{[['Request ID',row.request_id],['Case reference',row.case_id],['Revision',row.revision],['Scope',row.scope_version],['Created',row.created_at],['Ready at',row.ready_at],['Expires at',row.expires_at]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value??'—'}</dd></div>)}</dl><p>An updated timestamp is not supplied by this API. Case references do not grant access to case contents. A recorded ready status does not authorize a download.</p></section></AdminCard>)}

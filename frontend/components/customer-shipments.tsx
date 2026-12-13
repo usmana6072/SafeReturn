@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useState } from "react";
 import type { Shipment } from "../lib/fulfillment-workflow";
@@ -22,8 +23,8 @@ export function TrackingNumber({value,ur}:{value:string|null;ur:boolean}){
   </div>;
 }
 export function ShipmentBadge({status,ur}:{status:string;ur:boolean}){return <span className={"ship-badge "+shipmentTone(status)}>{shipmentLabel(status,ur)}</span>;}
-export function ShipmentSkeleton(){
-  return <div className="ship-screen ship-loading" role="status" aria-busy="true"><span className="sr-only">Loading shipments / ترسیلات لوڈ ہو رہی ہیں</span><i className="ship-skeleton-title" aria-hidden="true"/>
+export function ShipmentSkeleton({ ur = false }: { ur?: boolean } = {}){
+  return <div className="ship-screen ship-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "ترسیلات لوڈ ہو رہی ہیں" : "Loading shipments"}/><i className="ship-skeleton-title" aria-hidden="true"/>
     <div className="ship-grid" aria-hidden="true">{[0,1,2].map(i=><div className="ship-card" key={i}><i/><i/><i/></div>)}</div></div>;
 }
 export function ShipmentsList({items,next,cursor,ur,failed=false}:{items:ShipmentSummary[];next:string|null;cursor?:string;ur:boolean;failed?:boolean}){

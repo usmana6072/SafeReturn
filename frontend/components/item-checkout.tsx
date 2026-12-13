@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {CatalogProduct} from "../lib/catalog";
@@ -132,7 +133,7 @@ export function ItemCheckoutCart({products,language,checkout=false,context="publ
    setBusy(false);
   }
  }
- if(!loaded)return <p role="status" style={{ padding: "1.5rem 0", color: "var(--checkout-muted)" }}>{ur?"کارٹ لوڈ ہو رہا ہے۔":"Loading cart…"}</p>;
+ if(!loaded)return <SafeReturnLoader variant="section" ur={ur} message={ur?"کارٹ لوڈ ہو رہا ہے":"Loading cart…"}/>;
  if(!items.length)return <div className="checkout-panel"><p style={{ margin: 0, color: "var(--checkout-muted)" }}>{ur?"الگ QR کارٹ خالی ہے۔":"Your independent QR cart is empty."}</p></div>;
 
  if(!checkout){
@@ -229,7 +230,7 @@ export function ItemCheckoutCart({products,language,checkout=false,context="publ
         </label>
 
         <button className="button" style={{ minHeight: "48px" }} disabled={unavailable||!confirmed||busy} type="submit">
-         {busy ? (ur?"قیمت حاصل ہو رہی ہے…":"Calculating…") : quote ? (ur?"نئی قیمت حاصل کریں":"Refresh Final Quote") : (ur?"حتمی قیمت حاصل کریں":"Get Final Quote")}
+         {busy ? <SafeReturnLoader variant="inline" ur={ur} message={ur?"قیمت حاصل ہو رہی ہے…":"Calculating…"}/> : quote ? (ur?"نئی قیمت حاصل کریں":"Refresh Final Quote") : (ur?"حتمی قیمت حاصل کریں":"Get Final Quote")}
         </button>
        </fieldset>
       </form>
@@ -276,7 +277,7 @@ export function ItemCheckoutCart({products,language,checkout=false,context="publ
         </label>
 
         <button className="button" style={{ width: "100%", minHeight: "50px", fontSize: "1rem" }} disabled={busy||!accepted||Date.parse(quote.expires_at)<=now} onClick={()=>void continueToPayment()}>
-         {busy ? (ur?"پروسیسنگ…":"Processing…") : (ur?"ادائیگی کے لیے آگے بڑھیں":"Continue to Payment")}
+         {busy ? <SafeReturnLoader variant="inline" ur={ur} message={ur?"کارروائی جاری ہے":"Processing…"}/> : (ur?"ادائیگی کے لیے آگے بڑھیں":"Continue to Payment")}
         </button>
        </div>
       ) : (

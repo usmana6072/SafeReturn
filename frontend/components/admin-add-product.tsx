@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -145,7 +146,7 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
         { label: ur ? 'تصدیق شدہ مرکزی عوامی تصویر' : 'Verified primary public image', present: !!product?.images.some(image => image.verified_public_url && (product.commerce_model === 'legacy_pair' || image.is_primary)) },
     ];
     return <AdminPageContainer><AdminPageHeader title={productId ? (ur ? 'مصنوعہ کی تفصیلات' : 'Product Details') : (ur ? 'نئی مصنوعہ' : 'Add Product')} description={ur ? 'اصل کیٹلاگ؛ قیمت ہر سائز کے لیے یکساں ہے۔' : 'Catalog details, images, sizes and one PKR price per copy.'} actions={<Link prefetch={false} href="/admin/products" className="text-sm text-[#0A756E]">{ur ? 'مصنوعات' : 'Back to Products'}</Link>}/>
- {loading && <p role="status">{ur ? 'لوڈ ہو رہا ہے…' : 'Loading product and categories…'}</p>}{error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}{loading ? null : !product && productId ? <button className="ml-3 underline" onClick={() => location.reload()}>Retry loading</button> : null}</div>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+ {loading && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'لوڈ ہو رہا ہے…' : 'Loading product and categories…'}/>}{error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}{loading ? null : !product && productId ? <button className="ml-3 underline" onClick={() => location.reload()}>Retry loading</button> : null}</div>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
  {!loading && (!productId || product) && <><AdminCard><form onSubmit={e => { e.preventDefault(); if (product && form.lifecycle_status !== product.lifecycle_status && ['published', 'archived'].includes(form.lifecycle_status))
             setConfirm(true);
         else

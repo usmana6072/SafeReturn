@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { useActionState } from "react";
 import { useState } from "react";
 import { requestEmail, resetPassword, type FormState } from "./actions";
@@ -45,7 +46,7 @@ export function EmailForm({ mode, ur }: { mode: "resend" | "recovery" | "reset";
           : "Unable to complete the request. Check your details or recovery link, then try again.")}</AuthNotice>}
     <button className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block auth-submit" disabled={pending}>
       {pending && <span className="auth-spinner" aria-hidden="true" />}
-      {pending ? (ur ? "انتظار کریں…" : "Please wait…")
+      {pending ? <SafeReturnLoader variant="inline" ur={ur}/>
         : reset ? (ur ? "پاس ورڈ محفوظ کریں" : "Save new password")
           : mode === "resend" ? (ur ? "تصدیقی لنک دوبارہ بھیجیں" : "Resend confirmation") : (ur ? "ری سیٹ لنک بھیجیں" : "Send reset link")}</button>
   </form>;

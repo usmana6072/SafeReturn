@@ -1,15 +1,17 @@
+import { SafeReturnLoader } from "../../../components/safereturn-loader";
 import { getLanguage } from "../../../lib/i18n";
 import "../../../components/shop.css";
 
 export default async function ProductLoading() {
   const ur = (await getLanguage()) === "ur";
   return (
-    <section className="shop-screen shop-detail" aria-busy="true" aria-live="polite">
+    <section className="shop-screen shop-detail">
       <div className="shop-detail-nav">
         <span className="shop-back-link" style={{ opacity: 0.6 }}>
           <span>{ur ? "← واپس دکان" : "← Back to Shop"}</span>
         </span>
       </div>
+      <SafeReturnLoader variant="section" ur={ur} message={ur ? "مصنوعہ لوڈ ہو رہی ہے" : "Loading product details…"}/>
       <div className="shop-detail-grid">
         <div className="shop-product-story">
           <div className="shop-detail-image-wrap">

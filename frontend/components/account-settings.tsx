@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import {useActionState,useEffect,useRef,useState,useTransition,type ReactNode} from "react";
 import {useFormStatus} from "react-dom";
@@ -10,13 +11,13 @@ import {CustomerDialog} from "./customer-dialog";
 import {CustomerIcon,type CustomerIconName} from "./customer-icon";
 
 type SaveAction=(previous:FormState,form:FormData)=>Promise<FormState>;
-export function AccountRetry({ur,label}:{ur:boolean;label?:string}){const c=accountCopy(ur),router=useRouter(),[pending,start]=useTransition();return <button type="button" className="settings-secondary" disabled={pending} onClick={()=>start(()=>router.refresh())}>{pending?c.retrying:label??c.retry}</button>;}
-export function AccountSkeleton(){return <section className="settings-screen settings-loading" role="status" aria-busy="true"><span className="sr-only">Loading account settings / اکاؤنٹ کی ترتیبات لوڈ ہو رہی ہیں</span><i className="settings-skeleton-title" aria-hidden="true"/><div className="settings-profile" aria-hidden="true"><i/><div><i/><i/></div></div><div className="settings-grid" aria-hidden="true">{[0,1,2,3].map(n=><div className="settings-card" key={n}><i/><i/><i/></div>)}</div></section>;}
+export function AccountRetry({ur,label}:{ur:boolean;label?:string}){const c=accountCopy(ur),router=useRouter(),[pending,start]=useTransition();return <button type="button" className="settings-secondary" disabled={pending} onClick={()=>start(()=>router.refresh())}>{pending?<SafeReturnLoader variant="inline" ur={ur} message={c.retrying}/>:label??c.retry}</button>;}
+export function AccountSkeleton({ ur = false }: { ur?: boolean } = {}){return <section className="settings-screen settings-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "اکاؤنٹ کی ترتیبات لوڈ ہو رہی ہیں" : "Loading account settings"}/><i className="settings-skeleton-title" aria-hidden="true"/><div className="settings-profile" aria-hidden="true"><i/><div><i/><i/></div></div><div className="settings-grid" aria-hidden="true">{[0,1,2,3].map(n=><div className="settings-card" key={n}><i/><i/><i/></div>)}</div></section>;}
 export function SettingsRow({icon,title,description,href,onClick,value}:{icon:CustomerIconName;title:string;description?:string;href?:string;onClick?:()=>void;value?:string}){
  const body=<><span className="settings-icon"><CustomerIcon name={icon}/></span><span className="settings-row-copy"><strong>{title}</strong>{description&&<small>{description}</small>}</span>{value&&<span className="settings-current">{value}</span>}<CustomerIcon name="arrow"/></>;
  return href?<Link className="settings-row" href={href} prefetch={false}>{body}</Link>:<button className="settings-row" onClick={onClick}>{body}</button>;
 }
-function LogoutButton({ur}:{ur:boolean}){const {pending}=useFormStatus(),c=accountCopy(ur);return <button className="settings-logout" disabled={pending}><CustomerIcon name="logout"/>{pending?c.loggingOut:c.logout}</button>;}
+function LogoutButton({ur}:{ur:boolean}){const {pending}=useFormStatus(),c=accountCopy(ur);return <button className="settings-logout" disabled={pending}><CustomerIcon name="logout"/>{pending?<SafeReturnLoader variant="inline" ur={ur} message={c.loggingOut}/>:c.logout}</button>;}
 function AccountEditor({mode,account,name,email,ur,action,onClose}:{mode:"profile"|"language";account:Account;name:string;email:string;ur:boolean;action:SaveAction;onClose:()=>void}){
  const c=accountCopy(ur),[value,setValue]=useState(name),[locale,setLocale]=useState(ur?"ur":"en"),[invalid,setInvalid]=useState(""),[discard,setDiscard]=useState(false);
  const [state,submit,pending]=useActionState(action,{status:"idle"} as FormState),guard=useRef(false),postedVersion=useRef(account.version),input=useRef<HTMLInputElement>(null),dirtyRef=useRef(false),pendingRef=useRef(false);
@@ -46,7 +47,7 @@ function AccountEditor({mode,account,name,email,ur,action,onClose}:{mode:"profil
  <input type="hidden" name="preferred_locale" value={ur?"ur":"en"}/>
  <div className="settings-readonly"><span>{c.email}</span><bdi>{email||"—"}</bdi><small>{c.readonlyHelp}</small></div></>:<fieldset className="settings-language"><legend className="sr-only">{c.language}</legend>{[["en","English"],["ur","اردو"]].map(([language,label])=><label key={language} lang={language} className={locale===language?"selected":""}><span><CustomerIcon name="language"/>{label}</span><input type="radio" name="preferred_locale" value={language} checked={locale===language} onChange={()=>setLocale(language)}/></label>)}</fieldset>}
  {state.status==="error"&&<div className="settings-feedback error" role="alert"><p>{blocked?c.stale:state.reason==="stale"?c.review:c.profileFailed}</p>{state.reason==="stale"&&<><p>{c.currentName}: <bdi>{account.display_name||"—"}</bdi></p><AccountRetry ur={ur} label={c.refresh}/></>}</div>}
- <div className="settings-dialog-actions"><button className="settings-primary" disabled={blocked||mode==="language"&&!dirty} type="submit">{pending?c.saving:c.save}</button><button className="settings-secondary" type="button" onClick={close}>{c.cancel}</button></div>
+ <div className="settings-dialog-actions"><button className="settings-primary" disabled={blocked||mode==="language"&&!dirty} type="submit">{pending?<SafeReturnLoader variant="inline" ur={ur} message={c.saving}/>:c.save}</button><button className="settings-secondary" type="button" onClick={close}>{c.cancel}</button></div>
  </fieldset></form>}</div></CustomerDialog>;
 }
 export function AccountSettings({account,email,initialName,ur,saved,logoutFailed,saveAction,languageAction,logoutAction}:{account:Account;email:string;initialName:string;ur:boolean;saved:boolean;logoutFailed:boolean;saveAction:SaveAction;languageAction:SaveAction;logoutAction:()=>Promise<void>}){

@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useState } from "react";
 import type { StaffSecurityState } from "../lib/auth/staff-contract";
@@ -23,7 +24,7 @@ export function SystemHealth({ ur, security }: { ur: boolean; security: StaffSec
     <p>{t('A process response is not database readiness, worker activity, provider health, email delivery or backup evidence. No checks run automatically.', 'عمل کا جواب ڈیٹابیس، کارکن، فراہم کنندہ، ای میل یا بیک اَپ کی صحت کا ثبوت نہیں۔ جانچ خودکار نہیں چلتی۔')}</p>
     <section aria-label={t('API process observation', 'API عمل کا مشاہدہ')}><h2>{t('API process', 'API عمل')}</h2>
       <button className="button" disabled={busy} onClick={check}>{t('Check process liveness', 'عمل کی جانچ کریں')}</button>
-      <p role="status" aria-live="polite">{busy ? t('Checking…', 'جانچ جاری ہے…') : notice || (observation ? labels[observation.state] : t('Not observed', 'مشاہدہ نہیں ہوا'))}</p>
+      {busy ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "جانچ جاری ہے" : "Checking…"}/> : <p role="status">{notice || (observation ? labels[observation.state] : t('Not observed', 'مشاہدہ نہیں ہوا'))}</p>}
       {observation && <p>{t('Observed at', 'مشاہدے کا وقت')}: <time dir="ltr">{observation.checked_at}</time></p>}
       {lastResponse && (!observation || observation.state !== 'responded') && <p>{t('Stale evidence: previous process response only', 'پرانا ثبوت: صرف پچھلا جواب')}: <time dir="ltr">{lastResponse}</time></p>}
       {observation?.state === 'responded' && <p>{t('This is one historical observation. Refresh before relying on current availability; no approved freshness window is defined.', 'یہ ایک سابقہ مشاہدہ ہے۔ موجودہ دستیابی کے لیے دوبارہ جانچیں؛ تازگی کی منظور شدہ مدت مقرر نہیں۔')}</p>}

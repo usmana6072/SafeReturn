@@ -1,3 +1,4 @@
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { getLanguage } from "../../lib/i18n";
 import "../../components/shopping-cart.css";
 import "../../components/checkout.css";
@@ -5,7 +6,7 @@ import "../../components/checkout.css";
 export default async function CheckoutLoading() {
   const ur = (await getLanguage()) === "ur";
   return (
-    <div id="main" className="checkout-screen" dir={ur ? "rtl" : "ltr"} tabIndex={-1} aria-busy="true" aria-live="polite">
+    <div id="main" className="checkout-screen" dir={ur ? "rtl" : "ltr"} tabIndex={-1}>
       <header className="checkout-header">
         <span className="checkout-back-link" style={{ opacity: 0.6 }}>
           <span>{ur ? "← واپس کارٹ" : "← Back to Cart"}</span>
@@ -13,7 +14,7 @@ export default async function CheckoutLoading() {
         <div className="checkout-title-row">
           <div>
             <h1>{ur ? "چیک آؤٹ" : "Checkout"}</h1>
-            <p className="checkout-subtitle">{ur ? "معلومات لوڈ ہو رہی ہیں…" : "Loading checkout details…"}</p>
+            <SafeReturnLoader variant="inline" ur={ur} message={ur ? "معلومات لوڈ ہو رہی ہیں" : "Loading checkout details…"} announce/>
           </div>
         </div>
         <div className="checkout-stepper" style={{ opacity: 0.6 }}>

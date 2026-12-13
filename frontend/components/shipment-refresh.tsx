@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CustomerIcon } from "./customer-icon";
@@ -19,5 +20,5 @@ export function ShipmentRefresh({ ur, automatic=true, retry=false }: { ur:boolea
   },[router,pending,automatic]);
   const label=retry?(ur?"دوبارہ کوشش کریں":"Retry"):(ur?"ترسیلات تازہ کریں":"Refresh Shipments");
   return <><button className={retry?"ship-secondary":"ship-refresh"} type="button" disabled={pending} aria-label={label} title={label} onClick={refresh}><CustomerIcon name="refresh"/>{retry&&label}</button>
-    {pending&&<span className="sr-only" role="status">{ur?"ترسیلات تازہ ہو رہی ہیں":"Refreshing shipments"}</span>}</>;
+    {pending&&<SafeReturnLoader variant="inline" ur={ur} message={ur?"ترسیلات تازہ ہو رہی ہیں":"Refreshing shipments…"} announce/>}</>;
 }

@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -236,7 +237,7 @@ function PrintDetail({ jobId, ur, capabilities }: { jobId: string; ur: boolean; 
         <AdminPageHeader title={t('Print Job Details', 'پرنٹ کے کام کی تفصیل')}
             description={detail?.order_number}
             actions={<Link className={styles.link} href="/admin/print-jobs" prefetch={false}>{t('Back to print jobs', 'پرنٹ کے کاموں پر واپس')}</Link>}/>
-        {!detail && !readFailed && <p role="status">{t('Loading print job…', 'پرنٹ کام لوڈ ہو رہا ہے…')}</p>}
+        {!detail && !readFailed && <SafeReturnLoader variant="section" ur={ur} message={t('Loading print job…', 'پرنٹ کام لوڈ ہو رہا ہے…')}/>}
         {readFailed && <p className={styles.notice} role="alert">{t('The latest job status could not be loaded.', 'پرنٹ کام کی تازہ حالت دستیاب نہیں۔')}</p>}
         <div className={styles.actions}><AdminButton variant="outline" onClick={() => setVersion(count => count + 1)}>{t('Refresh Print Job', 'پرنٹ کام تازہ کریں')}</AdminButton>
             {active(detail?.status) && <span className={production.activeStatus} role="status">{t('Monitoring current status', 'موجودہ حالت کی نگرانی جاری ہے')}</span>}

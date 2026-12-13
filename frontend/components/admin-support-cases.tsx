@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from "./admin-ui";
@@ -55,7 +56,7 @@ export function AdminSupportCases({caseId, ur = false, admitted = false}: {caseI
         <button type="submit" disabled={busy}>Apply filters</button><button type="button" disabled={busy} onClick={() => {setDraft(defaults); setFilters({...defaults}); setCursor(null); setPrevious([]);}}>Clear filters</button>
       </form></AdminCard>}
       <button type="button" disabled={busy} onClick={refresh}>Refresh cases</button>
-      {busy && <p role="status">Loading case metadata…</p>}{error && <p role="alert">{error}</p>}
+      {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? "معاملے کی معلومات لوڈ ہو رہی ہیں" : "Loading case metadata…"}/>}{error && <p role="alert">{error}</p>}
       {!busy && !error && page && <AdminCard>{page.items.length ? <div className={styles.scroll} role="region" aria-label="Authorized case metadata" tabIndex={0}><table><thead><tr>{['Case ID','Type','Status','Priority','Assignment','Revision','Created','Details'].map(v => <th scope="col" key={v}>{v}</th>)}</tr></thead><tbody>{page.items.map(item => <tr key={item.case_id}><td className={styles.mono}>{item.case_id}</td><td>{label(item.case_type)}</td><td><Status value={item.status}/></td><td>{item.priority}</td><td>{item.assigned_to_me ? 'Assigned to me' : 'Unassigned'}</td><td>{item.case_revision}</td><td><time dateTime={item.created_at}>{item.created_at}</time></td><td><Link href={'/admin/support/'+item.case_id} prefetch={false}>View details</Link></td></tr>)}</tbody></table></div> : <AdminEmptyState title="No cases found" description="No authorized cases match these filters."/>}
         <p className={styles.count}>Showing {page.items.length} cases on this page; this is not the complete case directory. As of {page.as_of}.</p>
       </AdminCard>}
@@ -64,7 +65,7 @@ export function AdminSupportCases({caseId, ur = false, admitted = false}: {caseI
         <AdminCard><section className={styles.body}><h2>Case metadata</h2><dl className={styles.facts}>{[['Case ID',detail.case_id],['Type',label(detail.case_type)],['Status',detail.status],['Priority',detail.priority],['Assignment',detail.assigned_to_me ? 'Assigned to me' : 'Unassigned'],['Revision',String(detail.case_revision)],['Created',detail.created_at]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p>Case content is unavailable. Descriptions and internal notes are not provided by this contract.</p></section></AdminCard>
         <AdminCard><section className={styles.body}><h2>Case history</h2>{!detail.assigned_to_me ? <p>History is available only for cases assigned to you.</p> : <>
           <button disabled={historyBusy} onClick={() => {setHistoryLoad(true); setHistoryCursor(null); setHistoryReload(v => v+1);}}>{historyLoad ? 'Refresh history' : 'Load history'}</button>
-          {historyBusy && <p role="status">Loading case history…</p>}{historyError && <p role="alert">{historyError}</p>}
+          {historyBusy && <SafeReturnLoader variant="section" ur={ur} message={ur ? "معاملے کی تاریخ لوڈ ہو رہی ہے" : "Loading case history…"}/>}{historyError && <p role="alert">{historyError}</p>}
           {history && <>{history.items.length ? <ol className={styles.history}>{history.items.map(e => <li key={e.event_id}><strong>{label(e.event_type)} · Revision {e.case_revision}</strong><p>{e.from_status ? label(e.from_status)+' → ' : ''}{label(e.to_status)} · {e.priority}</p><p>Event ID: {e.event_id}</p><time dateTime={e.created_at}>{e.created_at}</time></li>)}</ol> : <p>No recorded history on this page.</p>}<p>Case revision {history.case_revision}. Only recorded events are shown; gaps do not imply missing events.</p><button disabled={historyBusy || !history.next_cursor} onClick={() => setHistoryCursor(history.next_cursor)}>Older history</button></>}
         </>}</section></AdminCard>
       </>}

@@ -1,14 +1,15 @@
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { getLanguage } from "../../lib/i18n";
 import "../../components/shopping-cart.css";
 
 export default async function CartLoading() {
   const ur = (await getLanguage()) === "ur";
   return (
-    <section className="cart-screen cart-loading" aria-busy="true" aria-live="polite">
+    <section className="cart-screen cart-loading">
       <header className="cart-intro">
         <div>
           <h1 style={{ opacity: 0.8 }}>{ur ? "خریداری کی ٹوکری" : "Shopping Cart"}</h1>
-          <p>{ur ? "آپ کا کارٹ لوڈ ہو رہا ہے…" : "Loading your cart…"}</p>
+          <SafeReturnLoader variant="inline" ur={ur} message={ur ? "آپ کا کارٹ لوڈ ہو رہا ہے" : "Loading your cart…"} announce/>
         </div>
       </header>
       <div className="cart-layout">

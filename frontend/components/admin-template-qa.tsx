@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAdminRole } from './admin-shell';
@@ -201,7 +202,7 @@ export function TemplateQA({ ur = false }: { ur?: boolean }) {
             description={ur ? 'جمع شدہ ریویژن کا نمونہ پرنٹ کریں، جانچیں اور اپنا فیصلہ محفوظ کریں۔' : 'Print and inspect the proof for a submitted revision, then record your decision.'}
             actions={<AdminButton variant="outline" disabled={disabled} onClick={() => { select(null); setReload(value => value + 1); }}>{ur ? 'جمع شدہ ریویژن تازہ کریں' : 'Refresh submitted revisions'}</AdminButton>}/>
         <TemplateErrorNotice message={error} ur={ur}/>
-        {loading && <p role="status">{ur ? 'ریویژن لوڈ ہو رہے ہیں…' : 'Loading template QA…'}</p>}
+        {loading && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'ریویژن لوڈ ہو رہے ہیں…' : 'Loading template QA…'}/>}
         <div className={styles.reviewLayout}>
             <AdminCard><section className={styles.panel} aria-label={ur ? 'جمع شدہ ریویژن' : 'Submitted revisions'}>
                 <h2>{ur ? 'جمع شدہ ریویژن' : 'Submitted revisions'}</h2>
@@ -221,7 +222,7 @@ export function TemplateQA({ ur = false }: { ur?: boolean }) {
             </section></AdminCard>
             {selected && <AdminCard><section className={styles.panel}>
                 <h2 ref={heading} tabIndex={-1}>{ur ? 'ریویژن' : 'Revision'} {selected.revision.version} · {review?.status ?? (ur ? 'زیرِ جائزہ' : 'Pending QA')}</h2>
-                {reviewLoading && <p role="status">{ur ? 'جائزہ لوڈ ہو رہا ہے…' : 'Loading review record…'}</p>}
+                {reviewLoading && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'جائزہ لوڈ ہو رہا ہے…' : 'Loading review record…'}/>}
                 {reviewError && <p role="alert">{reviewError}</p>}
                 {review?.publication_status === 'published' && <p role="status">{ur ? 'جائزہ منظور اور ٹیمپلیٹ شائع ہو گیا' : 'QA approved and template published'} · <bdi>{review.published_at}</bdi></p>}
                 <p className={catalogStyles.metadata}><bdi>{selected.template.key}</bdi> · {templatePurpose(selected.template.purpose, ur)} · {ur ? 'ریکارڈ ورژن' : 'Row version'} <bdi>{review?.revision_row_version ?? selected.revision.row_version}</bdi></p>
@@ -230,7 +231,7 @@ export function TemplateQA({ ur = false }: { ur?: boolean }) {
                 <details><summary>{ur ? 'ڈیزائن کی معلومات' : 'Revision design metadata'}</summary><pre className="overflow-auto text-xs">{JSON.stringify(selected.revision.content, null, 2)}</pre></details>
                 <AdminButton variant="outline" disabled={busy || !authenticatedRoles.some(role => ['owner', 'operations', 'template_qa'].includes(role))}
                     onClick={() => void generate()}>{ur ? 'پرنٹ کے لیے PDF حاصل کریں' : 'Get PDF for printing'}</AdminButton>
-                {busy && <p role="status">{ur ? 'درخواست جاری ہے…' : 'Working…'}</p>}
+                {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'درخواست جاری ہے…' : 'Working…'}/>}
                 {preview && <div className={styles.proof}>
                     <a className={catalogStyles.link} href={preview.url} target="_blank" rel="noreferrer" download={'template-revision-' + selected.revision.version + '.pdf'}>{ur ? 'نمونے کی PDF ڈاؤن لوڈ کریں' : 'Download synthetic PDF'}</a>
                     <p>{ur ? 'نمونے کا فنگرپرنٹ' : 'Proof fingerprint'} <bdi>{preview.fingerprint}</bdi></p>

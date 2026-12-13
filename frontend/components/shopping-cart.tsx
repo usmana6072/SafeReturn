@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
@@ -20,8 +21,8 @@ type Line = {
 };
 const money = (cents: number) => "PKR " + (cents / 100).toFixed(2);
 
-export function CartSkeleton() {
-  return <div className="cart-screen cart-loading" role="status" aria-busy="true"><span className="sr-only">Loading cart / کارٹ لوڈ ہو رہا ہے</span><i className="cart-skeleton-title" aria-hidden="true"/>
+export function CartSkeleton({ ur = false }: { ur?: boolean } = {}) {
+  return <div className="cart-screen cart-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "کارٹ لوڈ ہو رہا ہے" : "Loading cart"}/><i className="cart-skeleton-title" aria-hidden="true"/>
     <div className="cart-layout" aria-hidden="true"><div>{[0,1].map(n => <div className="cart-card" key={n}><i/><i/><i/></div>)}</div><div className="cart-summary"><i/><i/><i/></div></div></div>;
 }
 export function ShoppingCart({ catalog, ur, context = "public" }: { catalog: Catalog; ur: boolean; context?: CommerceContext }) {
@@ -137,7 +138,7 @@ export function ShoppingCart({ catalog, ur, context = "public" }: { catalog: Cat
       {cart && <span className="cart-count">{lines.length} {t(lines.length === 1 ? "item" : "items", "آئٹمز")}</span>}</header>
     {error && <p className="cart-error" role="alert">{error}</p>}
     {notice && <div className="cart-feedback" role="status"><span>{notice}</span>{undo && <button onClick={restore}>{t("Undo", "واپس لائیں")}</button>}</div>}
-    {!cart ? error ? <button className="cart-secondary" disabled={retrying} onClick={retry}>{t("Retry", "دوبارہ کوشش کریں")}</button> : <CartSkeleton/> :
+    {!cart ? error ? <button className="cart-secondary" disabled={retrying} onClick={retry}>{t("Retry", "دوبارہ کوشش کریں")}</button> : <CartSkeleton ur={ur}/> :
       !lines.length ? <div className="cart-empty"><span><CustomerIcon name="cart"/></span><h2>{t("Your Cart Is Empty", "آپ کی ٹوکری خالی ہے")}</h2>
         <p>{t("Explore our QR tags and find the right way to protect your belongings.", "ہمارے QR ٹیگز دیکھیں اور اپنے سامان کی حفاظت کا مناسب طریقہ منتخب کریں۔")}</p><Link className="cart-primary" href={paths.shop}>{t("Shop QR Tags", "QR ٹیگز خریدیں")}</Link></div> :
       <>

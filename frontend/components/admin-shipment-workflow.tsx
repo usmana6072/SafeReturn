@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { AdminButton, AdminCard, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
@@ -116,7 +117,7 @@ export function OrderShipmentForm({ orderId, ur, capabilities = [] }: {
             {capabilities.includes('orders.read') && <Link className={styles.link} prefetch={false} href={'/admin/orders/' + orderId}>{t('Order details', 'آرڈر کی تفصیل')}</Link>}
             {shipment && <Link className={styles.link} prefetch={false} href={'/admin/shipments/' + shipment.id}>{t('Shipment record and packed items', 'ترسیلی ریکارڈ اور پیک شدہ اشیاء')}</Link>}
         </div>
-        {loading && <p role="status">{t('Loading shipment…', 'ترسیل لوڈ ہو رہی ہے…')}</p>}
+        {loading && <SafeReturnLoader variant="section" ur={ur} message={t('Loading shipment…', 'ترسیل لوڈ ہو رہی ہے…')}/>}
         {readError !== undefined && <p role="alert" className={styles.notice}>{productionCommandError(readError, false, ur)}</p>}
         {issue && <p role="alert" className={styles.notice}>{issue}</p>}
         {notice && <p role="status" className={styles.notice}>{notice}</p>}

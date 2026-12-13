@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -15,8 +16,8 @@ export function OrderRetry({ur}:{ur:boolean}) {
 export function OrderBadge({value,kind,ur}:{value:string;kind:"order"|"payment"|"fulfillment"|"print";ur:boolean}) {
   return <span className={"orders-badge "+badgeTone(value)}>{customerOrderLabel(value,kind,ur)}</span>;
 }
-export function OrdersSkeleton() {
-  return <div className="orders-screen orders-loading" role="status" aria-busy="true"><span className="sr-only">Loading orders / آرڈرز لوڈ ہو رہے ہیں</span>
+export function OrdersSkeleton({ ur = false }: { ur?: boolean } = {}) {
+  return <div className="orders-screen orders-loading"><SafeReturnLoader variant="section" ur={ur} message={ur ? "آرڈرز لوڈ ہو رہے ہیں" : "Loading orders"}/>
     <i className="orders-skeleton-title" aria-hidden="true"/><i className="orders-skeleton-search" aria-hidden="true"/><div className="orders-grid" aria-hidden="true">{[0,1,2].map(i=><div className="orders-card" key={i}><i/><i/><i/></div>)}</div></div>;
 }
 export function OrdersList({items,next,older,cursor,ur,unavailable=false}:{items:CustomerOrder[];next:string|null;older:boolean;cursor?:string;ur:boolean;unavailable?:boolean}) {

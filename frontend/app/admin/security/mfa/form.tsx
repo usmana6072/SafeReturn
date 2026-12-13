@@ -43,10 +43,10 @@ export function MfaForm({ factors, returnTo, ur }: { factors: { id: string; stat
         <input dir="ltr" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required aria-describedby="admin-mfa-code-help"/>
       </label>
       <p id="admin-mfa-code-help" className={styles.hint}>{ur ? 'فون کی تاریخ اور وقت خودکار رکھیں اور میعاد ختم ہونے سے پہلے ایپ کا موجودہ کوڈ درج کریں۔' : 'Set your phone’s time automatically and enter the current code from your app before it expires.'}</p>
-      <AdminButton type="submit" name="mode" value="verify" disabled={pending}>{pending ? (ur ? 'تصدیق جاری ہے…' : 'Verifying…') : (ur ? 'توثیق کار کی تصدیق کریں' : 'Verify authenticator')}</AdminButton>
+      <AdminButton type="submit" name="mode" value="verify" loading={pending}>{pending ? (ur ? 'تصدیق جاری ہے…' : 'Verifying…') : (ur ? 'توثیق کار کی تصدیق کریں' : 'Verify authenticator')}</AdminButton>
     </> : <>
       <p>{ur ? 'سیٹ اپ شروع کرنے کے لیے فون پر ایک توثیق کار ایپ کھولیں۔' : 'Open an authenticator app on your phone before starting setup.'}</p>
-      <AdminButton type="submit" name="mode" value="enroll" disabled={pending}>{pending ? (ur ? 'سیٹ اپ جاری ہے…' : 'Setting up…') : (ur ? 'توثیق کار سیٹ کریں' : 'Set up authenticator')}</AdminButton>
+      <AdminButton type="submit" name="mode" value="enroll" loading={pending}>{pending ? (ur ? 'سیٹ اپ جاری ہے…' : 'Setting up…') : (ur ? 'توثیق کار سیٹ کریں' : 'Set up authenticator')}</AdminButton>
     </>}
   </form>;
 }

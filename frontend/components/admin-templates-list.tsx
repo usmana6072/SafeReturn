@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useDeferredValue, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAdminRole } from './admin-shell';
@@ -75,7 +76,7 @@ export function PrintTemplatesList({ ur = false }: { ur?: boolean }) {
             <p className={styles.scope}>{ur ? 'نام اور کلید کی تلاش موجودہ صفحے پر لاگو ہوتی ہے۔' : 'Name and key search apply to the current page.'}</p>
         </AdminCard>
         <TemplateErrorNotice message={error} ur={ur}/>
-        {busy && <p role="status">{ur ? 'ٹیمپلیٹس لوڈ ہو رہے ہیں…' : 'Loading templates…'}</p>}
+        {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? 'ٹیمپلیٹس لوڈ ہو رہے ہیں…' : 'Loading templates…'}/>}
         {page && <>
             {items.length ? <AdminCard><ManagementTable label={ur ? 'ٹیمپلیٹس' : 'Print templates'}
                 columns={ur ? ['ٹیمپلیٹ', 'مقصد', 'حالت', 'ریکارڈ ورژن', 'تخلیق', 'کارروائی'] : ['Template', 'Purpose', 'Status', 'Record version', 'Created', 'Actions']}>

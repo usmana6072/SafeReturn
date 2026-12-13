@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AdminButton, AdminCard, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
@@ -64,7 +65,10 @@ async function read<T>(action: string, params: Record<string, string> = {}, opti
   const response = await fetch(endpoint + '?' + new URLSearchParams({ action, ...params }), {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(50000), ...options,
   });
-  if (!response.ok) throw Error((await response.json().catch(() => null))?.error?.code ?? 'PRINT_GROUPS_UNAVAILABLE');
+  if (!response.ok) {
+    const code = (await response.json().catch(() => null))?.error?.code ?? 'PRINT_GROUPS_UNAVAILABLE';
+    throw Object.assign(new Error(code), { status: response.status });
+  }
   return response.json();
 }
 function PrintGroupDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
@@ -118,27 +122,60 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(true);
+  const [downloads, setDownloads] = useState<ReadonlySet<string>>(() => new Set());
+  const activeRead = useRef<AbortController | null>(null);
+  const refreshCurrent = useRef<(() => Promise<void>) | null>(null);
   const submitting = useRef(false);
   const last = useRef<{ value: string; key: string } | null>(null);
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    const init = signal ? { signal } : undefined;
+  const refresh = useCallback(async (background = false) => {
+    if (background && activeRead.current) return;
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
+    const init = { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(50000)]) };
+    setReading(true);
     try {
-      if (groupId) setDetail(await read<Detail>('detail', { id: groupId }, init));
+      if (groupId) {
+        const record = await read<Detail>('detail', { id: groupId }, init);
+        if (!controller.signal.aborted) setDetail(record);
+      }
       else {
         const [waiting, records] = await Promise.all([
           read<Pending>('pending', { offset: String(pendingOffset) }, init),
           read<GroupPage>('list', { history: String(history), offset: String(offset), ...(orderId ? { orderId } : {}) }, init),
         ]);
-        setPending(waiting); setGroups(records);
+        if (!controller.signal.aborted) { setPending(waiting); setGroups(records); }
       }
-    } catch (error) { if (!signal?.aborted) setError((error as Error).message); }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const failure = error as Error & { status?: number };
+        if (failure.status === 401 || failure.status === 403) {
+          setPending(undefined);
+          setGroups(undefined);
+          setDetail(undefined);
+        }
+        setError(failure.message);
+        controller.abort();
+      }
+    } finally {
+      if (activeRead.current === controller) {
+        activeRead.current = null;
+        setReading(false);
+      }
+    }
   }, [groupId, pendingOffset, history, offset, orderId]);
   useEffect(() => {
-    const stop = new AbortController();
-    void refresh(stop.signal);
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh(stop.signal); }, 5000);
-    return () => { stop.abort(); window.clearInterval(timer); };
+    refreshCurrent.current = refresh;
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(true); }, 5000);
+    return () => {
+      activeRead.current?.abort();
+      activeRead.current = null;
+      refreshCurrent.current = null;
+      window.clearInterval(timer);
+    };
   }, [refresh]);
   function open(value: Command) { setError(''); setNotice(''); setCommand(value); }
   async function confirm(event: FormEvent<HTMLFormElement>) {
@@ -160,11 +197,14 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
       last.current = null; setCommand(undefined);
       setNotice(result.status === 'empty' ? t('No eligible orders were available.', 'کوئی اہل آرڈر نہیں تھا۔')
         : [result.reference, label(result.status, t)].filter(Boolean).join(' · '));
-      await refresh();
+      await refreshCurrent.current?.();
     } catch (error) { setError((error as Error).message); }
     finally { submitting.current = false; setBusy(false); }
   }
   async function download(group: Group, kind: ArtifactKind) {
+    const key = group.id + ':' + kind;
+    if (downloads.has(key)) return;
+    setDownloads(previous => new Set(previous).add(key));
     setError('');
     try {
       const response = await fetch(endpoint + '?' + new URLSearchParams({ action: kind, id: group.id }), {
@@ -176,12 +216,25 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
       link.href = url; link.download = `${group.reference}-${kind}.pdf`; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { setError((error as Error).message); }
+    finally {
+      setDownloads(previous => {
+        const pending = new Set(previous);
+        pending.delete(key);
+        return pending;
+      });
+    }
+  }
+  function downloadButton(group: Group, kind: ArtifactKind, detailed = false) {
+    const loading = downloads.has(group.id + ':' + kind);
+    const content = loading ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "ڈاؤن لوڈ جاری ہے" : "Downloading…"}/> : downloadLabel(kind, t);
+    const onClick = () => void download(group, kind);
+    return detailed ? <AdminButton key={kind} variant="secondary" disabled={loading} aria-busy={loading} onClick={onClick}>{content}</AdminButton>
+      : <button key={kind} disabled={loading} aria-busy={loading} onClick={onClick}>{content}</button>;
   }
   function actions(group: Group, canDelete: boolean) {
     return <Menu reference={group.reference} title={t('Actions for', 'گروپ کے اعمال')}>
       <Link prefetch={false} href={'/admin/print-jobs?groupId=' + group.id}>{t('View Group Details', 'گروپ کی تفصیلات دیکھیں')}</Link>
-      {group.status === 'ready' && (['stickers', 'delivery'] as const).map(kind =>
-        <button key={kind} onClick={() => void download(group, kind)}>{downloadLabel(kind, t)}</button>)}
+      {group.status === 'ready' && (['stickers', 'delivery'] as const).map(kind => downloadButton(group, kind))}
       {group.status === 'failed' && <button onClick={() => open({ action: 'retry', group })}>{t('Retry Generation', 'تیاری دوبارہ کریں')}</button>}
       {canDelete && !group.held && ['ready', 'failed'].includes(group.status) && <div className={styles.menuDanger}>
         <button onClick={() => open({ action: 'delete', group })}>{t('Delete Print Group', 'پرنٹ گروپ حذف کریں')}</button>
@@ -257,7 +310,7 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
     {detail && <>
       <AdminCard><section className={styles.body}>
         <div className={styles.actions}>{actions(detail, detail.can_delete)}{badge(detail, t)}
-          {detail.status === 'ready' && (['stickers', 'delivery'] as const).map(kind => <AdminButton key={kind} variant="secondary" onClick={() => void download(detail, kind)}>{downloadLabel(kind, t)}</AdminButton>)}
+          {detail.status === 'ready' && (['stickers', 'delivery'] as const).map(kind => downloadButton(detail, kind, true))}
           {detail.can_delete && detail.recoverable_count > 0 && <AdminButton variant="secondary" onClick={() => open({ action: 'regenerate', group: detail })}>{t('Regenerate unprinted orders', 'غیر مطبوعہ آرڈرز دوبارہ تیار کریں')}</AdminButton>}
         </div>
         <dl className={styles.facts}>{[
@@ -289,7 +342,7 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
         </Table>
       </section></AdminCard>
     </>}
-    {!pending && !detail && !error && <p role="status">{t('Loading Print Jobs…', 'پرنٹ کام لوڈ ہو رہے ہیں…')}</p>}
+    {reading && !pending && !detail && <SafeReturnLoader variant="section" ur={ur} message={ur ? "پرنٹ کام لوڈ ہو رہے ہیں" : "Loading Print Jobs…"}/>}
     {command && <PrintGroupDialog title={title} close={() => { if (!busy) setCommand(undefined); }}>
       <form onSubmit={confirm} className={styles.groupForm}>
         {command.action === 'generate' && <>
@@ -316,7 +369,7 @@ export function AdminPrintGroups({ ur, groupId, orderId }: { ur: boolean; groupI
       </form>
     </PrintGroupDialog>}
     {inspection && <PrintGroupDialog title={t('Physical QA', 'جسمانی جانچ') + ' ? ' + inspection.order_number} close={() => setInspection(undefined)}>
-      <PrintGroupInspection jobId={inspection.job_id} t={t} close={() => setInspection(undefined)}
+      <PrintGroupInspection ur={ur} jobId={inspection.job_id} t={t} close={() => setInspection(undefined)}
         updated={() => { setInspection(undefined); void refresh(); }}/>
     </PrintGroupDialog>}
   </AdminPageContainer></div>;
