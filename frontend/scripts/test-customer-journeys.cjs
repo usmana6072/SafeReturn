@@ -211,6 +211,13 @@ const server = http.createServer(async (req, res) => {
 const results = []; let page, ctx, browser, child; const browserLog = [];
 const onlyRe = process.env.JOURNEY_ONLY ? new RegExp(process.env.JOURNEY_ONLY, "i") : null; // run a subset (e.g. JOURNEY_ONLY="Phase 6"); the customer B session is established below
 async function journey(name, work) { if (onlyRe && !onlyRe.test(name)) return; try { await work(); results.push([true, name]); console.log("PASS " + name); } catch (error) { results.push([false, name]); if (browserLog.length) console.log("     [browser errors so far] " + browserLog.slice(-3).join(" || ").slice(0, 600)); console.log("FAIL " + name + "\n     " + String(error.message || error).split("\n").slice(0, 14).join("\n     ")); } }
+async function assertPhoneLayout(country, number) {
+  await expect(country).toBeVisible();
+  await expect(number).toBeVisible();
+  const [picker, input] = await Promise.all([country.boundingBox(), number.boundingBox()]);
+  assert(picker && input && picker.x + picker.width <= input.x,
+    "The country selector must sit beside the phone input without overlapping it.");
+}
 async function login(email) {
   await page.getByLabel("Email address").fill(email); await page.locator("input[name=password]").fill("fixture-password");
   await page.getByRole("button", { name: "Log in", exact: true }).click();
@@ -431,6 +438,7 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
             const mobilePhone = mobile.locator("#chk-phone");
             await expect(mobilePhone).toHaveCSS("direction", "ltr");
             await mobilePhone.fill(language === "ur" ? "۰۵۰۱۲۳۴۵۶۷" : "0501234567");
+            await assertPhoneLayout(mobile.getByRole("button", { name: /\+971/ }), mobilePhone);
             await mobilePhone.blur();
             await expect(mobilePhone).toHaveValue("050 123 4567");
             if (language === "ur") await mobile.screenshot({ path: phoneEvidence + "/09-checkout-urdu-mobile.png" });
@@ -460,7 +468,9 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
         const editor = page.getByRole("dialog", { name: /edit/i });
         const phone = editor.getByLabel("Phone Number");
         await expect(phone).toHaveValue("(416) 555-0100");
-        await editor.getByRole("button", { name: "Select country, Canada +1" }).click();
+        const country = editor.getByRole("button", { name: "Select country, Canada +1" });
+        await assertPhoneLayout(country, phone);
+        await country.click();
         const countryPicker = page.getByRole("dialog", { name: "Select country", exact: true });
         await expect(countryPicker).toBeVisible();
         await countryPicker.getByRole("combobox").press("Escape");
@@ -485,7 +495,7 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
         await page.evaluate(variant_id => localStorage.setItem("safereturn-cart-v1", JSON.stringify([{ variant_id, lost: 1, ice: 1 }])), product.variants[0].variant_id);
         await page.goto(WEB + "/portal/checkout");
         const field = page.getByRole("textbox", { name: "Phone", exact: true });
-        await expect(page.getByRole("button", { name: "Select country, Pakistan +92" })).toBeVisible();
+        await assertPhoneLayout(page.getByRole("button", { name: "Select country, Pakistan +92" }), field);
         await page.getByLabel("Recipient name", { exact: true }).fill("Synthetic Recipient");
         await page.getByLabel("Street address", { exact: true }).fill("Synthetic Street");
         await page.getByLabel("City", { exact: true }).fill("Lahore");
@@ -548,7 +558,18 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
       await page.goto(WEB + `/my-qr/${qrEmerg}`); await expect(page.locator(".qp-contact")).toHaveCount(2); // Sister + "add"
       await page.getByText("Add emergency contact").click();
       const add = page.locator(".qp-contact--new"); await add.getByLabel("Relationship").fill("Brother"); await add.getByLabel("Phone number").fill("03001234567");
-      await expect(add.getByRole("button", { name: "Select country, Pakistan +92" })).toBeVisible();
+      const country = add.getByRole("button", { name: "Select country, Pakistan +92" });
+      const phone = add.getByLabel("Phone number");
+      const desktop = page.viewportSize();
+      try {
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await assertPhoneLayout(country, phone);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        }
+      } finally {
+        await page.setViewportSize(desktop);
+      }
       await add.screenshot({ path: phoneEvidence + "/07-ice-contact.png" });
       writes.length = 0; await add.getByRole("button", { name: "Save Changes", exact: true }).click(); // no consent -> 422
       await expect(add.getByRole("alert")).toBeVisible(); await expect(add.getByLabel("Relationship")).toHaveValue("Brother"); await expect(add.getByLabel("Phone number")).toHaveValue("0300 1234567");
@@ -582,7 +603,7 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
       await page.locator(".qr-editor").first().getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByText("Profile saved.")).toBeVisible(); assert.equal(writes[0].body.item_label, "Canvas backpack (navy)");
       await page.getByLabel("Enable WhatsApp preference").check(); await page.getByLabel("WhatsApp number").fill("+1 (416) 555-0100");
-      await expect(page.getByRole("button", { name: "Select country, Canada +1" })).toBeVisible();
+      await assertPhoneLayout(page.getByRole("button", { name: "Select country, Canada +1" }), page.getByLabel("WhatsApp number"));
       await page.locator(".qr-editor").nth(1).getByRole("button", { name: "Save Changes", exact: true }).click();
       await expect(page.getByRole("alert").filter({ hasText: "Check the fields" })).toBeVisible();
       await page.getByLabel("I consent to public disclosure of the selected number.").check();
@@ -1003,7 +1024,7 @@ const shot = (name, phase = "cp-phase-3") => page.screenshot({ path: "../docs/cl
         assert.equal(posts.every(post => post.body.finder_phone === null), true);
         await g.goto(WEB + "/q/" + scan.lostForm);
         await g.locator("[name=finder_phone]").fill("+1 (416) 555-0100");
-        await expect(g.getByRole("button", { name: "Select country, Canada +1" })).toBeVisible();
+        await assertPhoneLayout(g.getByRole("button", { name: "Select country, Canada +1" }), g.locator("[name=finder_phone]"));
         await g.locator("textarea[name=message]").fill("I found a synthetic item.");
         await g.locator("[name=contact_consent_accepted]").check();
         await expect(send).toBeEnabled();
