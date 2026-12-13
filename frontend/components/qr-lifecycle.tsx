@@ -1,4 +1,5 @@
 'use client';
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import * as C from '../lib/qr-lifecycle-contract';
@@ -35,7 +36,7 @@ export function QrLifecycle({pairId,ur}:{pairId:string;ur:boolean}){
  return <section className={styles.console} lang={ur?'ur':'en'} dir={ur?'rtl':'ltr'} aria-busy={busy}>
   <h1>{t('QR public access and history','QR کی عوامی رسائی اور تاریخ')}</h1><p>{t('These are available current-owner activation and public-status events, not complete lifetime or security history.','یہ موجودہ مالک کے دستیاب فعالیت اور عوامی حالت کے واقعات ہیں، مکمل عمر یا سکیورٹی کی تاریخ نہیں۔')}</p>
   <Link prefetch={false} href={'/kits/'+pairId}>{t('Back to pair','جوڑے پر واپس')}</Link><Link href="/account" prefetch={false}>{t('Account / sign in again','اکاؤنٹ / دوبارہ سائن اِن')}</Link>
-  <button disabled={busy||writing.current} onClick={()=>void load()}>{t('Refresh information','معلومات تازہ کریں')}</button><p role="status" aria-live="polite">{busy?t('Loading…','لوڈ ہو رہا ہے…'):message}</p>
+  <button disabled={busy||writing.current} onClick={()=>void load()}>{t('Refresh information','معلومات تازہ کریں')}</button>{busy ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "براہِ کرم انتظار کریں" : "Please wait…"}/> : <p role="status">{message}</p>}
   {data&&<><p>{t('Pair revision','جوڑے کا ورژن')}: {data.pair_revision}</p><div className={styles.results}>{data.current_tags.map(tag=><article key={tag.qr_id}><h2>{type(tag.tag_type)}</h2><p>{t('Public status','عوامی حالت')}: {tag.public_status==='owner_disabled'?t('Owner disabled','مالک نے بند کیا'):tag.public_status==='admin_suspended'?t('Security suspended','سکیورٹی کی وجہ سے معطل'):tag.public_status==='unactivated'?t('Not activated','فعال نہیں'):tag.public_status==='active'?t('Active','فعال'):t('Revoked','منسوخ')}</p><p><bdi>{tag.qr_id}</bdi></p></article>)}</div>
    <form className={formStyles.form} onSubmit={e=>{e.preventDefault();void submit();}}><label>{t('Select one QR','ایک QR منتخب کریں')}<select aria-label={t('Select one QR','ایک QR منتخب کریں')} value={selected} disabled={busy||!!pending.current} onChange={e=>{setSelected(e.target.value);setAck(false);setConfirmed(false);}}>{data.current_tags.map(tag=><option key={tag.qr_id} value={tag.qr_id}>{type(tag.tag_type)}</option>)}</select></label>
     <p>{t('Only this child changes. The sibling and every physical copy of each QR keep their own identity; copies sharing this QR share its public status.','صرف منتخب QR بدلے گا۔ دوسرا QR اور تمام نقول کی شناخت برقرار رہے گی؛ اسی QR کی نقول کی عوامی حالت یکساں ہو گی۔')}</p>

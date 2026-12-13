@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdminCard, AdminPageContainer, AdminPageHeader } from './admin-ui';
@@ -21,7 +22,7 @@ export function OrderDetails({ orderId, ur }: { orderId: string; ur: boolean }) 
 
   return <div className={styles.screen}><AdminPageContainer>
     <AdminPageHeader title={order?.order_number ?? 'Order details'} actions={<Link href="/admin/orders">Back to Orders</Link>} />
-    {error ? <p role="alert" className={styles.notice}>{error}</p> : !order ? <p role="status">Loading order…</p> : <>
+    {error ? <p role="alert" className={styles.notice}>{error}</p> : !order ? <SafeReturnLoader variant="section" ur={ur} message={ur ? "آرڈر لوڈ ہو رہا ہے" : "Loading order…"}/> : <>
       <AdminCard><section className={styles.cardBody}>
         <h2>Order status</h2>
         <dl className={styles.facts}>{[
@@ -102,7 +103,7 @@ export function OrderShipmentForm({ orderId, ur }: { orderId: string; ur: boolea
   return <div className={styles.screen}><AdminPageContainer>
     <AdminPageHeader title={shipment ? 'Manage shipment' : 'Create shipment'}
       description={order?.order_number} actions={<Link href={`/admin/orders/${orderId}`}>View order details</Link>} />
-    {busy && <p role="status">Loading shipment…</p>}
+    {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? "ترسیل کی معلومات لوڈ ہو رہی ہیں" : "Loading shipment…"}/>}
     {error && <p role="alert" className={styles.notice}>{error}</p>}
     {message && <p role="status" className={styles.notice}>{message}</p>}
     <button type="button" disabled={busy} onClick={() => void load()}>Refresh shipment</button>

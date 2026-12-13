@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { useActionState } from "react";
 import { requestEmail, resetPassword, type FormState } from "./actions";
 
@@ -15,7 +16,7 @@ export function EmailForm({ mode, ur }: { mode: "resend" | "recovery" | "reset";
       : "If an eligible account exists, a link will be emailed. Open it in this browser."}</p>}
     {state.status === "error" && <p role="status">{ur ? "درخواست مکمل نہیں ہوئی۔ معلومات یا لنک چیک کریں اور دوبارہ کوشش کریں۔"
       : "Unable to complete the request. Check your details or recovery link, then try again."}</p>}
-    <button className="button" disabled={pending}>{pending ? (ur ? "انتظار کریں…" : "Please wait…")
+    <button className="button" disabled={pending} aria-busy={pending}>{pending ? <SafeReturnLoader variant="inline" ur={ur}/>
       : mode === "reset" ? (ur ? "پاس ورڈ محفوظ کریں" : "Save new password")
         : mode === "resend" ? (ur ? "تصدیقی لنک دوبارہ بھیجیں" : "Resend confirmation") : (ur ? "ری سیٹ لنک بھیجیں" : "Send reset link")}</button>
   </form>;

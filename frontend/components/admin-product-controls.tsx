@@ -1,5 +1,7 @@
 "use client";
-import { useRef, useState } from 'react';
+import { AdminLanguageContext } from "./admin-language";
+import { SafeReturnLoader } from "./safereturn-loader";
+import { useContext, useRef, useState } from 'react';
 import { AdminCard } from './admin-ui';
 import { useTemplateChoices } from './catalog-template-picker';
 import { productRequest, productError, intentKeys, ProductApiError } from '../lib/admin-products-client';
@@ -142,6 +144,8 @@ export function ProductAssets({ product, reload }: {
     product: Product;
     reload: () => Promise<void>;
 }) {
+    const ur = useContext(AdminLanguageContext);
+    const [uploading, setUploading] = useState(false);
     const state = useCommand(), [file, setFile] = useState<File | null>(null), [alt, setAlt] = useState(''), [primary, setPrimary] = useState(false), [selected, setSelected] = useState<ProductImage | null>(null), [form, setForm] = useState<ImageEdit>({ alt_text: '', sort_order: 0, is_primary: false }), [version, setVersion] = useState<number | null>(null), inputRef = useRef<HTMLInputElement>(null), base = useRef<ImageEdit>(form);
     const progress = useRef<{
         signature: string;
@@ -155,6 +159,7 @@ export function ProductAssets({ product, reload }: {
             state.setError('Select a public raster image up to 5 MB and enter its description.');
             return;
         }
+        setUploading(true);
         await state.run(async () => {
             const path = '/admin/products/' + product.id + '/images', body = { cloudinary_public_id: 'safereturn/catalog/pending', alt_text: alt, sort_order: product.images.length, is_primary: primary }, signature = JSON.stringify([file.name, file.type, file.size, file.lastModified, product.id, product.catalog_version, alt, primary]);
             if (progress.current?.signature !== signature) {
@@ -197,7 +202,7 @@ export function ProductAssets({ product, reload }: {
                 state.setError('Image was saved, but refreshing failed. Reload before another change.');
                 state.setStale(true);
             }
-        });
+        }).finally(() => setUploading(false));
     }
     async function edit(remove = false) {
         if (!selected || state.stale)
@@ -222,7 +227,7 @@ export function ProductAssets({ product, reload }: {
     }
     return <AdminCard><section className="p-5 space-y-4"><h2 style={{ fontSize: 16, margin: 0 }} className="font-semibold">Product images</h2><Feedback state={state}/><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{[...product.images].sort((a, b) => a.sort_order - b.sort_order).map(i => <div className="rounded-lg border border-slate-200 p-3 space-y-2" key={i.id}>{i.verified_public_url && <img src={i.verified_public_url} alt={i.alt_text} loading="lazy" referrerPolicy="no-referrer" className="w-full h-32 object-contain"/>}<p className="text-sm">{i.alt_text}{i.is_primary ? ' — Main image' : ''}</p><button disabled={state.busy} onClick={() => { setSelected(i); const f = imFields(i); base.current = f; setForm(f); setVersion(product.catalog_version); state.setStale(false); }}>Edit image metadata</button></div>)}</div>
  {selected && <form onSubmit={e => { e.preventDefault(); void edit(); }}><fieldset disabled={state.busy} className="space-y-3 rounded-lg bg-slate-50 p-4"><legend>Edit image</legend><label className="block">Image alt text<input className={input} required maxLength={240} value={form.alt_text} onChange={e => setForm({ ...form, alt_text: e.target.value })}/></label><label className="block">Image sort order<input className={input} type="number" required min={-100000} max={100000} value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.valueAsNumber })}/></label><label><input type="checkbox" checked={form.is_primary} onChange={e => setForm({ ...form, is_primary: e.target.checked })}/> Main image</label><div className="flex flex-wrap gap-4"><button className={button} disabled={state.stale} type="submit">Save image metadata</button><button disabled={state.stale} type="button" onClick={() => void edit(true)}>Remove image</button><button type="button" onClick={() => setSelected(null)}>Cancel image edit</button></div></fieldset></form>}
- <form onSubmit={e => { e.preventDefault(); void upload(); }}><fieldset disabled={state.busy} className="space-y-3 border-t pt-4"><legend className="font-semibold">Add product image</legend><label className="block">Public raster file<input ref={inputRef} className={input} type="file" required accept="image/png,image/jpeg,image/webp,image/avif" onChange={e => { setFile(e.target.files?.[0] ?? null); progress.current = null; }}/></label><label className="block">New image description<input className={input} required maxLength={240} value={alt} onChange={e => setAlt(e.target.value)}/></label><label><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)}/> Use as main image</label><div><button className={button} disabled={state.stale} type="submit">{state.busy ? 'Uploading…' : 'Upload and attach image'}</button></div><p className="text-xs text-slate-500">Public catalog artwork only, up to 5 MB. The server authorizes upload, verifies the provider asset and then attaches it.</p></fieldset></form>
+ <form onSubmit={e => { e.preventDefault(); void upload(); }}><fieldset disabled={state.busy} className="space-y-3 border-t pt-4"><legend className="font-semibold">Add product image</legend><label className="block">Public raster file<input ref={inputRef} className={input} type="file" required accept="image/png,image/jpeg,image/webp,image/avif" onChange={e => { setFile(e.target.files?.[0] ?? null); progress.current = null; }}/></label><label className="block">New image description<input className={input} required maxLength={240} value={alt} onChange={e => setAlt(e.target.value)}/></label><label><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)}/> Use as main image</label><div><button className={button} disabled={state.stale} type="submit">{uploading ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "اپ لوڈ جاری ہے" : "Uploading…"}/> : 'Upload and attach image'}</button></div><p className="text-xs text-slate-500">Public catalog artwork only, up to 5 MB. The server authorizes upload, verifies the provider asset and then attaches it.</p></fieldset></form>
  {state.stale && <button disabled={state.busy} onClick={() => void state.run(async () => { const fresh = await productRequest<Product>('/admin/products/' + product.id); if (selected) {
         const image = fresh.images.find(i => i.id === selected.id);
         if (!image)

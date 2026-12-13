@@ -1,4 +1,5 @@
 'use client';
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import * as C from '../lib/printing-contract';
@@ -35,7 +36,7 @@ export function PrintConsole({ur,jobId,orderId}:{ur:boolean;jobId?:string;orderI
    {field('created_from','Job created from, inclusive UTC','کام کا آغاز، شامل UTC')}{field('created_before','Job created before, exclusive UTC','کام کا اختتام، شامل نہیں UTC')}{field('sort','Creation order','تخلیق کی ترتیب',['oldest','newest'])}{field('limit','Page size','صفحے کا حجم',['20','50','100'])}
    <button type="submit" disabled={busy}>{t('Search / reset paging','تلاش / صفحہ بندی ازسرنو')}</button>
   </form>}
-  <button type="button" disabled={busy} onClick={()=>void load()}>{t('Refresh information','معلومات تازہ کریں')}</button><p role="status" aria-live="polite">{busy?t('Loading…','لوڈ ہو رہا ہے…'):notice}</p>
+  <button type="button" disabled={busy} onClick={()=>void load()}>{t('Refresh information','معلومات تازہ کریں')}</button>{busy ? <SafeReturnLoader variant="section" ur={ur} message={ur ? "پرنٹ کام لوڈ ہو رہے ہیں" : "Loading print jobs…"}/> : <p role="status">{notice}</p>}
   {data&&<div className={styles.results}>
    {data.page&&<><p>{t('List as of','فہرست کا وقت')}: <bdi>{data.page.as_of}</bdi></p><p>{t('Creation-time paging; current states can change or disappear from a filtered page. No QA-age or readiness claim.','تخلیق کے وقت کے مطابق صفحات؛ موجودہ حالت بدل سکتی ہے یا ریکارڈ چھانے ہوئے صفحے سے ہٹ سکتا ہے۔ یہ جانچ کی عمر یا تیاری کا دعویٰ نہیں۔')}</p>{!data.page.items.length&&<p>{t('No matching jobs.','کوئی متعلقہ کام نہیں۔')}</p>}{data.page.items.map(job=><article key={job.job_id}>
     <h2><bdi>{job.order_number}</bdi> · {t('Revision','ورژن')} {job.job_revision}</h2><p><bdi>{job.job_id}</bdi></p><dl className={styles.facts}><dt>{t('Job state','کام کی حالت')}</dt><dd>{label(job.job_status)}</dd><dt>{t('Order state','آرڈر کی حالت')}</dt><dd>{label(job.order_status)}</dd><dt>{t('Payment state','ادائیگی کی حالت')}</dt><dd>{label(job.payment_status)}</dd><dt>{t('Fulfillment state','تکمیل کی حالت')}</dt><dd>{label(job.fulfillment_status)}</dd><dt>{t('Created','تخلیق')}</dt><dd><bdi>{job.created_at}</bdi></dd><dt>{t('Render attempts','تیاری کی کوششیں')}</dt><dd>{job.attempt_count}</dd><dt>{t('Failure','ناکامی')}</dt><dd>{failure(job.failure_category)}</dd></dl>

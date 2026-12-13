@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckoutCart } from "../../components/checkout";
+import { CatalogCart } from "../../components/catalog-cart";
 import { PaymentForm } from "../../components/customer-payment";
-import { getCatalog } from "../../lib/catalog";
 import { getLanguage } from "../../lib/i18n";
 import { uuid } from "../../lib/qr-contract";
 import { ownerSession } from "../../lib/qr-server";
@@ -18,10 +17,9 @@ export default async function Checkout({ searchParams }: { searchParams: Promise
             <PaymentForm key={orderId} orderId={orderId} language={language}/>
         </section>;
     }
-    const catalog = await getCatalog();
     return <section id="main" className="container section" tabIndex={-1}>
         <Link href="/cart">{ur ? 'کارٹ' : 'Cart'}</Link>
         <h1>{ur ? 'چیک آؤٹ' : 'Checkout'}</h1>
-        <CheckoutCart products={catalog.products} language={language} checkout/>
+        <CatalogCart language={language} checkout/>
     </section>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
@@ -19,10 +20,10 @@ export function AdminNotifications({notificationId,ur=false,admitted=false,retry
     <AdminPageHeader title={title} description="Review notification outbox metadata and recorded attempts." actions={notificationId&&<Link href="/admin/notifications" prefetch={false}>Back to Notifications</Link>}/>
     {!canReadNotifications(role.authenticatedRoles)?<AdminEmptyState title="Access denied" description="Operations or Security Admin with verified MFA is required. Role preview does not grant access."/>:
       !admitted?<AdminCard><section className={styles.body}><h2>Live Notifications integration disabled</h2><p>Backend acceptance is pending. No notification records are loaded.</p><p>Retry is unavailable until its delivery controls are accepted.</p></section></AdminCard>:
-      <NotificationOutbox key={notificationId??'list'} notificationId={notificationId} retryAdmitted={retryAdmitted}/>}
+      <NotificationOutbox ur={ur} key={notificationId??'list'} notificationId={notificationId} retryAdmitted={retryAdmitted}/>}
   </AdminPageContainer></div>;
 }
-function NotificationOutbox({notificationId,retryAdmitted}:{notificationId?:string;retryAdmitted:boolean}) {
+function NotificationOutbox({notificationId,retryAdmitted,ur}:{notificationId?:string;retryAdmitted:boolean;ur:boolean}) {
   const [data,setData]=useState<NotificationPage|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [status,setStatus]=useState(''),[channel,setChannel]=useState('all'),[exactId,setExactId]=useState('');
   const [cursors,setCursors]=useState<(string|null)[]>([null]),[index,setIndex]=useState(0);
@@ -94,7 +95,7 @@ function NotificationOutbox({notificationId,retryAdmitted}:{notificationId?:stri
       <button disabled={busy||!!pending}>Apply filters</button><button type="button" disabled={busy||!!pending} onClick={()=>applyFilters(true)}>Clear filters</button>
     </form></AdminCard>}
     <div className={styles.toolbar}><button disabled={busy||sending||!!pending} onClick={()=>{setIndex(0);setCursors([null]);const q=new URLSearchParams(query.current);q.delete('cursor');q.delete('attempt_before');void load(q);}}>Refresh notifications</button><span>Channel is derived only for supported finder email events. Channel filtering applies to the loaded page.</span></div>
-    {busy&&<p role="status">Loading notifications…</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+    {busy&&<SafeReturnLoader variant="section" ur={ur} message={ur ? "اطلاعات لوڈ ہو رہی ہیں" : "Loading notifications…"}/>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     {!busy&&!error&&data&&!items.length&&<AdminEmptyState title={detail?'Notification not found':'No notifications found'} description="No records match the current page and filters."/>}
     {!detail&&!busy&&data&&!!items.length&&<AdminCard><div className={styles.scroll} role="region" aria-label="Notification outbox" tabIndex={0}><table><thead><tr>{['Notification ID','Event','Status','Channel','Attempts','Created','Provider accepted','Details'].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>{items.map(event=><tr key={event.id}><td className={styles.mono}>{event.id}</td><td>{event.event_type}</td><td><NotificationStatusBadge status={event.status}/></td><td>{outboxChannel(event)==='email'?'Email (finder event)':'Not provided'}</td><td>{event.attempt_count}</td><td><time dateTime={event.created_at}>{event.created_at}</time></td><td>{event.sent_at??'—'}</td><td><Link href={'/admin/notifications/'+event.id} prefetch={false}>View details</Link></td></tr>)}</tbody></table></div><p className={styles.count}>{items.length} shown on this page; not an outbox total.</p></AdminCard>}
     {!detail&&data&&<div className={styles.toolbar}><button disabled={busy||index===0||!!pending} onClick={()=>move(index-1)}>Previous</button><span>Page {index+1}</span><button disabled={busy||!data.next_cursor||!!pending} onClick={()=>{const next=[...cursors.slice(0,index+1),data.next_cursor];setCursors(next);const q=new URLSearchParams(query.current);q.set('cursor',data.next_cursor!);setIndex(index+1);void load(q);}}>Next</button></div>}

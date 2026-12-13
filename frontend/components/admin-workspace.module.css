@@ -421,12 +421,6 @@
   color: var(--admin-tone);
 }
 
-.loading { display: grid; gap: 12px; }
-.loading p { margin: 0; }
-.loadingTitle, .loadingPanel { background: var(--admin-subtle); border-radius: 6px; }
-.loadingTitle { inline-size: min(240px, 70%); block-size: 22px; }
-.loadingPanel { min-block-size: 100px; border: 1px solid var(--admin-border); }
-
 .confirmation {
   position: fixed;
   inset: 0;

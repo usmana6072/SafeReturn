@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useActionState, useId, useRef, useState } from "react";
 import { submitFinderMessage } from "../app/q/[token]/finder-message";
 import { ContactChallenge } from "./contact-challenge";
@@ -241,11 +242,10 @@ export function FinderMessageForm({
         className="button secondary"
         aria-live="polite"
         disabled={pending || !proof}
+        aria-busy={pending}
       >
         {pending
-          ? ur
-            ? "بھیجا جا رہا ہے…"
-            : "Sending…"
+          ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "بھیجا جا رہا ہے" : "Sending…"}/>
           : ur
             ? "محفوظ پیغام بھیجیں"
             : "Send secure message"}

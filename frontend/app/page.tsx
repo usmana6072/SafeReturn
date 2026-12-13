@@ -1,13 +1,23 @@
+import {Suspense} from "react";
+import Link from "next/link";
 import {changeLanguage} from "./actions";
 import {getLanguage,messages} from "../lib/i18n";
 import {getCatalog} from "../lib/catalog";
 import {FeaturedCatalog} from "../components/catalog";
 import {HomeIcon,HomeVisual,DecorativeQr} from "../components/home-visual";
 import {HomeMenu} from "../components/home-menu";
+import {SafeReturnLoader} from "../components/safereturn-loader";
 import "./home.css";
 
 export default async function Home(){
- const language=await getLanguage(),t=messages[language],h=t.home,ur=language==="ur";
+ const language=await getLanguage();
+ return <Suspense fallback={<SafeReturnLoader variant="fullscreen" ur={language==="ur"} className="home-loading"/>}>
+  <Homepage language={language}/>
+ </Suspense>;
+}
+
+async function Homepage({language}:{language:"en"|"ur"}){
+ const t=messages[language],h=t.home,ur=language==="ur";
  const featured=await getCatalog(true);
  const catalog=!featured.unavailable&&featured.products.length===0?await getCatalog():featured;
  const links=<><a href="#stickers">{t.products}</a><a href="#how-it-works">{t.how}</a><a href="#faq">{t.help}</a><a href="/login">{h.login}</a></>;
@@ -34,7 +44,7 @@ export default async function Home(){
  <section className="home-container home-privacy"><div className="home-privacy-heading"><span className="home-privacy-icon"><HomeIcon name="shield"/></span><p className="home-eyebrow">{h.privacyEyebrow}</p><h2>{t.privacyTitle}</h2><p>{t.privacyText}</p><a className="home-text-link" href="/account">{h.privacyLink}<HomeIcon name="arrow"/></a></div>
  <div className="home-privacy-features">{[{title:h.profileFeature,text:h.profileFeatureText,icon:"profile" as const},{title:t.copiesTitle,text:t.copiesText,icon:"layers" as const},{title:h.sharingFeature,text:h.sharingFeatureText,icon:"shield" as const}].map(item=><article key={item.icon}><span><HomeIcon name={item.icon}/></span><div><h3>{item.title}</h3><p>{item.text}</p></div></article>)}</div></section>
  <section className="home-container home-faq" id="faq"><div><p className="home-eyebrow">{h.faqEyebrow}</p><h2>{t.faqTitle}</h2><p>{h.faqIntro}</p><a className="home-text-link" href="/help">{h.support}<HomeIcon name="arrow"/></a></div><div className="home-faq-list">{t.faqs.map(([question,answer])=><details key={question}><summary>{question}<span aria-hidden="true"/></summary><p>{answer}</p></details>)}</div></section>
- <section className="home-container home-closing"><div><p className="home-eyebrow">{h.closingEyebrow}</p><h2>{h.closingTitle}</h2><p>{h.closingText}</p></div><a className="home-button" href="/shop">{h.navShop}<HomeIcon name="arrow"/></a></section>
+ <section className="home-container home-closing"><div><p className="home-eyebrow">{h.closingEyebrow}</p><h2>{h.closingTitle}</h2><p>{h.closingText}</p></div><Link className="home-button" href="/shop" prefetch={false}>{h.navShop}<HomeIcon name="arrow"/></Link></section>
  <aside className="home-container home-safety"><HomeIcon name="shield"/><p>{t.safety}</p></aside>
  </main>
  <footer className="home-footer"><div className="home-container home-footer-main"><div><a className="brand home-brand" href="/"><img src="/icon-192.png" width="32" height="32" alt=""/><bdi>SafeReturn</bdi></a><p>{t.footer}</p><small>{h.footerPurpose}</small></div><nav aria-label={h.footerNavigate}><strong>{h.footerNavigate}</strong><a href="#stickers">{t.products}</a><a href="#how-it-works">{t.how}</a><a href="#faq">{t.help}</a></nav><nav aria-label={h.footerAccount}><strong>{h.footerAccount}</strong><a href="/account">{h.account}</a><a href="/shop">{h.navShop}</a><a href="/help">{h.support}</a><a href="/login">{h.login}</a></nav></div><div className="home-container home-footer-bottom"><small><bdi>© 2026 SafeReturn</bdi></small><small>English · اردو</small></div></footer>

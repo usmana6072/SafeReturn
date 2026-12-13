@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useState, type FormEvent } from "react";
 import { AdminCard, AdminPageHeader } from "./admin-ui";
 
@@ -53,7 +54,7 @@ export function PaymentInstructionsAdmin({ ur }: { ur: boolean }) {
   }
   return <><AdminPageHeader title={ur ? "ادائیگی کی ہدایات" : "Payment Instructions"} description={ur ? "چیک آؤٹ پر دکھائی جانے والی بینک اور راست معلومات۔" : "Bank and Raast details displayed to customers at checkout."}/>
     <AdminCard><section className="space-y-5 p-5">
-      {busy && <p role="status">{ur ? "لوڈ ہو رہا ہے…" : "Loading…"}</p>}
+      {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? "ادائیگی کی ہدایات لوڈ ہو رہی ہیں" : "Loading payment instructions…"}/>}
       {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
       {!busy && <><h2>{ur ? "موجودہ فعال ہدایات" : "Current active instructions"}</h2>
         {active ? <div className="grid gap-2 sm:grid-cols-2"><p>Version: <bdi>{active.version}</bdi></p><p>Published: <bdi>{active.approved_at}</bdi></p>{fields.map(([key, en, urLabel]) => <p key={key}><strong>{ur ? urLabel : en}:</strong> <bdi>{active[key]}</bdi></p>)}</div> : <p>{ur ? "ابھی کوئی ہدایات شائع نہیں ہوئیں۔" : "No instructions have been published."}</p>}

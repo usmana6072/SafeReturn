@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useActionState, useEffect, useState } from "react";
 import { openWhatsApp, revealContact } from "../app/q/[token]/public-actions";
 import { ContactChallenge } from "./contact-challenge";
@@ -21,7 +22,7 @@ function ContactAction({token,contactId,ur,siteKey,binding}:{token:string;contac
       {!requested?<button className="button secondary" type="button" onClick={()=>setRequested(true)}>{label}</button>
       :!siteKey?<p role="alert">{ur?"تصدیق فی الحال دستیاب نہیں۔":"Contact verification is currently unavailable."}</p>
       :<><ContactChallenge key={raw} siteKey={siteKey} action={contactId?"ice_reveal":"whatsapp"} binding={binding} ur={ur} onToken={setProof}/>
-        <button className="button secondary" disabled={!proof || pending}>{pending?(ur?"تصدیق ہو رہی ہے…":"Checking…"):(ur?"تصدیق کر کے جاری رکھیں":"Verify and continue")}</button></>}
+        <button className="button secondary" disabled={!proof || pending} aria-busy={pending}>{pending?<SafeReturnLoader variant="inline" ur={ur} message={ur ? "تصدیق ہو رہی ہے" : "Checking…"}/>:(ur?"تصدیق کر کے جاری رکھیں":"Verify and continue")}</button></>}
       {state.status==="limited" && <p role="alert">{ur?"تصدیق ناکام یا درخواستیں بہت زیادہ ہیں۔ بعد میں کوشش کریں۔":"Verification failed or too many requests. Please try again later."}</p>}
       {state.status==="unavailable" && <p role="alert">{ur?"یہ رابطہ فی الحال دستیاب نہیں۔":"This contact is currently unavailable."}</p>}
     </>}

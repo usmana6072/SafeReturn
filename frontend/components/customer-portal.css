@@ -567,8 +567,6 @@
 .dash-error { padding-block: .5rem; }
 .customer-portal .dashboard .dash-error button { margin: .35rem 0 0; color: #713921; }
 .dash-loading i { display: block; height: .85rem; width: 55%; margin-block: .5rem; border-radius: 5px; background: #e8dbd2; }
-.dash-loading .dash-welcome i:nth-child(2) { width: min(70%,20rem); height: 1.7rem; }
-.dash-loading .dash-welcome i:first-child { width: 6rem; }
 .dash-loading .dash-metric { min-height: 6.7rem; }
 .dash-loading .dash-metric i:first-child { width: 2.5rem; height: 1.75rem; }
 .dash-loading .dash-metric:first-child i { background: #6d5559; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PaymentInstructions } from "../lib/item-cart";
@@ -214,10 +215,10 @@ export function PaymentForm({ orderId, language }: { orderId: string; language: 
                 {attempt?.state === 'initiated' && <p>{t('Your payment details are saved. Submit your receipt to finish checkout.', 'ادائیگی کی تفصیلات محفوظ ہیں۔ چیک آؤٹ مکمل کرنے کے لیے رسید جمع کریں۔')}</p>}
                 <label>{t('Payment receipt (required)', 'ادائیگی کی رسید (لازمی)')}<input name="file" type="file" required accept="image/png,image/jpeg,application/pdf" disabled={busy}/></label>
                 <p>{t('PNG, JPEG or PDF up to 5 MB.', '۵ ایم بی تک PNG، JPEG یا PDF۔')}</p>
-                <button className="button" disabled={busy}>{busy ? t('Submitting…', 'جمع ہو رہا ہے…') : t('Submit payment for review', 'ادائیگی جائزے کے لیے جمع کریں')}</button>
+                <button className="button" disabled={busy}>{busy ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "جمع ہو رہا ہے" : "Submitting…"}/> : t('Submit payment for review', 'ادائیگی جائزے کے لیے جمع کریں')}</button>
             </form>
         </>}
-        <p role="status">{status || receipt || (busy ? t('Loading payment…', 'ادائیگی لوڈ ہو رہی ہے…') : '')}</p>
+        {status || receipt ? <p role="status">{status || receipt}</p> : busy && !payment && <SafeReturnLoader variant="section" ur={ur} message={ur ? "ادائیگی لوڈ ہو رہی ہے" : "Loading payment…"}/>}
         {!payment && !busy && <button type="button" onClick={() => void load()}>{t('Try again', 'دوبارہ کوشش کریں')}</button>}
         <Link href={`/orders/${orderId}`}>{t('View order', 'آرڈر دیکھیں')}</Link>
     </section>;

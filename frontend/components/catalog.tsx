@@ -1,8 +1,19 @@
 "use client";
 import { canOrder, checkoutUnavailableMessage } from "../lib/checkout-availability";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link, { useLinkStatus } from "next/link";
 import type { Catalog, CatalogProduct } from "../lib/catalog";
 import { HomeIcon } from "./home-visual";
+import { SafeReturnLoader } from "./safereturn-loader";
+
+function CatalogLink({ href, className, children }: { href: string; className: string; children: ReactNode }) {
+ return <Link href={href} className={className} prefetch={false}>{children}<ProductNavigationStatus/></Link>;
+}
+
+function ProductNavigationStatus() {
+ const { pending } = useLinkStatus();
+ return pending ? <SafeReturnLoader variant="inline" decorative/> : null;
+}
 export function ProductCard({ product, language, home=false }: { product: CatalogProduct; language: "en" | "ur"; home?:boolean }) {
  const image = product.images.find(i => i.is_primary) ?? product.images[0];
  const detail = `/shop/${encodeURIComponent(product.variants[0].sku)}`;
@@ -15,10 +26,10 @@ export function ProductCard({ product, language, home=false }: { product: Catalo
    <h3><a href={detail}>{product.name}</a></h3>{product.description&&<div className="home-product-description rich-description" dangerouslySetInnerHTML={{__html:product.description}}/>}
    <div className="home-product-price"><strong><bdi>PKR {product.commerce_model==="single_qr"?product.price_per_copy:cheapest.unit_price_pkr}</bdi></strong><span>{product.commerce_model==="single_qr"?(ur?"فی کاپی":"per copy"):cheapest.name}</span></div>
    <details className="home-product-variants"><summary>{ur?"سائز اور قیمتیں":"Sizes & Prices"}</summary><ul>{product.variants.map(v=><li key={v.sku}><span>{v.name}</span><bdi>{v.currency_code} {v.unit_price_pkr}</bdi></li>)}</ul></details>
-   <div className="home-product-actions"><a className="button secondary" href={detail}>{ur?"تفصیلات دیکھیں":"View details"}</a>{ordering?<a className="button" href={detail+'#order'}>{ur?"آرڈر کریں":"Order now"}<HomeIcon name="arrow"/></a>:<button className="button" disabled>{ur?"آرڈر کریں":"Order now"}</button>}</div>
+   <div className="home-product-actions"><CatalogLink className="button secondary" href={detail}>{ur?"تفصیلات دیکھیں":"View details"}</CatalogLink>{ordering?<CatalogLink className="button" href={detail+'#order'}>{ur?"آرڈر کریں":"Order now"}<HomeIcon name="arrow"/></CatalogLink>:<button className="button" disabled>{ur?"آرڈر کریں":"Order now"}</button>}</div>
    {!ordering&&<p className="home-product-availability">{checkoutUnavailableMessage(product,language)}</p>}</div></article>;
  }
- return <article className="catalog-card">{image && <img src={image.url} alt={image.alt_text} width="480" height="320" loading="lazy" />}<h3>{product.name}</h3>{product.commerce_model==="single_qr"&&<p><span className="pill">{product.qr_type==="ice"?(language==="ur"?"ہنگامی":"Emergency"):(language==="ur"?"گمشدہ":"Lost")}</span> <bdi>PKR {product.price_per_copy}</bdi> {language==="ur"?"فی کاپی":"per copy"}</p>}{product.description && <div className="rich-description" dangerouslySetInnerHTML={{__html:product.description}}/>}<ul>{product.variants.map(v => <li key={v.sku}>{v.name}: <bdi>{v.currency_code} {v.unit_price_pkr}</bdi></li>)}</ul> <div style={{display:"flex",gap:"10px",alignItems:"center",flexWrap:"wrap",marginBlockStart:"1rem"}}><a className="button secondary" href={detail}>{language === "ur" ? "تفصیلات دیکھیں" : "View details"}</a><div className="catalog-order-action">{ordering ? <a className="button" href={detail + '#order'}>{language === 'ur' ? 'آرڈر کریں' : 'Order now'}</a> : <><button type="button" className="button" disabled>{language === 'ur' ? 'آرڈر کریں' : 'Order now'}</button><p>{checkoutUnavailableMessage(product, language)}</p></>}</div></div></article>;
+ return <article className="catalog-card">{image && <img src={image.url} alt={image.alt_text} width="480" height="320" loading="lazy" />}<h3>{product.name}</h3>{product.commerce_model==="single_qr"&&<p><span className="pill">{product.qr_type==="ice"?(language==="ur"?"ہنگامی":"Emergency"):(language==="ur"?"گمشدہ":"Lost")}</span> <bdi>PKR {product.price_per_copy}</bdi> {language==="ur"?"فی کاپی":"per copy"}</p>}{product.description && <div className="rich-description" dangerouslySetInnerHTML={{__html:product.description}}/>}<ul>{product.variants.map(v => <li key={v.sku}>{v.name}: <bdi>{v.currency_code} {v.unit_price_pkr}</bdi></li>)}</ul> <div style={{display:"flex",gap:"10px",alignItems:"center",flexWrap:"wrap",marginBlockStart:"1rem"}}><CatalogLink className="button secondary" href={detail}>{language === "ur" ? "تفصیلات دیکھیں" : "View details"}</CatalogLink><div className="catalog-order-action">{ordering ? <CatalogLink className="button" href={detail + '#order'}>{language === 'ur' ? 'آرڈر کریں' : 'Order now'}</CatalogLink> : <><button type="button" className="button" disabled>{language === 'ur' ? 'آرڈر کریں' : 'Order now'}</button><p>{checkoutUnavailableMessage(product, language)}</p></>}</div></div></article>;
 }
 export function FeaturedCatalog({ catalog, language, home=false,emptyText }: { catalog: Catalog; language: "en" | "ur"; home?:boolean;emptyText?:string }) {
  const ref = useRef<HTMLDivElement>(null), ur = language === "ur";

@@ -1,6 +1,7 @@
 ﻿import React, { type ComponentProps, type ReactNode } from "react";
 import { AdminIcon, type AdminIconName } from "./admin-icons";
 import { adminMessages, adminStates, adminStatusLabels } from "../lib/admin-messages";
+import { SafeReturnLoader } from "./safereturn-loader";
 import styles from "./admin-workspace.module.css";
 
 export type AdminBadgeVariant = "success" | "warning" | "danger" | "info" | "neutral";
@@ -23,8 +24,10 @@ type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructiv
 
 export function AdminButton({ variant = "primary", loading = false, disabled, className = "", children, ...props }:
   ComponentProps<"button"> & { variant?: ButtonVariant; loading?: boolean }) {
-  return <button type="button" {...props} disabled={disabled || loading} aria-busy={loading || undefined}
-    className={`${styles.button} ${styles[variant]} ${className}`}>{children}</button>;
+  return <button type="button" {...props} disabled={disabled || loading} aria-busy={loading || props["aria-busy"]}
+    className={`${styles.button} ${styles[variant]} ${className}`}>
+    {loading && <SafeReturnLoader variant="inline" decorative/>}{children}
+  </button>;
 }
 
 interface ContainerProps {
@@ -81,12 +84,4 @@ export function AdminEmptyState({ kind = "noRecords", icon, title, description, 
     <p>{description ?? adminMessages[ur ? "ur" : "en"][kind]}</p>
     {action && <div className={styles.pageActions}>{action}</div>}
   </section>;
-}
-
-export function AdminLoading({ ur }: { ur: boolean }) {
-  return <div className={styles.loading} role="status">
-    <p>{adminMessages[ur ? "ur" : "en"].loading}</p>
-    <div aria-hidden="true" className={styles.loadingTitle}/>
-    <div aria-hidden="true" className={styles.loadingPanel}/>
-  </div>;
 }

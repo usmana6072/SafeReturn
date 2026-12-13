@@ -1,5 +1,6 @@
 'use client';
 
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -20,8 +21,8 @@ export function ShipmentRefresh({ ur }: { ur: boolean }) {
     };
   }, [router, pending]);
 
-  return <button className="button secondary" type="button" disabled={pending}
+  return <button className="button secondary" type="button" disabled={pending} aria-busy={pending}
     onClick={() => startTransition(() => router.refresh())}>
-    {ur ? 'ترسیلات تازہ کریں' : 'Refresh shipments'}
+    {pending ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "ترسیلات تازہ ہو رہی ہیں" : "Refreshing shipments…"}/> : ur ? 'ترسیلات تازہ کریں' : 'Refresh shipments'}
   </button>;
 }

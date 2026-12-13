@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeReturnLoader } from "../../components/safereturn-loader";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { submitIdentity, FormState, saveAccount } from "./actions";
@@ -42,8 +43,8 @@ export function IdentityForm({ mode, ur }: { mode: "login" | "signup"; ur: boole
       </span></label>
       {signup && <p className="form-help">{ur ? "کم از کم ۱۲ حروف۔ ای میل کی تصدیق ضروری ہے۔" : "Use at least 12 characters. Email confirmation is required."}</p>}
       <Notice state={state} ur={ur} signup={signup} />
-      <button className="button" type="submit" disabled={pending}>
-        {pending ? (ur ? "انتظار کریں…" : "Please wait…")
+      <button className="button" type="submit" disabled={pending} aria-busy={pending}>
+        {pending ? <SafeReturnLoader variant="inline" ur={ur}/>
           : signup ? (ur ? "اکاؤنٹ بنائیں" : "Create account") : (ur ? "لاگ اِن" : "Log in")}
       </button>
     </form>
@@ -68,7 +69,7 @@ export function AccountForm({ account, initialName, ur }: {
       <option value="en">English</option><option value="ur">اردو</option>
     </select></label>
     <Notice state={state} ur={ur} />
-    <button className="button" type="submit" disabled={pending}>
-      {pending ? (ur ? "انتظار کریں…" : "Saving…") : (ur ? "محفوظ کریں" : "Save changes")}</button>
+    <button className="button" type="submit" disabled={pending} aria-busy={pending}>
+      {pending ? <SafeReturnLoader variant="inline" ur={ur} message={ur ? "محفوظ ہو رہا ہے" : "Saving…"}/> : (ur ? "محفوظ کریں" : "Save changes")}</button>
   </form>;
 }

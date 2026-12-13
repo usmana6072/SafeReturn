@@ -1,4 +1,5 @@
 "use client";
+import { SafeReturnLoader } from "./safereturn-loader";
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -138,7 +139,7 @@ export function ProductEditor({ productId, initialEdit = false, ur = false }: {
         e.returnValue = '';
     } }; window.addEventListener('beforeunload', leave); return () => window.removeEventListener('beforeunload', leave); }, [changed]);
     return <div className="space-y-5"><AdminPageHeader title={productId ? (ur ? 'مصنوعہ کی تفصیلات' : 'Product Details') : (ur ? 'نئی مصنوعہ' : 'Add Product')} description={ur ? 'اصل کیٹلاگ؛ قیمت ہر سائز کے لیے یکساں ہے۔' : 'Catalog details, images, sizes and one PKR price per copy.'} actions={<Link prefetch={false} href="/admin/products" className="text-sm text-[#0A756E]">{ur ? 'مصنوعات' : 'Back to Products'}</Link>}/>
- {loading && <p role="status">{ur ? 'لوڈ ہو رہا ہے…' : 'Loading product and categories…'}</p>}{error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}{loading ? null : !product && productId ? <button className="ml-3 underline" onClick={() => location.reload()}>Retry loading</button> : null}</div>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+ {loading && <SafeReturnLoader variant="section" ur={ur} message={ur ? "مصنوعہ اور اقسام لوڈ ہو رہی ہیں" : "Loading product and categories…"}/>}{error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}{loading ? null : !product && productId ? <button className="ml-3 underline" onClick={() => location.reload()}>Retry loading</button> : null}</div>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
  {!loading && (!productId || product) && <><AdminCard><form onSubmit={e => { e.preventDefault(); if (product && form.lifecycle_status !== product.lifecycle_status && ['published', 'archived'].includes(form.lifecycle_status))
             setConfirm(true);
         else
