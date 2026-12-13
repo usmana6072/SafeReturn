@@ -1,13 +1,14 @@
 "use client";
 import { SafeReturnLoader } from "./safereturn-loader";
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { IndependentFinance } from './independent-finance';
 import { AdminCard, AdminEmptyState, AdminPageContainer, AdminPageHeader, AdminStatusBadge } from './admin-ui';
 import { useAdminRole } from './admin-shell';
 import { fetchMetadata, metadataError, type MetadataPage, type OrderMetadata } from '../lib/admin-order-metadata';
-import { readAttempts, readEvidence, paymentReadError, reviewPayment } from '../lib/admin-payments-client';
-import { uuid, type Attempt, type Evidence } from '../lib/admin-payments-contract';
+import { PaymentEvidence } from './admin-payment-evidence';
+import { PaymentReadError, readAttempts, paymentReadError, reviewPayment } from '../lib/admin-payments-client';
+import { uuid, type Attempt } from '../lib/admin-payments-contract';
 import styles from './admin-payments.module.css';
 export function AdminPayments({ ur = false, orderId, attemptId }: {
     ur?: boolean;
@@ -25,12 +26,8 @@ export function AdminPayments({ ur = false, orderId, attemptId }: {
         bankReference: string;
         reason: string;
         bankVerified: boolean;
-    } | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [preview, setPreview] = useState<{
-        url: string;
-        type: string;
-        id: string;
-    } | null>(null);
-    const controller = useRef<AbortController | null>(null), sequence = useRef(0), url = useRef<string | null>(null);
+    } | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
+    const controller = useRef<AbortController | null>(null), sequence = useRef(0);
     const queueController = useRef<AbortController | null>(null);
     const reviewKey = useRef<{ payload: string; key: string } | null>(null);
     const [allocationRefresh, setAllocationRefresh] = useState(0);
@@ -52,9 +49,15 @@ export function AdminPayments({ ur = false, orderId, attemptId }: {
             if (!ctrl.signal.aborted) setQueueBusy(false);
         }
     }
-    function closePreview() { if (url.current)
-        URL.revokeObjectURL(url.current); url.current = null; setPreview(null); }
-    function start() { controller.current?.abort(); const ctrl = new AbortController(); controller.current = ctrl; const id = ++sequence.current; closePreview(); setBusy(true); setError(''); setNotice(''); return { ctrl, id }; }
+    const denyEvidence = useCallback((error: PaymentReadError) => {
+        controller.current?.abort();
+        sequence.current++;
+        setItems(null);
+        setReview(null);
+        setBusy(false);
+        setError(paymentReadError(error));
+    }, []);
+    function start() { controller.current?.abort(); const ctrl = new AbortController(); controller.current = ctrl; const id = ++sequence.current; setBusy(true); setError(''); setNotice(''); return { ctrl, id }; }
     async function lookup(e: React.FormEvent) { e.preventDefault(); const { ctrl, id } = start(); setReview(null); setOrders(null); setSelected(null); setCurrentOrder(null); setItems(null); try {
         if (!number.length || number.length > 40)
             throw Error();
@@ -75,41 +78,8 @@ export function AdminPayments({ ur = false, orderId, attemptId }: {
     } }
     async function load(order: string, summary: OrderMetadata | null) { const { ctrl, id } = start(); setReview(null); setSelected(summary); setCurrentOrder(order); setItems(null); try {
         uuid(order);
-        const result = await readAttempts(order, ctrl.signal);
-        if (id !== sequence.current)
-            return;
-        if (attemptId) {
-            uuid(attemptId);
-            const match = result.items.find(a => a.attempt_id === attemptId);
-            if (!match) {
-                setNotice('Attempt is not present in the returned records for this order. The API returns at most 100 attempts.');
-                setItems([]);
-                return;
-            }
-            setItems([match]);
-        }
-        else
-            setItems(result.items);
-    }
-    catch (e) {
-        if (id === sequence.current && !ctrl.signal.aborted)
-            setError(paymentReadError(e));
-    }
-    finally {
-        if (id === sequence.current)
-            setBusy(false);
-    } }
-    async function view(e: Evidence) { const { ctrl, id } = start(); try {
-        const blob = await readEvidence(e, ctrl.signal);
-        if (id !== sequence.current)
-            return;
-        if (e.content_type === 'application/pdf') {
-            setNotice('PDF transport was validated, but inline PDF viewing is unavailable under the current safe-viewer policy. No file is stored or publicly linked.');
-            return;
-        }
-        const next = URL.createObjectURL(blob);
-        url.current = next;
-        setPreview({ url: next, type: e.content_type, id: e.id });
+        const result = await readAttempts(order, ctrl.signal, attemptId);
+        if (id === sequence.current) setItems(result.items);
     }
     catch (e) {
         if (id === sequence.current && !ctrl.signal.aborted)
@@ -178,12 +148,12 @@ export function AdminPayments({ ur = false, orderId, attemptId }: {
         }
     }
     useEffect(() => { if (allowed && orderId)
-        void load(orderId, null); return () => { controller.current?.abort(); sequence.current++; if (url.current)
-        URL.revokeObjectURL(url.current); }; }, [allowed, orderId, attemptId]);
+        void load(orderId, null); return () => { controller.current?.abort(); sequence.current++; }; }, [allowed, orderId, attemptId]);
     useEffect(() => {
         if (allowed && !orderId) void loadQueue();
         return () => queueController.current?.abort();
     }, [allowed, orderId]);
+    const evidenceAttempts = (items ?? []).filter(attempt => !review || attempt.attempt_id === review.attemptId);
     if (!allowed)
         return <p role="alert">Current Finance role and MFA are required for payment records.</p>;
     return <div className={styles.screen} dir={ur ? 'rtl' : 'ltr'}><AdminPageContainer><AdminPageHeader title={ur ? 'ادائیگیاں اور مالی مطابقت' : 'Payments & Reconciliation'} description="Payment attempts, evidence and finance review" badge={<AdminStatusBadge label="Finance review" variant="info"/>}/><p className={styles.notice}>Approval requires a confirmed bank match for the recorded amount and currency. Uploaded evidence alone does not establish settlement.</p>
@@ -195,14 +165,17 @@ export function AdminPayments({ ur = false, orderId, attemptId }: {
         : (ur ? "ادائیگیوں کی قطار لوڈ ہو رہی ہے" : "Loading payment queue…")}/>}
     {queueError && <p role="alert">{queueError}</p>}
     {queue && (queue.items.length ? <div className={styles.scroll}><table><thead><tr>{['Order number', 'Total', 'Payment status', 'Actions'].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead><tbody>
-        {queue.items.map(o => <tr key={o.order_id}><td className={styles.mono}>{o.order_number}</td><td>{o.currency_code} {o.total_amount}</td><td><AdminStatusBadge label={o.payment_status === 'awaiting_transfer' ? 'Awaiting transfer' : o.payment_status === 'proof_submitted' ? 'Proof submitted' : 'Ready for review'}/></td><td><button type="button" disabled={busy || !!processingId} onClick={() => void load(o.order_id, o)} aria-label={`View payment attempts for ${o.order_number}`}>View payment attempts</button></td></tr>)}
+        {queue.items.map(o => <tr key={o.order_id}><td className={styles.mono}>{o.order_number}</td><td>{o.currency_code} {o.total_amount}</td><td><AdminStatusBadge label={o.payment_status === 'awaiting_transfer' ? 'Awaiting transfer' : o.payment_status === 'proof_submitted' ? 'Proof submitted' : 'Ready for review'}/></td><td><Link href={'/admin/payments/review?orderId=' + o.order_id} prefetch={false} aria-label={`Review payment for ${o.order_number}`}>Review payment</Link></td></tr>)}
     </tbody></table></div> : <AdminEmptyState title="No orders awaiting payment" description="New orders and payments awaiting finance review will appear here."/>)}
     {queue && <div className={styles.actions}><button type="button" disabled={queueBusy || !!processingId || queueHistory.length < 2} onClick={() => void loadQueue(queueHistory.slice(0, -1))}>Previous payments</button><button type="button" disabled={queueBusy || !!processingId || !queue.next_cursor} onClick={() => void loadQueue([...queueHistory, queue.next_cursor!])}>Next payments</button></div>}
  </section></AdminCard>}
- {!orderId && <AdminCard><form onSubmit={lookup} className={styles.toolbar}><label>Exact order number<input aria-label="Exact order number" required maxLength={40} value={number} onChange={e => setNumber(e.target.value)}/></label><button disabled={busy || !!processingId} className={styles.primary}>Find Payment by Order</button></form>{orders && <section className={styles.body}>{!orders.length ? <AdminEmptyState title="Order not found" description="No exact order-number match in the permitted metadata response."/> : orders.map(o => <div className={styles.actions} key={o.order_id}><span>{o.order_number} · {o.currency_code} {o.total_amount}</span><button disabled={busy || !!processingId} onClick={() => void load(o.order_id, o)}>View payment attempts</button></div>)}</section>}</AdminCard>}
+ {!orderId && <AdminCard><form onSubmit={lookup} className={styles.toolbar}><label>Exact order number<input aria-label="Exact order number" required maxLength={40} value={number} onChange={e => setNumber(e.target.value)}/></label><button disabled={busy || !!processingId} className={styles.primary}>Find Payment by Order</button></form>{orders && <section className={styles.body}>{!orders.length ? <AdminEmptyState title="Order not found" description="No exact order-number match in the permitted metadata response."/> : orders.map(o => <div className={styles.actions} key={o.order_id}><span>{o.order_number} · {o.currency_code} {o.total_amount}</span><Link href={'/admin/payments/review?orderId=' + o.order_id} prefetch={false}>Review payment</Link></div>)}</section>}</AdminCard>}
  {busy && <SafeReturnLoader variant="section" ur={ur} message={ur ? "ادائیگیوں کی تفصیلات لوڈ ہو رہی ہیں" : "Loading protected payment records…"}/>}{error && !review && <p role="alert" className={styles.notice}>{error}</p>}{notice && <p role="status" className={styles.notice}>{notice}</p>}
- {currentOrder && <AdminCard><section className={styles.body}><h2>Payment attempts</h2><p className={styles.mono}>Order {selected?.order_number ?? currentOrder}</p>{selected && <p>Stored order total: {selected.currency_code} {selected.total_amount}</p>}<p>Showing up to 100 attempts for this order, newest first.</p><button disabled={busy || !!processingId} onClick={() => void load(currentOrder, selected)}>Refresh Records</button></section>{review && <form className={styles.reviewForm} onSubmit={submitReview}><h3>{review.decision === 'verify' ? 'Approve payment' : 'Disapprove payment'}</h3>{error && <p role="alert" className={styles.notice}>{error}</p>}{review.decision === 'verify' && <><label>Bank match reference<input required minLength={4} maxLength={120} value={review.bankReference} onChange={event => setReview(value => value && { ...value, bankReference: event.target.value })}/></label><label className={styles.check}><input type="checkbox" required checked={review.bankVerified} onChange={event => setReview(value => value && { ...value, bankVerified: event.target.checked })}/> I verified the bank settlement for this amount and currency.</label></>}<label>Review reason<textarea required minLength={4} maxLength={1000} value={review.reason} onChange={event => setReview(value => value && { ...value, reason: event.target.value })}/></label><div className={styles.actions}><button type="submit" className={review.decision === 'verify' ? styles.approve : styles.disapprove} disabled={processingId === review.attemptId}>{processingId === review.attemptId ? 'Processing…' : review.decision === 'verify' ? 'Confirm approval' : 'Confirm disapproval'}</button><button type="button" disabled={!!processingId} onClick={() => setReview(null)}>Cancel</button></div></form>}{items && (!items.length ? <AdminEmptyState title="No payment attempts returned" description="No attempts are available in this bounded response; no settlement is inferred."/> : <div className={styles.scroll} tabIndex={0} role="region" aria-label="Payment attempts"><table><thead><tr>{['Actions', 'Attempt ID', 'Recorded state', 'Recorded amount', 'Evidence'].map(k => <th scope="col" key={k}>{k}</th>)}</tr></thead><tbody>{items.map(a => <tr key={a.attempt_id}><td>{['submitted', 'under_review'].includes(a.state) ? <div className={styles.actions}>{<button className={styles.approve} disabled={busy || !!processingId} onClick={() => openReview(a, 'verify')}>Approve</button>}<button className={styles.disapprove} disabled={busy || !!processingId} onClick={() => openReview(a, 'reject')}>Disapprove</button></div> : <AdminStatusBadge label={a.state === 'verified' ? 'Approved' : a.state === 'rejected' ? 'Disapproved' : a.state}/>}</td><td className={styles.mono}>{a.attempt_id}</td><td><AdminStatusBadge label={a.state === 'verified' ? 'Approved' : a.state === 'rejected' ? 'Disapproved' : a.state}/></td><td className={styles.amount}>{a.currency_code} {a.amount}</td><td>{!a.evidence.length ? 'No evidence returned' : a.evidence.map(e => <div key={e.id}><span className={styles.mono}>{e.id}</span><p>{e.content_type} · {e.bytes_size} bytes</p><button disabled={busy || !!processingId} onClick={() => void view(e)}>View evidence</button></div>)}</td></tr>)}</tbody></table></div>)}</AdminCard>}
- {preview && <AdminCard><section className={styles.body} aria-label="Private evidence preview"><h2>Private evidence · unverified receipt</h2><p className={styles.mono}>{preview.id}</p><img src={preview.url} alt="Private payment evidence; not proof of settlement" referrerPolicy="no-referrer" style={{ maxWidth: '100%', maxHeight: '65vh', objectFit: 'contain' }}/><button onClick={closePreview}>Close evidence</button><p>Preview remains in browser memory and is revoked when closed, refreshed or replaced.</p></section></AdminCard>}
+ {currentOrder && <AdminCard><section className={styles.body}><h2>Payment attempts</h2><p className={styles.mono}>Order {selected?.order_number ?? currentOrder}</p>{selected && <p>Stored order total: {selected.currency_code} {selected.total_amount}</p>}<p>Showing up to 100 attempts for this order, newest first.</p><button disabled={busy || !!processingId} onClick={() => void load(currentOrder, selected)}>Refresh Records</button></section>{review && <form className={styles.reviewForm} onSubmit={submitReview}><h3>{review.decision === 'verify' ? 'Approve payment' : 'Disapprove payment'}</h3>{error && <p role="alert" className={styles.notice}>{error}</p>}{review.decision === 'verify' && <><label>Bank match reference<input required minLength={4} maxLength={120} value={review.bankReference} onChange={event => setReview(value => value && { ...value, bankReference: event.target.value })}/></label><label className={styles.check}><input type="checkbox" required checked={review.bankVerified} onChange={event => setReview(value => value && { ...value, bankVerified: event.target.checked })}/> I verified the bank settlement for this amount and currency.</label></>}<label>Review reason<textarea required minLength={4} maxLength={1000} value={review.reason} onChange={event => setReview(value => value && { ...value, reason: event.target.value })}/></label><div className={styles.actions}><button type="submit" className={review.decision === 'verify' ? styles.approve : styles.disapprove} disabled={processingId === review.attemptId}>{processingId === review.attemptId ? 'Processing…' : review.decision === 'verify' ? 'Confirm approval' : 'Confirm disapproval'}</button><button type="button" disabled={!!processingId} onClick={() => setReview(null)}>Cancel</button></div></form>}{items && (!items.length ? <AdminEmptyState title="No payment attempts returned" description="No attempts are available in this bounded response; no settlement is inferred."/> : <div className={styles.scroll} tabIndex={0} role="region" aria-label="Payment attempts"><table><thead><tr>{['Actions', 'Attempt ID', 'Recorded state', 'Recorded amount', 'Evidence'].map(k => <th scope="col" key={k}>{k}</th>)}</tr></thead><tbody>{items.map(a => <tr key={a.attempt_id}><td>{['submitted', 'under_review'].includes(a.state) ? <div className={styles.actions}>{<button className={styles.approve} disabled={busy || !!processingId} onClick={() => openReview(a, 'verify')}>Approve</button>}<button className={styles.disapprove} disabled={busy || !!processingId} onClick={() => openReview(a, 'reject')}>Disapprove</button></div> : <AdminStatusBadge label={a.state === 'verified' ? 'Approved' : a.state === 'rejected' ? 'Disapproved' : a.state}/>}</td><td className={styles.mono}>{attemptId ? <bdi>{a.attempt_id}</bdi>
+    : <Link href={'/admin/payments/review?' + new URLSearchParams({ orderId: currentOrder, attemptId: a.attempt_id })}
+        prefetch={false}><bdi>{a.attempt_id}</bdi></Link>}</td><td><AdminStatusBadge label={a.state === 'verified' ? 'Approved' : a.state === 'rejected' ? 'Disapproved' : a.state}/></td><td className={styles.amount}>{a.currency_code} {a.amount}</td><td>{a.evidence.length ? a.evidence.length : a.evidence_unavailable ? 'Evidence unavailable' : 'No evidence'}</td></tr>)}</tbody></table></div>)}</AdminCard>}
+ {currentOrder && evidenceAttempts.length > 0 && <PaymentEvidence
+    key={review?.attemptId ?? currentOrder} orderId={currentOrder} attempts={evidenceAttempts} ur={ur} onDenied={denyEvidence}/>}
  {currentOrder && <AdminCard><section className={styles.body}>
     <IndependentFinance key={`${currentOrder}:${allocationRefresh}`} orderId={currentOrder} ur={ur}/>
     {authenticatedRoles.includes('operations') && items?.some(item => item.state === 'verified') && <Link href={`/admin/print-jobs?orderId=${currentOrder}`} prefetch={false}>View print jobs for this order</Link>}

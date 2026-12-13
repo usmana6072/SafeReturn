@@ -1,5 +1,27 @@
-import Link from 'next/link';
 import { AdminPage, AdminNotice } from '../../../../components/admin-page';
+import { AdminPayments } from '../../../../components/admin-payments';
+import { uuid } from '../../../../lib/admin-payments-contract';
+
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Payment Review | SafeReturn', robots: { index: false, follow: false } };
-export default async function Page() { return <AdminPage path="/admin/payments" capability="payments.review">{(s, ur) => s.roles.includes('finance') ? <section><h1>Payment review</h1><p>Select an order from the payment lookup to review pending attempts and record a verified bank match or rejection.</p><Link href="/admin/payments" prefetch={false}>Back to payment lookup</Link></section> : <AdminNotice ur={ur} denied/>}</AdminPage>; }
+export const metadata = { title: 'Payment Review | SafeReturn', robots: { index: false, follow: false }, referrer: 'no-referrer' as const };
+
+export default async function Page({ searchParams }: {
+    searchParams: Promise<{ orderId?: string | string[]; attemptId?: string | string[] }>;
+}) {
+    const params = await searchParams;
+    let orderId: string | undefined;
+    let attemptId: string | undefined;
+    let invalid = false;
+    try {
+        if (params.orderId !== undefined || params.attemptId !== undefined) {
+            orderId = uuid(params.orderId).toLowerCase();
+            if (params.attemptId !== undefined) attemptId = uuid(params.attemptId).toLowerCase();
+        }
+    } catch {
+        invalid = true;
+    }
+    return <AdminPage path="/admin/payments" capability="payments.review">{(staff, ur) =>
+        !staff.roles.includes('finance') ? <AdminNotice ur={ur} denied/> : invalid ? <AdminNotice ur={ur}/>
+            : <AdminPayments ur={ur} orderId={orderId} attemptId={attemptId}/>}
+    </AdminPage>;
+}

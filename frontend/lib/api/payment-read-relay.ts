@@ -14,7 +14,7 @@ async function read(response: Response, max: number) { const reader = response.b
             break;
         size += value.byteLength;
         if (size > max)
-            throw Error();
+            throw new RangeError('Response exceeds the configured limit');
         parts.push(value);
     }
 }
@@ -25,7 +25,7 @@ finally {
     offset += part.byteLength;
 } return bytes; }
 export async function paymentReadRelay(r: NextRequest) {
-    const fail = (s: number) => NextResponse.json({ error: { code: s === 401 ? 'AUTH_REQUIRED' : s === 403 ? 'FORBIDDEN' : s === 404 ? 'NOT_FOUND' : s === 422 ? 'VALIDATION_ERROR' : s === 429 ? 'RATE_LIMITED' : s === 405 ? 'METHOD_NOT_ALLOWED' : 'PROVIDER_UNAVAILABLE' } }, { status: s, headers });
+    const fail = (s: number, code?: string) => NextResponse.json({ error: { code: code ?? (s === 401 ? 'AUTH_REQUIRED' : s === 403 ? 'FORBIDDEN' : s === 404 ? 'NOT_FOUND' : s === 422 ? 'VALIDATION_ERROR' : s === 429 ? 'RATE_LIMITED' : s === 405 ? 'METHOD_NOT_ALLOWED' : 'PROVIDER_UNAVAILABLE') } }, { status: s, headers });
     try {
         if (r.method !== 'GET')
             return fail(405);
@@ -37,32 +37,52 @@ export async function paymentReadRelay(r: NextRequest) {
         const permitted = (s: Awaited<ReturnType<typeof staffState>>) => s.mfa_verified && s.roles.includes('finance') && s.capabilities.includes('payments.review');
         if (!permitted(await staffState(session.token)))
             return fail(403);
-        let path: string;
+        let target: ReturnType<typeof paymentTarget>;
         try {
             if (r.body || Number(r.headers.get('content-length') ?? 0) !== 0 || r.headers.has('transfer-encoding') || r.headers.has('content-encoding'))
                 throw Error();
-            path = paymentTarget(r.nextUrl.searchParams);
+            target = paymentTarget(r.nextUrl.searchParams);
         }
         catch {
             return fail(422);
         }
-        const evidence = r.nextUrl.searchParams.get('kind') === 'evidence';
+        const evidence = target.kind === 'evidence';
         let response;
         try {
-            response = await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '') + '/api/v1' + path, { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + session.token, Accept: evidence ? 'application/pdf, image/png, image/jpeg' : 'application/json' } });
+            response = await guardedBackendFetch(validateOrigin(process.env.SAFERETURN_API_ORIGIN ?? '') + '/api/v1' + target.path, { method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + session.token, Accept: evidence ? 'application/pdf, image/png, image/jpeg' : 'application/json' } });
         } catch {
             response = null;
         }
 
         if (evidence) {
-            if (!response || !response.ok || response.status !== 200)
-                return fail(404);
+            if (response?.status !== 200) {
+                const status = response?.status ?? 503;
+                await response?.body?.cancel().catch(() => {});
+                if ([401, 403, 429].includes(status)) return fail(status);
+                if ([404, 409].includes(status)) return fail(404);
+                if ([413, 422].includes(status)) return fail(422, 'EVIDENCE_INTEGRITY_FAILED');
+                return fail(503);
+            }
+            if (response.headers.get('x-payment-order-id') !== target.orderId
+                || response.headers.get('x-payment-attempt-id') !== target.attemptId) {
+                await response.body?.cancel().catch(() => {});
+                return fail(503);
+            }
             const type = response.headers.get('content-type')?.split(';')[0].trim() ?? '';
-            const bytes = await read(response, maxEvidenceBytes);
-            safeEvidence(bytes, type);
+            let bytes: Awaited<ReturnType<typeof read>>;
+            try {
+                bytes = await read(response, maxEvidenceBytes);
+            } catch (error) {
+                return error instanceof RangeError ? fail(422, 'EVIDENCE_INTEGRITY_FAILED') : fail(503);
+            }
+            try {
+                safeEvidence(bytes, type);
+            } catch {
+                return fail(422, 'EVIDENCE_INTEGRITY_FAILED');
+            }
             if (!permitted(await staffState(session.token)))
                 return fail(403);
-            return new Response(bytes, { headers: { ...headers, 'Content-Type': type, 'Content-Disposition': 'inline; filename="private-payment-evidence"' } });
+            return new Response(bytes, { headers: { ...headers, 'Content-Type': type, 'Content-Disposition': 'attachment; filename="private-payment-evidence"' } });
         }
 
         if (!response || !response.ok || response.status !== 200)
@@ -73,10 +93,8 @@ export async function paymentReadRelay(r: NextRequest) {
         const result = attempts(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await read(response, 2 * 1024 * 1024))), true);
         if (!permitted(await staffState(session.token)))
             return fail(403);
-        return NextResponse.json(
-            { items: result.items.map(({ attempt_id, state, amount, currency_code, evidence }) => ({ attempt_id, state, amount, currency_code, evidence })) },
-            { headers },
-        );
+        return NextResponse.json({ items: target.attemptId
+            ? result.items.filter(item => item.attempt_id === target.attemptId) : result.items }, { headers });
     }
     catch (e) {
         return fail(e instanceof StaffAccessError && [401, 403].includes(e.status) ? e.status : 503);

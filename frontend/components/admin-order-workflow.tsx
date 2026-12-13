@@ -4,6 +4,7 @@ import { SafeReturnLoader } from "./safereturn-loader";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdminCard, AdminPageContainer, AdminPageHeader } from './admin-ui';
+import { useAdminRole } from './admin-shell';
 import { orderStatus } from '../lib/order-status';
 import { workflowRequest, type OrderShipment, type OrderSummary } from '../lib/fulfillment-workflow';
 import styles from './admin-orders.module.css';
@@ -11,6 +12,7 @@ import styles from './admin-orders.module.css';
 type AdminShipment = OrderShipment & { print_group_id?: string | null };
 
 export function OrderDetails({ orderId, ur }: { orderId: string; ur: boolean }) {
+  const finance = useAdminRole().authenticatedRoles.includes('finance');
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -30,6 +32,9 @@ export function OrderDetails({ orderId, ur }: { orderId: string; ur: boolean }) 
           ['Fulfillment', orderStatus(order.fulfillment_status, ur)], ['Total', `${order.currency_code} ${order.total_pkr}`],
           ['Created', order.created_at], ['Order ID', order.id],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>
+        {finance && order.order_status !== 'draft' && <Link href={'/admin/payments/review?orderId=' + orderId} prefetch={false}>
+          {ur ? 'ادائیگی کا ریکارڈ' : 'Payment records'}
+        </Link>}
       </section></AdminCard>
       <AdminCard><section className={styles.cardBody}>
         <h2>Ordered items</h2>

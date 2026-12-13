@@ -11,8 +11,8 @@ export default async function Page({ params, searchParams }: {
         orderId?: string | string[];
     }>;
 }) { let attempt: string, order: string; try {
-    attempt = uuid((await params).attemptId);
-    order = uuid((await searchParams).orderId);
+    attempt = uuid((await params).attemptId).toLowerCase();
+    order = uuid((await searchParams).orderId).toLowerCase();
 }
 catch {
     return <AdminPage path="/admin/payments" capability="payments.review">{(_s, ur) => <AdminNotice ur={ur}/>}</AdminPage>;
