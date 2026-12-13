@@ -153,7 +153,7 @@ async function checkPublic(page) {
   await expect(page).toHaveURL(/\/shop\/ORBITAL-TEST$/);
   await expect(loaders(page)).toHaveCount(0);
   await go(page, '/shop/MISSING-SKU');
-  await expect(page.getByRole('heading', { name: '404', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /couldn’t find that page/i })).toBeVisible();
   await expect(loaders(page)).toHaveCount(0);
   assert.equal((await page.request.get(web + '/dashboard', { maxRedirects: 0 })).status(), 307);
   await go(page, '/cart');
