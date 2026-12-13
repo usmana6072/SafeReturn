@@ -17,7 +17,7 @@ module.exports = function bundleQA(options = {}) {
       source = source.replace('"/icon-192.png"', '"data:image/png;base64,' + logo + '"');
     }
     if(file.endsWith('.json'))source='module.exports='+source+';module.exports.default=module.exports;';
-    if (/\.tsx?$/.test(file)) source = ts.transpileModule(source, { fileName:file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 } }).outputText;
+    if (/\.tsx?$/.test(file)) source = ts.transpileModule(source, { fileName:file, compilerOptions: { module: ts.ModuleKind.Node16, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 } }).outputText;
     source = source.replace(/require\(["']([^"']+)["']\)/g, (_, request) => {
       if (request.endsWith('.module.css')) {
         const css = fs.readFileSync(path.resolve(path.dirname(file),request),'utf8').replace(/^\uFEFF/, '');

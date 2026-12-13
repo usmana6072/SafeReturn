@@ -40,6 +40,7 @@
 .evidence::backdrop { background:#30241f99; }
 .evidenceViewport { max-inline-size:100%; max-block-size:58dvh; min-inline-size:0; overflow:auto; overscroll-behavior:contain; background:var(--admin-subtle); }
 .evidenceViewport img { display:block; margin-inline:auto; max-inline-size:100%; max-block-size:55dvh; block-size:auto; object-fit:contain; }
+.evidenceViewport canvas { display:block; margin-inline:auto; inline-size:100%; block-size:auto; }
 @media (max-width:900px) { .columns { grid-template-columns:1fr; } }
 @media (max-width:680px) {
   .toolbar .mobileFilters { display:inline-flex; }

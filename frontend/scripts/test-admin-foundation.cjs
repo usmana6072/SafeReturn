@@ -40,6 +40,7 @@ const templateRecord = { template_id: designId, key: "fixture-lost-artwork", nam
 const templateRevision = { template_id: designId, revision_id: revisionId, version: 1, status: "pending_qa", row_version: 2,
   content: fixtureDesign(), fingerprint_sha256: "a".repeat(64), created_at: stamp, published_at: null };
 const pdf = Buffer.from("%PDF-1.4\nSynthetic print fixture\n%%EOF");
+const { pdf: pdfReceipt } = require("../tests/payments-read-fixture.cjs");
 let printState = "ready";
 let printReads = 0;
 let printRetry = false;
@@ -455,14 +456,16 @@ const fixture = http.createServer(async (request, response) => {
       ...(query.get("view") === "evidence"
         ? { provider_key: "manual_bank", verified_at: attemptState === "verified" ? stamp : null }
         : { sender_account: "SYNTHETIC_PRIVATE_ACCOUNT", sender_holder: { holder: "SYNTHETIC_PRIVATE_HOLDER" } }),
-      evidence: [{ id: evidenceId, bytes_size: paymentProof.length, content_type: "image/png", created_at: stamp }] }] });
+      evidence: [{ id: evidenceId, bytes_size: evidenceMode === "pdf" ? pdfReceipt.length : paymentProof.length,
+        content_type: evidenceMode === "pdf" ? "application/pdf" : "image/png", created_at: stamp }] }] });
   }
   if (path === "/api/v1/admin/payment-evidence/" + evidenceId) {
     if (!finance) return reply({}, 403);
     if (query.get("order_id") !== recordId || query.get("attempt_id") !== attemptId) return reply({}, 404);
     if (evidenceMode === "unavailable") return reply({}, 503);
-    response.writeHead(200, { "content-type": "image/png", "x-payment-order-id": recordId, "x-payment-attempt-id": attemptId });
-    return response.end(paymentProof);
+    response.writeHead(200, { "content-type": evidenceMode === "pdf" ? "application/pdf" : "image/png",
+      "x-payment-order-id": recordId, "x-payment-attempt-id": attemptId });
+    return response.end(evidenceMode === "pdf" ? pdfReceipt : paymentProof);
   }
   const allocation = () => ({ state: attemptState === "verified" ? "allocated" : "awaiting_verified_payment",
     reason_code: null, allocated_count: attemptState === "verified" ? 1 : 0, requested_count: 1 });
@@ -609,6 +612,39 @@ async function run() {
       assert.match(direct.headers()["content-disposition"], /^attachment/);
       assert.deepEqual(await direct.body(), paymentProof);
       assert.equal((await context.request.get(web + evidencePath.replace(attemptId, otherAttemptId))).status(), 404);
+
+      evidenceMode = "pdf";
+      await page.setViewportSize({ width: 360, height: 800 });
+      await go(reviewPath + attemptId);
+      const previewPath = page.url();
+      const unexpectedDownloads = [];
+      const trackDownload = download => unexpectedDownloads.push(download);
+      page.on("download", trackDownload);
+      await button.click();
+      const pdfPage = viewer.locator("canvas");
+      await expect(pdfPage).toHaveAccessibleName("Page 1 of 2");
+      await expect(pdfPage).toBeVisible();
+      const pixel = canvas => Array.from(canvas.getContext("2d").getImageData(20, 20, 1, 1).data);
+      assert.deepEqual(await pdfPage.evaluate(pixel), [0, 0, 255, 255]);
+      await viewer.getByRole("button", { name: "Next page" }).click();
+      await expect(pdfPage).toHaveAccessibleName("Page 2 of 2");
+      await expect(pdfPage).toBeVisible();
+      assert.deepEqual(await pdfPage.evaluate(pixel), [0, 255, 0, 255]);
+      await viewer.getByRole("button", { name: "Zoom in" }).click();
+      await expect(pdfPage).toHaveAttribute("style", /inline-size: 125%/);
+      await expect(viewer.locator("iframe, object, embed")).toHaveCount(0);
+      assert.deepEqual(unexpectedDownloads, []);
+      page.off("download", trackDownload);
+      assert.equal(page.url(), previewPath);
+      const downloadPdf = page.waitForEvent("download");
+      await viewer.getByRole("link", { name: "Download evidence" }).click();
+      const downloadedPdf = await downloadPdf;
+      assert.equal(downloadedPdf.suggestedFilename(), "payment-evidence.pdf");
+      assert.deepEqual(await readFile(await downloadedPdf.path()), pdfReceipt);
+      await page.keyboard.press("Escape");
+      await expect(button).toBeFocused();
+      evidenceMode = "ready";
+      await go(reviewPath + attemptId);
 
       await page.setViewportSize({ width: 390, height: 844 });
       await button.click();
